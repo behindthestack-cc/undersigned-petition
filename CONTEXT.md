@@ -1,0 +1,148 @@
+# Context
+
+A public site for **one** petition. Supporters **sign** it; an **admin** reviews, moderates,
+publishes, and exports signatures. Server-rendered Go + Alpine.js, SQLite, single VPS.
+
+This file is the domain glossary. Use these exact terms in code, issues, and docs — don't drift
+to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
+[Open Questions](#open-questions) at the bottom.
+
+## Glossary
+
+### Core entities
+
+- **Petition** — the single campaign this whole site exists for. There is exactly one. Has an
+  editable **Petition Body**, an optional **Goal**, and an open/closed state.
+- **Petition Body** — the statement supporters endorse. Admin-editable through the UI and
+  **versioned**: every edit creates a new **Petition Version**. The public page renders the
+  current version.
+- **Petition Version** — an immutable revision of the Petition Body (text + timestamp). Each
+  **Signature** stamps the Petition Version it was signed under, so "what did this person
+  endorse?" is always answerable.
+- **Goal** — an optional target signature number. When set, the public page shows a progress
+  display ("X of Y"); when unset (null), it shows a bare counter ("X people have signed").
+- **Signature** — one person's act of signing. Fields: **name**, **email** (both required);
+  **country**, **profession**, **comment**, **Publish Consent** (all optional). Carries a
+  **Signature Status**, a **Verification Method**, a **published** flag, and a Petition Version
+  stamp.
+- **Supporter** — a person who has created a Signature.
+- **Admin** — the single operator. Authenticates with email + password (argon2id) behind a
+  login gate. No second admin, no SSO, no roles.
+
+### Signature fields & visibility
+
+- **Publish Consent** — the optional checkbox by which a Supporter agrees their name, country,
+  profession, and comment *may* be shown publicly. Necessary but **not sufficient** for public
+  display.
+- **Published** — an admin-set flag putting a Signature on the public list. **Public visibility
+  requires `Publish Consent == true AND published == true`** (the two gates). Publication is
+  **all-or-nothing per Signature** — a problematic comment means the whole Signature stays
+  unpublished (it still counts; it just isn't shown).
+- **Email** — never public under any circumstances. Used for verification, dedupe, admin
+  contact, and the admin CSV export only.
+- **country / profession** — **free text**, length-capped, server-validated. (Consequence: no
+  reliable aggregation "by country.")
+
+### Signature lifecycle
+
+- **Signature Status** — one of:
+  - **pending** — created, awaiting email confirmation. Not counted.
+  - **confirmed** — email verified (or bypassed; see Verification Method). Counted.
+  - **rejected** — excluded by the admin via **Reject**. Not counted.
+- **Email Verification** — double opt-in. A Signature is created `pending` and a
+  **Confirmation Token** is emailed; clicking it makes the Signature `confirmed`.
+- **Verification Method** — how a `confirmed` Signature became confirmed: **email** (normal) or
+  **bypassed** (created while the **Verification Bypass** toggle was on). Bypassed rows are
+  marked so they never silently dilute the verified count.
+- **Verification Bypass** — an admin toggle that turns off Email Verification for testing.
+  Works in any environment, defaults OFF. While on: Signatures are created directly as
+  `confirmed` with Verification Method = bypassed, the action is **audit-logged**, and a loud
+  warning banner is shown in the admin.
+- **Confirmed Count** — the public headline number = Signatures that are `confirmed` and not
+  `rejected`. Cached in memory (not a live `COUNT(*)` per request). Always **≥** the number of
+  publicly shown names (which is the consented + published subset).
+
+### Admin actions on a Signature
+
+- **Reject** — admin moderation. A **reversible soft-delete**: PII is retained, the Signature is
+  excluded from the Confirmed Count and public list, and it can be un-rejected. Audit-logged.
+  Distinct from **Withdrawal**.
+- **Publish / Unpublish** — toggles the published flag (subject to the consent gate).
+- **Bulk Actions** — publish/unpublish and reject/un-reject across a selection. Each row's change
+  is written as its own audit-log entry.
+
+### Supporter rights (GDPR)
+
+- **Withdrawal** — a Supporter's self-service erasure. A **durable, hashed Withdrawal Token**
+  embedded in the confirmation email links to a page that **purges PII** (name, email, country,
+  profession, comment) and leaves a **Tombstone**, and **decrements** the Confirmed Count.
+  Distinct from Reject (Reject keeps PII and is reversible; Withdrawal destroys PII and is not).
+- **Tombstone** — the anonymized remnant of a withdrawn (or purged) Signature: records that a
+  Signature existed and was removed at time T, with no personal data. Exists so totals reconcile
+  and the count's integrity is provable.
+- **Purge** — a manual, admin-invoked bulk PII deletion for data-retention compliance (keep
+  until delivered + grace window, then purge). Behind a heavy typed-confirmation dialog;
+  irreversible; audit-logged. There is **no** automatic/scheduled purge.
+
+### Tokens
+
+- **Confirmation Token** — long random opaque value, stored **hashed**, **single-use**, ~7-day
+  TTL; "resend" offered on expiry. Confirms a pending Signature.
+- **Withdrawal Token** — long random per-Signature secret, stored **hashed**, **durable** (valid
+  for the life of the Signature), delivered in the confirmation email. Using it triggers
+  Withdrawal.
+
+### Content (CMS)
+
+- **Update** — a blog post tied to the petition topic ("how it's going," related content).
+  WYSIWYG-authored (sanitized on save and render), supports **one image**. Has a **draft /
+  published** state and a **slug**-based URL frozen on publish. Public, reverse-chronological,
+  paginated index. **No public comments.**
+
+### Operations
+
+- **Audit Log** — append-only, tamper-evident record of every state-changing admin action
+  (Reject/Publish, settings incl. Verification Bypass and Goal, open/close, content edits, CSV
+  **Export**, login + failed logins). Written in the same transaction as the action. Admin-only;
+  never public.
+- **Export** — admin CSV of Signatures (full fields incl. Email). Default scope = `confirmed`,
+  not `rejected`, Verification Method `email`. The petition's deliverable. Audited.
+- **Mailer** — the interface all transactional email goes through. Implementation: **Amazon
+  SES** (EU region). The interface exists so the provider can be swapped without code churn.
+- **Email Job** — a durable row in a SQLite-backed job queue, enqueued in the same transaction as
+  the Signature it serves, processed by a background goroutine **Worker** with retries, so a
+  process restart never loses a confirmation email.
+
+### Anti-abuse
+
+- **Rate Limit** — per-IP and per-email throttling on the submit and login endpoints; kills bulk
+  junk and email-bombing.
+- **Honeypot** — a hidden form field real users leave empty; filled submissions are silently
+  dropped. (CAPTCHA is held in reserve, not built.)
+
+## Architecture (load-bearing)
+
+- **Go + `html/template` + Alpine.js**, single static binary, server-rendered for SEO/OG.
+- **SQLite (WAL) + Litestream** off-server backup; image uploads on the VPS persistent disk.
+- **Single VPS**, **Caddy** reverse proxy (auto-TLS), CSRF tokens on all forms, secure session
+  cookies, strict CSP, secrets via env.
+- **EU data residency** (VPS, SES region, Litestream bucket). No analytics → no cookie banner.
+
+Candidate ADRs (not yet written): SQLite-not-Postgres · Go+Alpine-not-SPA · two-gate publication
+· Reject (soft-delete) vs Withdrawal (erasure) · versioned Petition Body · SES-behind-Mailer.
+
+## Deferred (decided: later, not unknown)
+
+CAPTCHA · PDF deliverable · RSS feed · scheduled Updates · admin 2FA · SES bounce/complaint
+(SNS) handling · multiple images per Update · admin IP allowlist.
+
+## Open Questions
+
+Everything left unresolved during design. Resolve before the code that depends on it.
+
+1. **Site language / i18n** — single language (which one?) or multilingual? Affects every
+   template and the country display.
+2. **Closed-petition public state** — agreed that an admin can **close** the Petition (freezes
+   signing, shows a delivered state), but the exact UX/copy of the closed page is undefined.
+3. **Transactional email copy** — the actual templates for the confirmation email (with the
+   embedded Withdrawal Token link) and any follow-up mail.
