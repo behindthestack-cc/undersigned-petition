@@ -51,6 +51,17 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   - **rejected** — excluded by the admin via **Reject**. Not counted.
 - **Email Verification** — double opt-in. A Signature is created `pending` and a
   **Confirmation Token** is emailed; clicking it makes the Signature `confirmed`.
+- **Signature Dedupe** — **email is the dedupe key**: one address yields at most one live
+  Signature. A re-submission never creates a second row while a `pending`, `confirmed`, or
+  `rejected` Signature exists for that email. Behaviour per prior state, all behind the
+  **Uniform Sign Response** (the page looks identical in every case):
+  - **pending** → re-send the Confirmation email (this *is* the "resend" affordance).
+  - **confirmed** → email an *already-signed notice* to that address (no DB change).
+  - **rejected** → email a neutral *already-on-file notice*; **never resurrect** — Reject is
+    final against that address, so a moderated Supporter cannot re-sign their way back in.
+  - **withdrawn** → there is no row to match (Withdrawal purged the email), so the re-signer is
+    indistinguishable from a newcomer and a fresh `pending` Signature is created. This is a
+    correct consequence of erasure, not a bypass.
 - **Verification Method** — how a `confirmed` Signature became confirmed: **email** (normal) or
   **bypassed** (created while the **Verification Bypass** toggle was on). Bypassed rows are
   marked so they never silently dilute the verified count.
@@ -111,7 +122,9 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   SES** (EU region). The interface exists so the provider can be swapped without code churn.
 - **Email Job** — a durable row in a SQLite-backed job queue, enqueued in the same transaction as
   the Signature it serves, processed by a background goroutine **Worker** with retries, so a
-  process restart never loses a confirmation email.
+  process restart never loses a confirmation email. Also load-bearing for the **Uniform Sign
+  Response**: moving the send off the request path removes the one timing difference large enough
+  to script against (see ADR-0007).
 
 ### Anti-abuse
 
@@ -119,6 +132,22 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   junk and email-bombing.
 - **Honeypot** — a hidden form field real users leave empty; filled submissions are silently
   dropped. (CAPTCHA is held in reserve, not built.)
+- **Signature Enumeration** — the threat that an attacker probes the submit endpoint with a list
+  of emails and reads back, from the page's response, which ones already signed. Because signing
+  reveals a political opinion (GDPR special-category data), "did email X sign?" is itself the
+  sensitive fact. Defended by the **Uniform Sign Response**.
+- **Uniform Sign Response** — the invariant that the submit endpoint's on-page response is
+  identical in wording, shape, **and timing** whether the email is new, `pending`, or already
+  `confirmed`. All information that differs by case travels **only** in the email sent to that
+  address (which only the inbox owner can read). The page never reveals whether an email already
+  signed. (Implication: duplicate-signature feedback is an emailed notice, never an on-page one.)
+- **Notice Suppression** — because the Uniform Sign Response means "always behave identically"
+  (in practice, always try to email the submitted address), and the attacker chooses that
+  address, an unthrottled notice becomes an email-bomb amplifier aimed at a known supporter. So
+  the **already-signed / already-on-file notice and the `pending` resend are sent at most once
+  per email per cooldown window**; further re-submits silently send no mail. This is distinct
+  from the **Rate Limit** (which throttles endpoint acceptance): suppression governs whether a
+  *mail* goes out. Both are invisible to the page — it returns the identical response regardless.
 
 ## Architecture (load-bearing)
 
@@ -128,8 +157,9 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   cookies, strict CSP, secrets via env.
 - **EU data residency** (VPS, SES region, Litestream bucket). No analytics → no cookie banner.
 
-Candidate ADRs (not yet written): SQLite-not-Postgres · Go+Alpine-not-SPA · two-gate publication
-· Reject (soft-delete) vs Withdrawal (erasure) · versioned Petition Body · SES-behind-Mailer.
+Recorded in `docs/adr/`: 0001 SQLite-not-Postgres · 0002 Go+Alpine-not-SPA · 0003 two-gate
+publication · 0004 Reject (soft-delete) vs Withdrawal (erasure) · 0005 versioned Petition Body ·
+0006 SES-behind-Mailer · 0007 duplicate-feedback-by-email (anti-enumeration).
 
 ## Deferred (decided: later, not unknown)
 

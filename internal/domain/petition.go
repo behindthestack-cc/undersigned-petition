@@ -1,0 +1,39 @@
+package domain
+
+import "time"
+
+type Petition struct {
+	ID   int64
+	Goal *int64
+	Open bool
+}
+
+type PetitionVersion struct {
+	ID         int64
+	PetitionID int64
+	Body       string
+	CreatedAt  time.Time
+}
+
+type SignatureStatus string
+
+const (
+	StatusPending   SignatureStatus = "pending"
+	StatusConfirmed SignatureStatus = "confirmed"
+	StatusRejected  SignatureStatus = "rejected"
+)
+
+type VerificationMethod string
+
+const (
+	MethodEmail    VerificationMethod = "email"
+	MethodBypassed VerificationMethod = "bypassed"
+)
+
+type Clock interface {
+	Now() time.Time
+}
+
+type Mailer interface {
+	// Placeholder; future slices add methods.
+}

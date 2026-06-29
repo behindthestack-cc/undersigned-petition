@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Petition</title>
+</head>
+<body>
+  <main>
+    <section class="petition-body">
+      <p>{{.Body}}</p>
+    </section>
+    <section class="confirmed-count">
+      <p>{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,121 @@
+package store
+
+import (
+	"database/sql"
+	"fmt"
+
+	"petition/internal/domain"
+
+	_ "modernc.org/sqlite"
+)
+
+// InitialPetitionBody is the seeded Petition Body on a fresh database.
+// Exported so tests can reference the expected value without hard-coding it.
+const InitialPetitionBody = "We the undersigned call upon our leaders to act."
+
+func Open(dsn string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	// WAL allows many concurrent readers but only one writer at a time.
+	// A single connection serialises all access within the process and prevents
+	// SQLITE_BUSY (default busy_timeout is 0ms, so a second concurrent writer
+	// fails immediately rather than waiting).
+	db.SetMaxOpenConns(1)
+
+	if err := enableWAL(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if _, err := db.Exec("PRAGMA foreign_keys=ON"); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("enable foreign keys: %w", err)
+	}
+	return db, nil
+}
+
+// enableWAL switches journal_mode to WAL and verifies the mode actually took
+// effect. SQLite silently falls back to DELETE mode on network filesystems.
+func enableWAL(db *sql.DB) error {
+	var mode string
+	if err := db.QueryRow("PRAGMA journal_mode=WAL").Scan(&mode); err != nil {
+		return fmt.Errorf("enable WAL: %w", err)
+	}
+	if mode != "wal" {
+		return fmt.Errorf("enable WAL: SQLite reported mode %q (network filesystem?)", mode)
+	}
+	return nil
+}
+
+func Migrate(db *sql.DB) error {
+	_, err := db.Exec(schema)
+	return err
+}
+
+// Seed inserts exactly one Petition and one initial PetitionVersion if the DB is empty.
+func Seed(db *sql.DB, clock domain.Clock) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var count int
+	if err := tx.QueryRow("SELECT COUNT(*) FROM petitions").Scan(&count); err != nil {
+		return fmt.Errorf("count petitions: %w", err)
+	}
+	if count > 0 {
+		return nil
+	}
+
+	res, err := tx.Exec("INSERT INTO petitions (open) VALUES (1)")
+	if err != nil {
+		return fmt.Errorf("seed petition: %w", err)
+	}
+	petitionID, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.Exec(
+		"INSERT INTO petition_versions (petition_id, body, created_at) VALUES (?, ?, ?)",
+		petitionID, InitialPetitionBody, clock.Now(),
+	)
+	if err != nil {
+		return fmt.Errorf("seed petition version: %w", err)
+	}
+
+	return tx.Commit()
+}
+
+const schema = `
+CREATE TABLE IF NOT EXISTS petitions (
+    id   INTEGER PRIMARY KEY,
+    goal INTEGER,
+    open INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS petition_versions (
+    id          INTEGER PRIMARY KEY,
+    petition_id INTEGER NOT NULL REFERENCES petitions(id),
+    body        TEXT    NOT NULL,
+    created_at  DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS signatures (
+    id                  INTEGER PRIMARY KEY,
+    petition_id         INTEGER NOT NULL REFERENCES petitions(id),
+    petition_version_id INTEGER NOT NULL REFERENCES petition_versions(id),
+    name                TEXT    NOT NULL,
+    email               TEXT    NOT NULL,
+    country             TEXT,
+    profession          TEXT,
+    comment             TEXT,
+    publish_consent     INTEGER NOT NULL DEFAULT 0,
+    published           INTEGER NOT NULL DEFAULT 0,
+    status              TEXT    NOT NULL DEFAULT 'pending',
+    verification_method TEXT    NOT NULL DEFAULT 'email',
+    created_at          DATETIME NOT NULL
+);
+`
