@@ -30,10 +30,26 @@ const (
 	MethodBypassed VerificationMethod = "bypassed"
 )
 
+type Signature struct {
+	ID                 int64
+	PetitionID         int64
+	PetitionVersionID  int64
+	Name               string
+	Email              string
+	Country            string
+	Profession         string
+	Comment            string
+	PublishConsent     bool
+	Published          bool
+	Status             SignatureStatus
+	VerificationMethod VerificationMethod
+	CreatedAt          time.Time
+}
+
 type Clock interface {
 	Now() time.Time
 }
 
 type Mailer interface {
-	// Placeholder; future slices add methods.
+	SendConfirmation(address, token string) error
 }

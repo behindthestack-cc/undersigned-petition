@@ -118,4 +118,22 @@ CREATE TABLE IF NOT EXISTS signatures (
     verification_method TEXT    NOT NULL DEFAULT 'email',
     created_at          DATETIME NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS confirmation_tokens (
+    id           INTEGER PRIMARY KEY,
+    signature_id INTEGER NOT NULL REFERENCES signatures(id),
+    token_hash   TEXT    NOT NULL UNIQUE,
+    expires_at   DATETIME NOT NULL,
+    used_at      DATETIME
+);
+
+CREATE TABLE IF NOT EXISTS email_jobs (
+    id           INTEGER PRIMARY KEY,
+    kind         TEXT    NOT NULL,
+    address      TEXT    NOT NULL,
+    payload      TEXT    NOT NULL,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    next_attempt DATETIME NOT NULL,
+    done_at      DATETIME
+);
 `

@@ -2,7 +2,9 @@ package web
 
 import (
 	"bytes"
+	"crypto/rand"
 	"embed"
+	"encoding/hex"
 	"html/template"
 	"net/http"
 
@@ -16,19 +18,26 @@ type petitionService interface {
 	GetPublicView() (service.PublicView, error)
 }
 
-type Handler struct {
-	mux  *http.ServeMux
-	svc  petitionService
-	tmpl *template.Template
+type signingService interface {
+	Sign(cmd service.SignCommand) error
 }
 
-func NewHandler(svc petitionService) *Handler {
+type Handler struct {
+	mux     *http.ServeMux
+	svc     petitionService
+	signing signingService
+	tmpl    *template.Template
+}
+
+func NewHandler(svc petitionService, signing signingService, _ []byte) *Handler {
 	h := &Handler{
-		mux:  http.NewServeMux(),
-		svc:  svc,
-		tmpl: template.Must(template.ParseFS(templateFS, "templates/*.html")),
+		mux:     http.NewServeMux(),
+		svc:     svc,
+		signing: signing,
+		tmpl:    template.Must(template.ParseFS(templateFS, "templates/*.html")),
 	}
 	h.mux.HandleFunc("GET /", h.publicPage)
+	h.mux.HandleFunc("POST /sign", h.handleSign)
 	return h
 }
 
@@ -36,27 +45,109 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mux.ServeHTTP(w, r)
 }
 
+type publicPageData struct {
+	Body           string
+	ConfirmedCount int
+	CSRFToken      string
+	Submitted      bool
+}
+
 func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
+	csrfToken := h.ensureCSRFCookie(w, r)
+
 	view, err := h.svc.GetPublicView()
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
-	type pageData struct {
-		Body           string
-		ConfirmedCount int
-	}
-
-	var buf bytes.Buffer
-	if err := h.tmpl.ExecuteTemplate(&buf, "public.html", pageData{
+	h.renderPublicPage(w, publicPageData{
 		Body:           view.Body,
 		ConfirmedCount: view.ConfirmedCount,
-	}); err != nil {
-		http.Error(w, "template error", http.StatusInternalServerError)
+		CSRFToken:      csrfToken,
+	})
+}
+
+func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 
+	// Honeypot check — runs before CSRF so bots always get the same 200 response.
+	if r.FormValue("website") != "" {
+		h.renderSubmitted(w)
+		return
+	}
+
+	// CSRF validation
+	formToken := r.FormValue("csrf_token")
+	cookie, err := r.Cookie("csrf_token")
+	if err != nil || cookie.Value == "" || cookie.Value != formToken {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+
+	// Basic validation
+	name := r.FormValue("name")
+	email := r.FormValue("email")
+	if name == "" || email == "" {
+		http.Error(w, "name and email are required", http.StatusUnprocessableEntity)
+		return
+	}
+
+	publishConsent := r.FormValue("publish_consent") == "on"
+
+	cmd := service.SignCommand{
+		Name:           name,
+		Email:          email,
+		Country:        r.FormValue("country"),
+		Profession:     r.FormValue("profession"),
+		Comment:        r.FormValue("comment"),
+		PublishConsent: publishConsent,
+	}
+	if err := h.signing.Sign(cmd); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	h.renderSubmitted(w)
+}
+
+// renderSubmitted renders the post-submission confirmation page including the petition body.
+func (h *Handler) renderSubmitted(w http.ResponseWriter) {
+	view, err := h.svc.GetPublicView()
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	h.renderPublicPage(w, publicPageData{Body: view.Body, Submitted: true})
+}
+
+func (h *Handler) renderPublicPage(w http.ResponseWriter, data publicPageData) {
+	var buf bytes.Buffer
+	if err := h.tmpl.ExecuteTemplate(&buf, "public.html", data); err != nil {
+		http.Error(w, "template error", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write(buf.Bytes()) //nolint:errcheck
+}
+
+// ensureCSRFCookie returns the existing CSRF token from the cookie or generates and sets a new one.
+func (h *Handler) ensureCSRFCookie(w http.ResponseWriter, r *http.Request) string {
+	if c, err := r.Cookie("csrf_token"); err == nil && c.Value != "" {
+		return c.Value
+	}
+	b := make([]byte, 16)
+	rand.Read(b) //nolint:errcheck
+	token := hex.EncodeToString(b)
+	http.SetCookie(w, &http.Cookie{
+		Name:     "csrf_token",
+		Value:    token,
+		Path:     "/",
+		SameSite: http.SameSiteLaxMode,
+		HttpOnly: true,
+	})
+	return token
 }

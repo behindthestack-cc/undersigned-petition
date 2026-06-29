@@ -2,6 +2,7 @@ package testhelper
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"petition/internal/service"
 	"petition/internal/store"
 	"petition/internal/web"
+	"petition/internal/worker"
 )
 
 // InitialPetitionBody is the Petition Body seeded into every fresh test database.
@@ -20,11 +22,14 @@ const InitialPetitionBody = store.InitialPetitionBody
 // App is the full application wired against a temporary SQLite database.
 // Both test seams — HTTP and domain/service — hang off this struct.
 type App struct {
-	DB      *sql.DB
-	Service *service.PetitionService
-	Handler http.Handler
-	Mailer  *MailerSpy
-	Clock   *FakeClock
+	DB             *sql.DB
+	Service        *service.PetitionService
+	SigningService *service.SigningService
+	Worker         *worker.EmailWorker
+	Handler        http.Handler
+	Mailer         *MailerSpy
+	Clock          *FakeClock
+	CSRFKey        []byte
 }
 
 // NewApp builds the full application against a fresh temp SQLite DB and
@@ -51,14 +56,21 @@ func NewApp(t *testing.T) *App {
 
 	petitionStore := store.NewPetitionStore(db)
 	svc := service.NewPetitionService(petitionStore)
-	handler := web.NewHandler(svc)
+	signingSvc := service.NewSigningService(petitionStore, clock)
+	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
+
+	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
+	handler := web.NewHandler(svc, signingSvc, csrfKey)
 
 	return &App{
-		DB:      db,
-		Service: svc,
-		Handler: handler,
-		Mailer:  mailer,
-		Clock:   clock,
+		DB:             db,
+		Service:        svc,
+		SigningService: signingSvc,
+		Worker:         w,
+		Handler:        handler,
+		Mailer:         mailer,
+		Clock:          clock,
+		CSRFKey:        csrfKey,
 	}
 }
 
@@ -82,13 +94,26 @@ func (c *FakeClock) Advance(d time.Duration) {
 
 // MailerSpy records every call made through the Mailer interface.
 type MailerSpy struct {
-	mu    sync.Mutex
-	Calls []MailCall
+	mu       sync.Mutex
+	Calls    []MailCall
+	FailNext bool // when true, the next send returns an error and resets to false
 }
 
 type MailCall struct {
 	Kind    string
 	Address string
+	Token   string
+}
+
+func (m *MailerSpy) SendConfirmation(address, token string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.FailNext {
+		m.FailNext = false
+		return errors.New("mailer spy: simulated send failure")
+	}
+	m.Calls = append(m.Calls, MailCall{Kind: "confirmation", Address: address, Token: token})
+	return nil
 }
 
 // CallsTo returns all recorded calls to a given address.

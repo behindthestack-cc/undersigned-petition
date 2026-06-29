@@ -10,9 +10,55 @@
     <section class="petition-body">
       <p>{{.Body}}</p>
     </section>
+    {{if not .Submitted}}
     <section class="confirmed-count">
       <p>{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
     </section>
+    {{end}}
+
+    {{if .Submitted}}
+    <section class="sign-feedback">
+      <p>Thank you! Please check your email to confirm your signature.</p>
+    </section>
+    {{else}}
+    <section class="sign-form">
+      <form method="POST" action="/sign">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <!-- honeypot: real users leave this empty -->
+        <div style="display:none" aria-hidden="true">
+          <input type="text" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div>
+          <label for="name">Name <span aria-hidden="true">*</span></label>
+          <input type="text" id="name" name="name" required autocomplete="name">
+        </div>
+        <div>
+          <label for="email">Email <span aria-hidden="true">*</span></label>
+          <input type="email" id="email" name="email" required autocomplete="email">
+        </div>
+        <div>
+          <label for="country">Country</label>
+          <input type="text" id="country" name="country" autocomplete="country-name">
+        </div>
+        <div>
+          <label for="profession">Profession</label>
+          <input type="text" id="profession" name="profession">
+        </div>
+        <div>
+          <label for="comment">Comment</label>
+          <textarea id="comment" name="comment"></textarea>
+        </div>
+        <div>
+          <label>
+            <input type="checkbox" name="publish_consent">
+            I agree that my name, country, profession, and comment may be shown publicly
+          </label>
+        </div>
+        <button type="submit">Sign the petition</button>
+      </form>
+    </section>
+    {{end}}
   </main>
 </body>
 </html>

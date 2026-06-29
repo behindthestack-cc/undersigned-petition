@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"crypto/rand"
 	"log"
 	"net/http"
 	"os"
@@ -9,6 +11,7 @@ import (
 	"petition/internal/service"
 	"petition/internal/store"
 	"petition/internal/web"
+	"petition/internal/worker"
 )
 
 func main() {
@@ -21,6 +24,8 @@ func main() {
 		addr = ":8080"
 	}
 
+	csrfKey := csrfKeyFromEnv()
+
 	db, err := store.Open(dsn)
 	if err != nil {
 		log.Fatalf("open db: %v", err)
@@ -30,13 +35,20 @@ func main() {
 	if err := store.Migrate(db); err != nil {
 		log.Fatalf("migrate: %v", err)
 	}
-	if err := store.Seed(db, wallClock{}); err != nil {
+
+	clock := wallClock{}
+	if err := store.Seed(db, clock); err != nil {
 		log.Fatalf("seed: %v", err)
 	}
 
 	petitionStore := store.NewPetitionStore(db)
 	svc := service.NewPetitionService(petitionStore)
-	handler := web.NewHandler(svc)
+	signingSvc := service.NewSigningService(petitionStore, clock)
+
+	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
+	go w.Run(context.Background())
+
+	handler := web.NewHandler(svc, signingSvc, csrfKey)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {
@@ -44,6 +56,25 @@ func main() {
 	}
 }
 
+func csrfKeyFromEnv() []byte {
+	if s := os.Getenv("CSRF_KEY"); s != "" {
+		return []byte(s)
+	}
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		log.Fatalf("generate csrf key: %v", err)
+	}
+	return b
+}
+
 type wallClock struct{}
 
 func (wallClock) Now() time.Time { return time.Now() }
+
+// logMailer is a placeholder Mailer until the SES implementation is wired up.
+type logMailer struct{}
+
+func (logMailer) SendConfirmation(address, _ string) error {
+	log.Printf("MAIL confirmation → %s (SES not configured)", address)
+	return nil
+}
