@@ -80,7 +80,7 @@ func NewApp(t *testing.T) *App {
 	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
 	withdrawalSvc := service.NewWithdrawalService(petitionStore, clock)
 	adminSvc := service.NewAdminService(petitionStore, clock)
-	reviewSvc := service.NewReviewService(petitionStore)
+	reviewSvc := service.NewReviewService(petitionStore, clock)
 	moderationSvc := service.NewModerationService(petitionStore, clock)
 	bypassSvc := service.NewBypassService(petitionStore, clock)
 	updateSvc := service.NewUpdateService(petitionStore, clock)
