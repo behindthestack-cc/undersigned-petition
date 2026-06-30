@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Purge PII — Admin</title>
+</head>
+<body>
+  <header>
+    <nav><a href="/admin/">← Admin Dashboard</a></nav>
+  </header>
+  <main>
+    <h1>Purge PII</h1>
+    <p><strong>Warning: This action is irreversible.</strong> It permanently deletes all personal information
+    (name, email, country, profession, comment) from every signature. A Tombstone is kept per signature so
+    totals remain accurate. The action is recorded in the Audit Log.</p>
+
+    {{if .Error}}
+    <p style="color:red">{{.Error}}</p>
+    {{end}}
+
+    <form method="POST" action="/admin/purge">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <p>
+        To confirm, type exactly: <code>{{.ConfirmPhrase}}</code>
+      </p>
+      <label for="confirm_phrase">Confirmation phrase:</label><br>
+      <input type="text" id="confirm_phrase" name="confirm_phrase" size="40" autocomplete="off" spellcheck="false">
+      <p>
+        <button type="submit" style="background:#c00;color:#fff;padding:.5em 1em">Purge all PII</button>
+      </p>
+    </form>
+  </main>
+</body>
+</html>
