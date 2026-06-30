@@ -16,23 +16,25 @@ type reviewService interface {
 }
 
 type signaturesPageData struct {
-	AdminEmail string
-	CSRFToken  string
-	Stats      store.SignatureStats
-	Rows       []store.SignatureRow
-	Total      int
-	Page       int
-	PrevPage   int
-	NextPage   int
-	PerPage    int
-	TotalPages int
-	Filter     store.SignatureFilter
+	AdminEmail   string
+	CSRFToken    string
+	BypassActive bool
+	Stats        store.SignatureStats
+	Rows         []store.SignatureRow
+	Total        int
+	Page         int
+	PrevPage     int
+	NextPage     int
+	PerPage      int
+	TotalPages   int
+	Filter       store.SignatureFilter
 }
 
 type signatureDetailData struct {
-	AdminEmail string
-	CSRFToken  string
-	Detail     *store.FullSignatureDetail
+	AdminEmail   string
+	CSRFToken    string
+	BypassActive bool
+	Detail       *store.FullSignatureDetail
 }
 
 func (h *Handler) registerSignatureRoutes() {
@@ -85,17 +87,18 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_signatures.html", signaturesPageData{
-		AdminEmail: adminEmail,
-		CSRFToken:  csrfToken,
-		Stats:      stats,
-		Rows:       rows,
-		Total:      total,
-		Page:       page,
-		PrevPage:   prevPage,
-		NextPage:   nextPage,
-		PerPage:    f.PerPage,
-		TotalPages: totalPages,
-		Filter:     f,
+		AdminEmail:   adminEmail,
+		CSRFToken:    csrfToken,
+		BypassActive: h.bypassActive(),
+		Stats:        stats,
+		Rows:         rows,
+		Total:        total,
+		Page:         page,
+		PrevPage:     prevPage,
+		NextPage:     nextPage,
+		PerPage:      f.PerPage,
+		TotalPages:   totalPages,
+		Filter:       f,
 	})
 }
 
@@ -124,9 +127,10 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_signature_detail.html", signatureDetailData{
-		AdminEmail: adminEmail,
-		CSRFToken:  csrfToken,
-		Detail:     detail,
+		AdminEmail:   adminEmail,
+		CSRFToken:    csrfToken,
+		BypassActive: h.bypassActive(),
+		Detail:       detail,
 	})
 }
 

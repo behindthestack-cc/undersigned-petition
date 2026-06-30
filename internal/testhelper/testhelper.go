@@ -81,10 +81,11 @@ func NewApp(t *testing.T) *App {
 	adminSvc := service.NewAdminService(petitionStore, clock)
 	reviewSvc := service.NewReviewService(petitionStore)
 	moderationSvc := service.NewModerationService(petitionStore, clock)
+	bypassSvc := service.NewBypassService(petitionStore, clock)
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, csrfKey)
 
 	return &App{
 		DB:                  db,

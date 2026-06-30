@@ -14,9 +14,11 @@ const NoticeCooldown = 24 * time.Hour
 type signingStore interface {
 	CurrentPetitionIDs() (petitionID, versionID int64, err error)
 	CreateSignaturePending(input store.CreateSignatureInput) (sigID int64, err error)
+	CreateSignatureBypassed(input store.CreateSignatureInput) (sigID int64, err error)
 	FindSignatureByEmail(email string) (*store.SignatureSummary, error)
 	ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error)
 	EnqueueNoticeSuppressed(email, kind string, cooldownSince, now time.Time) (bool, error)
+	GetBypassVerification() (bool, error)
 }
 
 type SignCommand struct {
@@ -51,15 +53,48 @@ func (s *SigningService) Sign(cmd SignCommand) error {
 		return s.handleDuplicate(existing, now)
 	}
 
+	bypass, err := s.store.GetBypassVerification()
+	if err != nil {
+		return fmt.Errorf("sign: check bypass: %w", err)
+	}
+	if bypass {
+		return s.createBypassed(cmd, now)
+	}
+
 	return s.createPending(cmd, now)
 }
 
 func (s *SigningService) createPending(cmd SignCommand, now time.Time) error {
 	plain, hashed, err := domain.GenerateToken()
 	if err != nil {
-		return fmt.Errorf("sign: generate token: %w", err)
+		return fmt.Errorf("sign: generate confirmation token: %w", err)
+	}
+	wPlain, wHashed, err := domain.GenerateToken()
+	if err != nil {
+		return fmt.Errorf("sign: generate withdrawal token: %w", err)
 	}
 	_, err = s.store.CreateSignaturePending(store.CreateSignatureInput{
+		Name:                 cmd.Name,
+		Email:                cmd.Email,
+		Country:              cmd.Country,
+		Profession:           cmd.Profession,
+		Comment:              cmd.Comment,
+		PublishConsent:       cmd.PublishConsent,
+		CreatedAt:            now,
+		TokenHash:            hashed,
+		TokenExpiresAt:       now.Add(domain.TokenTTL),
+		PlainToken:           plain,
+		WithdrawalTokenHash:  wHashed,
+		PlainWithdrawalToken: wPlain,
+	})
+	if err != nil {
+		return fmt.Errorf("sign: create pending: %w", err)
+	}
+	return nil
+}
+
+func (s *SigningService) createBypassed(cmd SignCommand, now time.Time) error {
+	_, err := s.store.CreateSignatureBypassed(store.CreateSignatureInput{
 		Name:           cmd.Name,
 		Email:          cmd.Email,
 		Country:        cmd.Country,
@@ -67,12 +102,9 @@ func (s *SigningService) createPending(cmd SignCommand, now time.Time) error {
 		Comment:        cmd.Comment,
 		PublishConsent: cmd.PublishConsent,
 		CreatedAt:      now,
-		TokenHash:      hashed,
-		TokenExpiresAt: now.Add(domain.TokenTTL),
-		PlainToken:     plain,
 	})
 	if err != nil {
-		return fmt.Errorf("sign: create pending: %w", err)
+		return fmt.Errorf("sign: create bypassed: %w", err)
 	}
 	return nil
 }

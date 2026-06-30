@@ -189,4 +189,9 @@ CREATE TABLE IF NOT EXISTS notice_suppression (
     sent_at DATETIME NOT NULL,
     PRIMARY KEY (email, kind)
 );
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
 `

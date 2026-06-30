@@ -5,6 +5,12 @@
   <title>Signature #{{.Detail.ID}} — Admin</title>
 </head>
 <body>
+  {{if .BypassActive}}
+  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
+    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
+  </div>
+  {{end}}
+
   <p>Logged in as <strong>{{.AdminEmail}}</strong></p>
   <nav><a href="/admin/">Dashboard</a> | <a href="/admin/signatures">Signatures</a></nav>
 

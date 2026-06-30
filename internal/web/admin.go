@@ -21,8 +21,9 @@ type adminLoginData struct {
 }
 
 type adminDashboardData struct {
-	AdminEmail string
-	CSRFToken  string
+	AdminEmail   string
+	CSRFToken    string
+	BypassActive bool
 }
 
 func (h *Handler) registerAdminRoutes() {
@@ -107,7 +108,11 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderAdminDashboard(w, adminDashboardData{AdminEmail: adminEmail, CSRFToken: csrfToken})
+	h.renderAdminDashboard(w, adminDashboardData{
+		AdminEmail:   adminEmail,
+		CSRFToken:    csrfToken,
+		BypassActive: h.bypassActive(),
+	})
 }
 
 // requireAdmin checks for a valid session. Returns the admin email and true on success,
