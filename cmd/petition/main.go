@@ -41,14 +41,30 @@ func main() {
 		log.Fatalf("seed: %v", err)
 	}
 
+	if adminEmail := os.Getenv("ADMIN_EMAIL"); adminEmail != "" {
+		adminHash := os.Getenv("ADMIN_PASSWORD_HASH")
+		if adminHash == "" {
+			log.Fatal("ADMIN_EMAIL set but ADMIN_PASSWORD_HASH is empty")
+		}
+		if err := store.SeedAdmin(db, adminEmail, adminHash, clock.Now()); err != nil {
+			log.Fatalf("seed admin: %v", err)
+		}
+	}
+
 	petitionStore := store.NewPetitionStore(db)
-	svc := service.NewPetitionService(petitionStore)
+	svc := service.NewPetitionService(petitionStore, clock)
 	signingSvc := service.NewSigningService(petitionStore, clock)
+	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
+	withdrawalSvc := service.NewWithdrawalService(petitionStore, clock)
+	adminSvc := service.NewAdminService(petitionStore, clock)
+	reviewSvc := service.NewReviewService(petitionStore)
+	moderationSvc := service.NewModerationService(petitionStore, clock)
+	bypassSvc := service.NewBypassService(petitionStore, clock)
 
 	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
 	go w.Run(context.Background())
 
-	handler := web.NewHandler(svc, signingSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, csrfKey)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {
@@ -74,7 +90,17 @@ func (wallClock) Now() time.Time { return time.Now() }
 // logMailer is a placeholder Mailer until the SES implementation is wired up.
 type logMailer struct{}
 
-func (logMailer) SendConfirmation(address, _ string) error {
+func (logMailer) SendConfirmation(address, _, _ string) error {
 	log.Printf("MAIL confirmation → %s (SES not configured)", address)
+	return nil
+}
+
+func (logMailer) SendAlreadySigned(address string) error {
+	log.Printf("MAIL already_signed → %s (SES not configured)", address)
+	return nil
+}
+
+func (logMailer) SendAlreadyOnFile(address string) error {
+	log.Printf("MAIL already_on_file → %s (SES not configured)", address)
 	return nil
 }

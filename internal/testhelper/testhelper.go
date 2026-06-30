@@ -16,20 +16,39 @@ import (
 	"petition/internal/worker"
 )
 
+// TestAdminEmail and TestAdminPassword are the credentials seeded into every test DB.
+const TestAdminEmail = "admin@example.com"
+const TestAdminPassword = "testpassword123"
+
+// SeedTestAdmin seeds the test admin user with low-cost argon2id params.
+func SeedTestAdmin(t *testing.T, db *sql.DB, clock domain.Clock) {
+	t.Helper()
+	hash, err := domain.HashPassword(TestAdminPassword, domain.FastArgon2Params)
+	if err != nil {
+		t.Fatalf("hash admin password: %v", err)
+	}
+	if err := store.SeedAdmin(db, TestAdminEmail, hash, clock.Now()); err != nil {
+		t.Fatalf("seed admin: %v", err)
+	}
+}
+
 // InitialPetitionBody is the Petition Body seeded into every fresh test database.
 const InitialPetitionBody = store.InitialPetitionBody
 
 // App is the full application wired against a temporary SQLite database.
 // Both test seams — HTTP and domain/service — hang off this struct.
 type App struct {
-	DB             *sql.DB
-	Service        *service.PetitionService
-	SigningService *service.SigningService
-	Worker         *worker.EmailWorker
-	Handler        http.Handler
-	Mailer         *MailerSpy
-	Clock          *FakeClock
-	CSRFKey        []byte
+	DB                  *sql.DB
+	Service             *service.PetitionService
+	SigningService      *service.SigningService
+	ConfirmationService *service.ConfirmationService
+	WithdrawalService   *service.WithdrawalService
+	AdminService        *service.AdminService
+	Worker              *worker.EmailWorker
+	Handler             http.Handler
+	Mailer              *MailerSpy
+	Clock               *FakeClock
+	CSRFKey             []byte
 }
 
 // NewApp builds the full application against a fresh temp SQLite DB and
@@ -55,22 +74,31 @@ func NewApp(t *testing.T) *App {
 	}
 
 	petitionStore := store.NewPetitionStore(db)
-	svc := service.NewPetitionService(petitionStore)
+	svc := service.NewPetitionService(petitionStore, clock)
 	signingSvc := service.NewSigningService(petitionStore, clock)
+	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
+	withdrawalSvc := service.NewWithdrawalService(petitionStore, clock)
+	adminSvc := service.NewAdminService(petitionStore, clock)
+	reviewSvc := service.NewReviewService(petitionStore)
+	moderationSvc := service.NewModerationService(petitionStore, clock)
+	bypassSvc := service.NewBypassService(petitionStore, clock)
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, csrfKey)
 
 	return &App{
-		DB:             db,
-		Service:        svc,
-		SigningService: signingSvc,
-		Worker:         w,
-		Handler:        handler,
-		Mailer:         mailer,
-		Clock:          clock,
-		CSRFKey:        csrfKey,
+		DB:                  db,
+		Service:             svc,
+		SigningService:      signingSvc,
+		ConfirmationService: confirmationSvc,
+		WithdrawalService:   withdrawalSvc,
+		AdminService:        adminSvc,
+		Worker:              w,
+		Handler:             handler,
+		Mailer:              mailer,
+		Clock:               clock,
+		CSRFKey:             csrfKey,
 	}
 }
 
@@ -100,19 +128,34 @@ type MailerSpy struct {
 }
 
 type MailCall struct {
-	Kind    string
-	Address string
-	Token   string
+	Kind            string
+	Address         string
+	Token           string
+	WithdrawalToken string
 }
 
-func (m *MailerSpy) SendConfirmation(address, token string) error {
+func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.FailNext {
 		m.FailNext = false
 		return errors.New("mailer spy: simulated send failure")
 	}
-	m.Calls = append(m.Calls, MailCall{Kind: "confirmation", Address: address, Token: token})
+	m.Calls = append(m.Calls, MailCall{Kind: "confirmation", Address: address, Token: confirmToken, WithdrawalToken: withdrawalToken})
+	return nil
+}
+
+func (m *MailerSpy) SendAlreadySigned(address string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Calls = append(m.Calls, MailCall{Kind: "already_signed", Address: address})
+	return nil
+}
+
+func (m *MailerSpy) SendAlreadyOnFile(address string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Calls = append(m.Calls, MailCall{Kind: "already_on_file", Address: address})
 	return nil
 }
 
@@ -123,6 +166,19 @@ func (m *MailerSpy) CallsTo(address string) []MailCall {
 	var out []MailCall
 	for _, c := range m.Calls {
 		if c.Address == address {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// CallsOfKindTo returns all recorded calls of a given kind to a given address.
+func (m *MailerSpy) CallsOfKindTo(kind, address string) []MailCall {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []MailCall
+	for _, c := range m.Calls {
+		if c.Kind == kind && c.Address == address {
 			out = append(out, c)
 		}
 	}

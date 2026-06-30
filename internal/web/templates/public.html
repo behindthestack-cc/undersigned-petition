@@ -12,11 +12,41 @@
     </section>
     {{if not .Submitted}}
     <section class="confirmed-count">
+      {{if .Goal}}
+      <p>{{.ConfirmedCount}} of {{.Goal}} signatures</p>
+      {{else}}
       <p>{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
+      {{end}}
     </section>
     {{end}}
 
-    {{if .Submitted}}
+    {{if and (not .Submitted) .Names}}
+    <section class="supporters">
+      <h2>Supporters</h2>
+      <ul>
+        {{range .Names}}
+        <li>
+          <strong>{{.Name}}</strong>
+          {{if .Country}} — {{.Country}}{{end}}
+          {{if .Profession}} ({{.Profession}}){{end}}
+          {{if .Comment}}: {{.Comment}}{{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{if gt .NamesTotalPages 1}}
+      <nav>
+        {{if gt .NamesPrevPage 0}}<a href="?names_page={{.NamesPrevPage}}">Previous</a>{{end}}
+        {{if gt .NamesNextPage 0}}<a href="?names_page={{.NamesNextPage}}">Next</a>{{end}}
+      </nav>
+      {{end}}
+    </section>
+    {{end}}
+
+    {{if not .Open}}
+    <section class="petition-closed">
+      <p>This petition is now closed. Thank you to everyone who signed.</p>
+    </section>
+    {{else if .Submitted}}
     <section class="sign-feedback">
       <p>Thank you! Please check your email to confirm your signature.</p>
     </section>

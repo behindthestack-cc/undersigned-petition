@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Signatures — Admin</title>
+</head>
+<body>
+  {{if .BypassActive}}
+  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
+    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
+  </div>
+  {{end}}
+
+  <p>Logged in as <strong>{{.AdminEmail}}</strong></p>
+  <nav><a href="/admin/">Dashboard</a></nav>
+
+  <h1>Signatures</h1>
+
+  <section>
+    <strong>Stats:</strong>
+    Confirmed: {{.Stats.Confirmed}} |
+    Pending: {{.Stats.Pending}} |
+    Rejected: {{.Stats.Rejected}} |
+    Published: {{.Stats.Published}} |
+    Withdrawn: {{.Stats.Withdrawn}}
+  </section>
+
+  <form method="GET" action="/admin/signatures">
+    <label>Status:
+      <select name="status">
+        <option value="">All</option>
+        <option value="pending"   {{if eq .Filter.Status "pending"}}selected{{end}}>Pending</option>
+        <option value="confirmed" {{if eq .Filter.Status "confirmed"}}selected{{end}}>Confirmed</option>
+        <option value="rejected"  {{if eq .Filter.Status "rejected"}}selected{{end}}>Rejected</option>
+      </select>
+    </label>
+    <label>Verification:
+      <select name="verification_method">
+        <option value="">All</option>
+        <option value="email"    {{if eq .Filter.VerificationMethod "email"}}selected{{end}}>Email</option>
+        <option value="bypassed" {{if eq .Filter.VerificationMethod "bypassed"}}selected{{end}}>Bypassed</option>
+      </select>
+    </label>
+    <label>
+      <input type="checkbox" name="publish_queue" value="1" {{if .Filter.PublishQueue}}checked{{end}}>
+      Publish queue (consented + confirmed + not yet published)
+    </label>
+    <label>Search: <input type="text" name="q" value="{{.Filter.Search}}"></label>
+    <button type="submit">Filter</button>
+  </form>
+
+  <p>Showing {{len .Rows}} of {{.Total}} signatures (page {{.Page}} of {{.TotalPages}})</p>
+
+  <form method="POST" action="/admin/signatures/bulk">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <div>
+      <label>Bulk action:
+        <select name="action">
+          <option value="publish">Publish</option>
+          <option value="unpublish">Unpublish</option>
+          <option value="reject">Reject</option>
+          <option value="unreject">Un-reject</option>
+        </select>
+      </label>
+      <button type="submit">Apply to selected</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="select-all" title="Select all"></th>
+          <th>ID</th><th>Name</th><th>Email</th><th>Status</th><th>Verification</th>
+          <th>Consent</th><th>Published</th><th>Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td><input type="checkbox" name="sig_ids" value="{{.ID}}"></td>
+          <td><a href="/admin/signatures/{{.ID}}">{{.ID}}</a></td>
+          <td>{{.Name}}</td>
+          <td>{{.Email}}</td>
+          <td>{{.Status}}</td>
+          <td>{{.VerificationMethod}}</td>
+          <td>{{if .PublishConsent}}yes{{else}}no{{end}}</td>
+          <td>{{if .Published}}yes{{else}}no{{end}}</td>
+          <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+        </tr>
+        {{else}}
+        <tr><td colspan="9">No signatures found.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </form>
+
+  {{if gt .TotalPages 1}}
+  <nav>
+    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}">Previous</a>{{end}}
+    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next</a>{{end}}
+  </nav>
+  {{end}}
+
+  <script>
+    document.getElementById('select-all').addEventListener('change', function() {
+      document.querySelectorAll('input[name=sig_ids]').forEach(cb => cb.checked = this.checked);
+    });
+  </script>
+</body>
+</html>

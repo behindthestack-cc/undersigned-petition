@@ -91,9 +91,10 @@ func Seed(db *sql.DB, clock domain.Clock) error {
 
 const schema = `
 CREATE TABLE IF NOT EXISTS petitions (
-    id   INTEGER PRIMARY KEY,
-    goal INTEGER,
-    open INTEGER NOT NULL DEFAULT 1
+    id              INTEGER PRIMARY KEY,
+    goal            INTEGER,
+    open            INTEGER NOT NULL DEFAULT 1,
+    confirmed_count INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS petition_versions (
@@ -107,8 +108,8 @@ CREATE TABLE IF NOT EXISTS signatures (
     id                  INTEGER PRIMARY KEY,
     petition_id         INTEGER NOT NULL REFERENCES petitions(id),
     petition_version_id INTEGER NOT NULL REFERENCES petition_versions(id),
-    name                TEXT    NOT NULL,
-    email               TEXT    NOT NULL,
+    name                TEXT,
+    email               TEXT,
     country             TEXT,
     profession          TEXT,
     comment             TEXT,
@@ -117,6 +118,19 @@ CREATE TABLE IF NOT EXISTS signatures (
     status              TEXT    NOT NULL DEFAULT 'pending',
     verification_method TEXT    NOT NULL DEFAULT 'email',
     created_at          DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS withdrawal_tokens (
+    id           INTEGER PRIMARY KEY,
+    signature_id INTEGER NOT NULL REFERENCES signatures(id),
+    token_hash   TEXT    NOT NULL UNIQUE,
+    created_at   DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tombstones (
+    id          INTEGER PRIMARY KEY,
+    petition_id INTEGER NOT NULL REFERENCES petitions(id),
+    removed_at  DATETIME NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS confirmation_tokens (
@@ -135,5 +149,49 @@ CREATE TABLE IF NOT EXISTS email_jobs (
     attempts     INTEGER NOT NULL DEFAULT 0,
     next_attempt DATETIME NOT NULL,
     done_at      DATETIME
+);
+
+CREATE TABLE IF NOT EXISTS admin_users (
+    id            INTEGER PRIMARY KEY,
+    email         TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL,
+    created_at    DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id          INTEGER PRIMARY KEY,
+    admin_id    INTEGER NOT NULL REFERENCES admin_users(id),
+    token_hash  TEXT    NOT NULL UNIQUE,
+    created_at  DATETIME NOT NULL,
+    expires_at  DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+    id           INTEGER PRIMARY KEY,
+    email        TEXT    NOT NULL,
+    ip           TEXT    NOT NULL,
+    succeeded    INTEGER NOT NULL DEFAULT 0,
+    attempted_at DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id        INTEGER PRIMARY KEY,
+    timestamp DATETIME NOT NULL,
+    actor     TEXT     NOT NULL,
+    action    TEXT     NOT NULL,
+    target_id INTEGER,
+    detail    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS notice_suppression (
+    email   TEXT     NOT NULL,
+    kind    TEXT     NOT NULL,
+    sent_at DATETIME NOT NULL,
+    PRIMARY KEY (email, kind)
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
 );
 `

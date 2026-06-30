@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Edit Petition — Admin</title>
+</head>
+<body>
+  {{if .BypassActive}}
+  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
+    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
+  </div>
+  {{end}}
+
+  <p>Logged in as <strong>{{.AdminEmail}}</strong></p>
+  <nav><a href="/admin/">Dashboard</a></nav>
+
+  <h1>Edit Petition</h1>
+
+  <!-- Petition open/close -->
+  <section>
+    <h2>Petition Status</h2>
+    {{if .PetitionOpen}}
+    <p>Status: <strong>Open</strong> — visitors can sign</p>
+    <form method="POST" action="/admin/petition/open">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="action" value="close">
+      <button type="submit">Close petition</button>
+    </form>
+    {{else}}
+    <p>Status: <strong>Closed</strong> — signing is frozen</p>
+    <form method="POST" action="/admin/petition/open">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="action" value="open">
+      <button type="submit">Reopen petition</button>
+    </form>
+    {{end}}
+  </section>
+
+  <!-- Goal management -->
+  <section>
+    <h2>Signature Goal</h2>
+    {{if .CurrentGoal}}
+    <p>Current goal: <strong>{{.CurrentGoal}}</strong></p>
+    {{else}}
+    <p>No goal set.</p>
+    {{end}}
+    <form method="POST" action="/admin/petition/goal">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label>Goal (leave empty to clear):
+        <input type="number" name="goal" min="1" value="{{if .CurrentGoal}}{{.CurrentGoal}}{{end}}">
+      </label>
+      <button type="submit">Set/clear goal</button>
+    </form>
+  </section>
+
+  <!-- Body editor -->
+  <section>
+    <h2>Edit Petition Body</h2>
+    {{if .Saved}}
+    <p style="color:green">Saved. A new petition version has been created.</p>
+    {{end}}
+    <form method="POST" action="/admin/petition">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <div>
+        <label for="body">Text supporters endorse:</label><br>
+        <textarea id="body" name="body" rows="10" cols="80" required>{{.CurrentBody}}</textarea>
+      </div>
+      <button type="submit">Save new version</button>
+    </form>
+  </section>
+</body>
+</html>

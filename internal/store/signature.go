@@ -19,11 +19,12 @@ type EmailJob struct {
 
 // ConfirmationPayload is the JSON payload stored in an email_jobs row of kind "confirmation".
 type ConfirmationPayload struct {
-	Token string `json:"token"`
+	Token           string `json:"token"`
+	WithdrawalToken string `json:"withdrawal_token"`
 }
 
 // CreateSignatureInput bundles all data needed to atomically create a pending Signature,
-// its ConfirmationToken, and the corresponding EmailJob.
+// its ConfirmationToken, its WithdrawalToken, and the corresponding EmailJob.
 type CreateSignatureInput struct {
 	Name           string
 	Email          string
@@ -33,9 +34,11 @@ type CreateSignatureInput struct {
 	PublishConsent bool
 	CreatedAt      time.Time
 
-	TokenHash      string
-	TokenExpiresAt time.Time
-	PlainToken     string // goes into the email job payload; never stored directly
+	TokenHash           string
+	TokenExpiresAt      time.Time
+	PlainToken          string // goes into the email job payload; never stored directly
+	WithdrawalTokenHash string
+	PlainWithdrawalToken string // goes into the email job payload; never stored directly
 }
 
 // CurrentPetitionIDs returns the ID of the single Petition and the ID of its current PetitionVersion.
@@ -48,7 +51,7 @@ func (s *PetitionStore) CurrentPetitionIDs() (petitionID, versionID int64, err e
 		  AND pv.id = (
 		        SELECT id FROM petition_versions
 		        WHERE petition_id = p.id
-		        ORDER BY created_at DESC
+		        ORDER BY created_at DESC, id DESC
 		        LIMIT 1
 		      )
 		ORDER BY p.id
@@ -60,15 +63,18 @@ func (s *PetitionStore) CurrentPetitionIDs() (petitionID, versionID int64, err e
 	return petitionID, versionID, nil
 }
 
-// CreateSignaturePending atomically inserts a pending Signature, a ConfirmationToken
-// (stored as a SHA-256 hash), and an email_jobs row — all in one transaction.
+// CreateSignaturePending atomically inserts a pending Signature, a ConfirmationToken,
+// a WithdrawalToken (both stored as SHA-256 hashes), and an email_jobs row.
 func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigID int64, err error) {
 	petitionID, versionID, err := s.CurrentPetitionIDs()
 	if err != nil {
 		return 0, err
 	}
 
-	payload, err := json.Marshal(ConfirmationPayload{Token: input.PlainToken})
+	payload, err := json.Marshal(ConfirmationPayload{
+		Token:           input.PlainToken,
+		WithdrawalToken: input.PlainWithdrawalToken,
+	})
 	if err != nil {
 		return 0, fmt.Errorf("marshal email payload: %w", err)
 	}
@@ -112,6 +118,17 @@ func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigI
 		return 0, fmt.Errorf("insert confirmation token: %w", err)
 	}
 
+	if input.WithdrawalTokenHash != "" {
+		_, err = tx.Exec(`
+			INSERT INTO withdrawal_tokens (signature_id, token_hash, created_at)
+			VALUES (?, ?, ?)`,
+			sigID, input.WithdrawalTokenHash, input.CreatedAt,
+		)
+		if err != nil {
+			return 0, fmt.Errorf("insert withdrawal token: %w", err)
+		}
+	}
+
 	_, err = tx.Exec(`
 		INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt)
 		VALUES ('confirmation', ?, ?, 0, ?)`,
@@ -122,6 +139,77 @@ func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigI
 	}
 
 	return sigID, tx.Commit()
+}
+
+// WithdrawalLookup is the result of looking up a withdrawal token.
+type WithdrawalLookup struct {
+	Found       bool
+	SignatureID int64
+	PetitionID  int64
+	SigStatus   string
+	AlreadyGone bool // true if PII was already purged
+}
+
+// LookupWithdrawalToken finds a withdrawal token by its SHA-256 hash.
+func (s *PetitionStore) LookupWithdrawalToken(tokenHash string) (WithdrawalLookup, error) {
+	var result WithdrawalLookup
+	var emailNull sql.NullString
+	err := s.db.QueryRow(`
+		SELECT wt.signature_id, sig.petition_id, sig.status, sig.email
+		FROM withdrawal_tokens wt
+		JOIN signatures sig ON sig.id = wt.signature_id
+		WHERE wt.token_hash = ?`, tokenHash,
+	).Scan(&result.SignatureID, &result.PetitionID, &result.SigStatus, &emailNull)
+	if err == sql.ErrNoRows {
+		return WithdrawalLookup{}, nil
+	}
+	if err != nil {
+		return WithdrawalLookup{}, fmt.Errorf("lookup withdrawal token: %w", err)
+	}
+	result.Found = true
+	result.AlreadyGone = !emailNull.Valid // NULL email = PII already purged
+	return result, nil
+}
+
+// WithdrawSignature purges PII from the signature and inserts a Tombstone.
+// If the signature was confirmed, it also decrements the petition's confirmed_count.
+// This is irreversible.
+func (s *PetitionStore) WithdrawSignature(sigID, petitionID int64, wasConfirmed bool, now time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// Purge all PII fields
+	if _, err = tx.Exec(`
+		UPDATE signatures SET
+			name = '', email = NULL, country = NULL, profession = NULL, comment = NULL,
+			publish_consent = 0, published = 0
+		WHERE id = ?`, sigID,
+	); err != nil {
+		return fmt.Errorf("purge signature PII: %w", err)
+	}
+
+	// Insert Tombstone
+	if _, err = tx.Exec(
+		`INSERT INTO tombstones (petition_id, removed_at) VALUES (?, ?)`,
+		petitionID, now,
+	); err != nil {
+		return fmt.Errorf("insert tombstone: %w", err)
+	}
+
+	// Decrement count if it was a confirmed signature
+	if wasConfirmed {
+		if _, err = tx.Exec(
+			`UPDATE petitions SET confirmed_count = confirmed_count - 1 WHERE id = ?`,
+			petitionID,
+		); err != nil {
+			return fmt.Errorf("decrement confirmed count: %w", err)
+		}
+	}
+
+	return tx.Commit()
 }
 
 // processingLease is how far into the future next_attempt is pushed when a job is claimed.
@@ -184,6 +272,217 @@ func (s *PetitionStore) FailEmailJob(id int64, nextAttempt time.Time) error {
 		return fmt.Errorf("fail email job: %w", err)
 	}
 	return nil
+}
+
+// TokenLookup is the result of looking up a confirmation token by hash.
+type TokenLookup struct {
+	Found       bool
+	SignatureID int64
+	UsedAt      sql.NullTime
+	ExpiresAt   time.Time
+	SigStatus   string
+	SigEmail    string
+}
+
+// LookupConfirmationToken finds a confirmation token row by its hash.
+// Returns an empty TokenLookup (Found=false) when the hash is unknown.
+func (s *PetitionStore) LookupConfirmationToken(tokenHash string) (TokenLookup, error) {
+	var result TokenLookup
+	err := s.db.QueryRow(`
+		SELECT ct.signature_id, ct.used_at, ct.expires_at, sig.status, sig.email
+		FROM confirmation_tokens ct
+		JOIN signatures sig ON sig.id = ct.signature_id
+		WHERE ct.token_hash = ?`, tokenHash).
+		Scan(&result.SignatureID, &result.UsedAt, &result.ExpiresAt, &result.SigStatus, &result.SigEmail)
+	if err == sql.ErrNoRows {
+		return TokenLookup{}, nil
+	}
+	if err != nil {
+		return TokenLookup{}, fmt.Errorf("lookup confirmation token: %w", err)
+	}
+	result.Found = true
+	return result, nil
+}
+
+// ConfirmSignature atomically marks the confirmation token used, sets the signature to
+// confirmed, and increments the petition's cached confirmed_count.
+func (s *PetitionStore) ConfirmSignature(sigID int64, tokenHash string, now time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if _, err = tx.Exec(
+		`UPDATE confirmation_tokens SET used_at = ? WHERE token_hash = ?`, now, tokenHash,
+	); err != nil {
+		return fmt.Errorf("mark token used: %w", err)
+	}
+
+	if _, err = tx.Exec(
+		`UPDATE signatures SET status = 'confirmed', verification_method = 'email' WHERE id = ?`, sigID,
+	); err != nil {
+		return fmt.Errorf("confirm signature: %w", err)
+	}
+
+	if _, err = tx.Exec(`
+		UPDATE petitions SET confirmed_count = confirmed_count + 1
+		WHERE id = (SELECT petition_id FROM signatures WHERE id = ?)`, sigID,
+	); err != nil {
+		return fmt.Errorf("increment confirmed count: %w", err)
+	}
+
+	return tx.Commit()
+}
+
+// ReissueConfirmation inserts a new confirmation token and email job for a signature.
+// Used when the original token was expired.
+func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, now time.Time) error {
+	payload, err := json.Marshal(ConfirmationPayload{Token: newPlainToken})
+	if err != nil {
+		return fmt.Errorf("marshal email payload: %w", err)
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if _, err = tx.Exec(
+		`INSERT INTO confirmation_tokens (signature_id, token_hash, expires_at) VALUES (?, ?, ?)`,
+		sigID, newTokenHash, expiresAt,
+	); err != nil {
+		return fmt.Errorf("insert new confirmation token: %w", err)
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES ('confirmation', ?, ?, 0, ?)`,
+		email, string(payload), now,
+	); err != nil {
+		return fmt.Errorf("insert email job for reissue: %w", err)
+	}
+
+	return tx.Commit()
+}
+
+// SignatureSummary is the minimal signature data needed for dedupe decisions.
+type SignatureSummary struct {
+	ID     int64
+	Email  string
+	Status string
+}
+
+// FindSignatureByEmail returns the active (non-tombstoned) signature for an email, or nil if not found.
+func (s *PetitionStore) FindSignatureByEmail(email string) (*SignatureSummary, error) {
+	var sig SignatureSummary
+	err := s.db.QueryRow(
+		`SELECT id, email, status FROM signatures WHERE email = ? LIMIT 1`, email,
+	).Scan(&sig.ID, &sig.Email, &sig.Status)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find signature by email: %w", err)
+	}
+	return &sig, nil
+}
+
+// isNoticeSuppressed returns true if a notice of the given kind was sent to email within the cooldown window.
+// Must be called within a transaction (uses tx).
+func isNoticeSuppressed(tx *sql.Tx, email, kind string, cooldownSince time.Time) (bool, error) {
+	var count int
+	if err := tx.QueryRow(
+		`SELECT COUNT(*) FROM notice_suppression WHERE email = ? AND kind = ? AND sent_at > ?`,
+		email, kind, cooldownSince,
+	).Scan(&count); err != nil {
+		return false, fmt.Errorf("check notice suppression: %w", err)
+	}
+	return count > 0, nil
+}
+
+// upsertSuppression updates the sent_at for this email+kind in notice_suppression.
+func upsertSuppression(tx *sql.Tx, email, kind string, now time.Time) error {
+	_, err := tx.Exec(
+		`INSERT INTO notice_suppression (email, kind, sent_at) VALUES (?, ?, ?)
+		 ON CONFLICT(email, kind) DO UPDATE SET sent_at = excluded.sent_at`,
+		email, kind, now,
+	)
+	return err
+}
+
+// ResendPendingConfirmation atomically checks suppression, generates a new confirmation token,
+// inserts it and an email job, and updates notice_suppression. Returns true if the email was sent.
+func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error) {
+	payload, err := json.Marshal(ConfirmationPayload{Token: newPlainToken})
+	if err != nil {
+		return false, fmt.Errorf("marshal confirmation payload: %w", err)
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	suppressed, err := isNoticeSuppressed(tx, email, "confirmation_resend", cooldownSince)
+	if err != nil {
+		return false, err
+	}
+	if suppressed {
+		return false, tx.Commit()
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO confirmation_tokens (signature_id, token_hash, expires_at) VALUES (?, ?, ?)`,
+		sigID, newTokenHash, expiresAt,
+	); err != nil {
+		return false, fmt.Errorf("insert confirmation token (resend): %w", err)
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES ('confirmation', ?, ?, 0, ?)`,
+		email, string(payload), now,
+	); err != nil {
+		return false, fmt.Errorf("insert email job (resend): %w", err)
+	}
+
+	if err := upsertSuppression(tx, email, "confirmation_resend", now); err != nil {
+		return false, fmt.Errorf("upsert suppression (resend): %w", err)
+	}
+
+	return true, tx.Commit()
+}
+
+// EnqueueNoticeSuppressed atomically checks suppression and enqueues an already_signed or
+// already_on_file notice job. Returns true if the notice was enqueued.
+func (s *PetitionStore) EnqueueNoticeSuppressed(email, kind string, cooldownSince, now time.Time) (bool, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	suppressed, err := isNoticeSuppressed(tx, email, kind, cooldownSince)
+	if err != nil {
+		return false, err
+	}
+	if suppressed {
+		return false, tx.Commit()
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES (?, ?, '{}', 0, ?)`,
+		kind, email, now,
+	); err != nil {
+		return false, fmt.Errorf("insert notice email job: %w", err)
+	}
+
+	if err := upsertSuppression(tx, email, kind, now); err != nil {
+		return false, fmt.Errorf("upsert suppression (notice): %w", err)
+	}
+
+	return true, tx.Commit()
 }
 
 func nullableString(s string) interface{} {

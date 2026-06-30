@@ -7,8 +7,10 @@ import (
 	"encoding/hex"
 	"html/template"
 	"net/http"
+	"strconv"
 
 	"petition/internal/service"
+	"petition/internal/store"
 )
 
 //go:embed templates/*.html
@@ -16,28 +18,59 @@ var templateFS embed.FS
 
 type petitionService interface {
 	GetPublicView() (service.PublicView, error)
+	IsPetitionOpen() (bool, error)
+	EditBody(body, actor string) error
+	SetGoal(goal int64, actor string) error
+	ClearGoal(actor string) error
+	ClosePetition(actor string) error
+	OpenPetition(actor string) error
 }
 
 type signingService interface {
 	Sign(cmd service.SignCommand) error
 }
 
-type Handler struct {
-	mux     *http.ServeMux
-	svc     petitionService
-	signing signingService
-	tmpl    *template.Template
+type confirmationService interface {
+	Confirm(plainToken string) (service.ConfirmOutcome, error)
+	Resend(plainToken string) error
 }
 
-func NewHandler(svc petitionService, signing signingService, _ []byte) *Handler {
+type Handler struct {
+	mux          *http.ServeMux
+	svc          petitionService
+	signing      signingService
+	confirmation confirmationService
+	admin        adminService
+	withdrawal   withdrawalService
+	review       reviewService
+	moderation   moderationService
+	bypass       bypassService
+	tmpl         *template.Template
+}
+
+func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, _ []byte) *Handler {
 	h := &Handler{
-		mux:     http.NewServeMux(),
-		svc:     svc,
-		signing: signing,
-		tmpl:    template.Must(template.ParseFS(templateFS, "templates/*.html")),
+		mux:          http.NewServeMux(),
+		svc:          svc,
+		signing:      signing,
+		confirmation: confirmation,
+		admin:        admin,
+		withdrawal:   withdrawal,
+		review:       review,
+		moderation:   moderation,
+		bypass:       bypass,
+		tmpl:         template.Must(template.ParseFS(templateFS, "templates/*.html")),
 	}
 	h.mux.HandleFunc("GET /", h.publicPage)
 	h.mux.HandleFunc("POST /sign", h.handleSign)
+	h.mux.HandleFunc("GET /confirm", h.handleConfirm)
+	h.mux.HandleFunc("POST /confirm/resend", h.handleResend)
+	h.registerAdminRoutes()
+	h.registerWithdrawRoutes()
+	h.registerSignatureRoutes()
+	h.registerModerationRoutes()
+	h.registerBypassRoutes()
+	h.registerPetitionAdminRoutes()
 	return h
 }
 
@@ -46,10 +79,18 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type publicPageData struct {
-	Body           string
-	ConfirmedCount int
-	CSRFToken      string
-	Submitted      bool
+	Body            string
+	ConfirmedCount  int
+	Goal            *int64
+	Open            bool
+	CSRFToken       string
+	Submitted       bool
+	Names           []store.PublishedName
+	NamesTotal      int
+	NamesPage       int
+	NamesPrevPage   int
+	NamesNextPage   int
+	NamesTotalPages int
 }
 
 func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
@@ -61,16 +102,56 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	namesPage := 1
+	if p, err := strconv.Atoi(r.URL.Query().Get("names_page")); err == nil && p > 0 {
+		namesPage = p
+	}
+	const namesPerPage = 20
+	names, namesTotal, err := h.moderation.ListPublishedNames(namesPage, namesPerPage)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	namesTotalPages := (namesTotal + namesPerPage - 1) / namesPerPage
+	if namesTotalPages < 1 {
+		namesTotalPages = 1
+	}
+
+	namesPrevPage := namesPage - 1
+	namesNextPage := namesPage + 1
+	if namesNextPage > namesTotalPages {
+		namesNextPage = 0
+	}
+
 	h.renderPublicPage(w, publicPageData{
-		Body:           view.Body,
-		ConfirmedCount: view.ConfirmedCount,
-		CSRFToken:      csrfToken,
+		Body:            view.Body,
+		ConfirmedCount:  view.ConfirmedCount,
+		Goal:            view.Goal,
+		Open:            view.Open,
+		CSRFToken:       csrfToken,
+		Names:           names,
+		NamesTotal:      namesTotal,
+		NamesPage:       namesPage,
+		NamesPrevPage:   namesPrevPage,
+		NamesNextPage:   namesNextPage,
+		NamesTotalPages: namesTotalPages,
 	})
 }
 
 func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	// Check petition open status before anything else.
+	open, err := h.svc.IsPetitionOpen()
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if !open {
+		h.renderClosed(w)
 		return
 	}
 
@@ -121,12 +202,93 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	h.renderPublicPage(w, publicPageData{Body: view.Body, Submitted: true})
+	h.renderPublicPage(w, publicPageData{Body: view.Body, Goal: view.Goal, Open: view.Open, Submitted: true})
+}
+
+// renderClosed renders the closed-petition page.
+func (h *Handler) renderClosed(w http.ResponseWriter) {
+	view, err := h.svc.GetPublicView()
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	h.renderPublicPage(w, publicPageData{Body: view.Body, Goal: view.Goal, Open: false})
 }
 
 func (h *Handler) renderPublicPage(w http.ResponseWriter, data publicPageData) {
 	var buf bytes.Buffer
 	if err := h.tmpl.ExecuteTemplate(&buf, "public.html", data); err != nil {
+		http.Error(w, "template error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(buf.Bytes()) //nolint:errcheck
+}
+
+type confirmPageData struct {
+	Outcome   string // "success", "already_confirmed", "expired", "resent", "invalid"
+	Token     string // original token (for resend form)
+	CSRFToken string
+}
+
+func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	csrfToken := h.ensureCSRFCookie(w, r)
+
+	if token == "" {
+		h.renderConfirmPage(w, confirmPageData{Outcome: "invalid", CSRFToken: csrfToken})
+		return
+	}
+
+	outcome, err := h.confirmation.Confirm(token)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	var outcomeStr string
+	switch outcome {
+	case service.ConfirmOutcomeSuccess:
+		outcomeStr = "success"
+	case service.ConfirmOutcomeAlreadyConfirmed:
+		outcomeStr = "already_confirmed"
+	case service.ConfirmOutcomeExpired:
+		outcomeStr = "expired"
+	default:
+		outcomeStr = "invalid"
+	}
+
+	h.renderConfirmPage(w, confirmPageData{Outcome: outcomeStr, Token: token, CSRFToken: csrfToken})
+}
+
+func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	formToken := r.FormValue("csrf_token")
+	cookie, err := r.Cookie("csrf_token")
+	if err != nil || cookie.Value == "" || cookie.Value != formToken {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+
+	oldToken := r.FormValue("token")
+	if oldToken != "" {
+		if err := h.confirmation.Resend(oldToken); err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	csrfToken := h.ensureCSRFCookie(w, r)
+	h.renderConfirmPage(w, confirmPageData{Outcome: "resent", CSRFToken: csrfToken})
+}
+
+func (h *Handler) renderConfirmPage(w http.ResponseWriter, data confirmPageData) {
+	var buf bytes.Buffer
+	if err := h.tmpl.ExecuteTemplate(&buf, "confirm.html", data); err != nil {
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
 	}

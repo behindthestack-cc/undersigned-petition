@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard</title>
+</head>
+<body>
+  {{if .BypassActive}}
+  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
+    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
+  </div>
+  {{end}}
+
+  <header>
+    <nav>
+      <span>Logged in as {{.AdminEmail}}</span>
+      <form method="POST" action="/admin/logout" style="display:inline">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit">Log out</button>
+      </form>
+    </nav>
+  </header>
+  <main>
+    <h1>Admin Dashboard</h1>
+    <nav>
+      <ul>
+        <li><a href="/admin/signatures">Signatures</a></li>
+        <li><a href="/admin/petition">Edit Petition Body</a></li>
+      </ul>
+    </nav>
+
+    <section>
+      <h2>Verification Bypass</h2>
+      {{if .BypassActive}}
+        <p>Status: <strong>ON</strong> — new signatures skip email verification</p>
+        <form method="POST" action="/admin/bypass/disable">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit">Turn OFF bypass</button>
+        </form>
+      {{else}}
+        <p>Status: <strong>OFF</strong> (default)</p>
+        <form method="POST" action="/admin/bypass/enable">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit">Turn ON bypass</button>
+        </form>
+      {{end}}
+    </section>
+  </main>
+</body>
+</html>
