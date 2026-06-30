@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Signature #{{.Detail.ID}} — Admin</title>
+</head>
+<body>
+  <p>Logged in as <strong>{{.AdminEmail}}</strong></p>
+  <nav><a href="/admin/">Dashboard</a> | <a href="/admin/signatures">Signatures</a></nav>
+
+  <h1>Signature #{{.Detail.ID}}</h1>
+
+  <table>
+    <tr><th>Name</th><td>{{.Detail.Name}}</td></tr>
+    <tr><th>Email</th><td>{{.Detail.Email}}</td></tr>
+    <tr><th>Country</th><td>{{.Detail.Country}}</td></tr>
+    <tr><th>Profession</th><td>{{.Detail.Profession}}</td></tr>
+    <tr><th>Comment</th><td>{{.Detail.Comment}}</td></tr>
+    <tr><th>Status</th><td>{{.Detail.Status}}</td></tr>
+    <tr><th>Verification</th><td>{{.Detail.VerificationMethod}}</td></tr>
+    <tr><th>Publish Consent</th><td>{{if .Detail.PublishConsent}}yes{{else}}no{{end}}</td></tr>
+    <tr><th>Published</th><td>{{if .Detail.Published}}yes{{else}}no{{end}}</td></tr>
+    <tr><th>Created</th><td>{{.Detail.CreatedAt.Format "2006-01-02 15:04:05"}}</td></tr>
+  </table>
+
+  <h2>Petition Version</h2>
+  <p>Version ID: {{.Detail.PetitionVersionID}}</p>
+  <pre>{{.Detail.PetitionVersionBody}}</pre>
+
+  <h2>Audit History</h2>
+  {{if .Detail.AuditHistory}}
+  <table>
+    <thead>
+      <tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Detail</th></tr>
+    </thead>
+    <tbody>
+      {{range .Detail.AuditHistory}}
+      <tr>
+        <td>{{.Timestamp.Format "2006-01-02 15:04:05"}}</td>
+        <td>{{.Actor}}</td>
+        <td>{{.Action}}</td>
+        <td>{{.Detail}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p>No audit history.</p>
+  {{end}}
+</body>
+</html>

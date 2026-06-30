@@ -34,10 +34,11 @@ type Handler struct {
 	confirmation confirmationService
 	admin        adminService
 	withdrawal   withdrawalService
+	review       reviewService
 	tmpl         *template.Template
 }
 
-func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, _ []byte) *Handler {
+func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, _ []byte) *Handler {
 	h := &Handler{
 		mux:          http.NewServeMux(),
 		svc:          svc,
@@ -45,6 +46,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 		confirmation: confirmation,
 		admin:        admin,
 		withdrawal:   withdrawal,
+		review:       review,
 		tmpl:         template.Must(template.ParseFS(templateFS, "templates/*.html")),
 	}
 	h.mux.HandleFunc("GET /", h.publicPage)
@@ -53,6 +55,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 	h.mux.HandleFunc("POST /confirm/resend", h.handleResend)
 	h.registerAdminRoutes()
 	h.registerWithdrawRoutes()
+	h.registerSignatureRoutes()
 	return h
 }
 
