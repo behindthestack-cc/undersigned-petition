@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Updates — Admin</title>
+</head>
+<body>
+  {{if .BypassActive}}
+  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
+    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
+  </div>
+  {{end}}
+
+  <header>
+    <nav>
+      <span>Logged in as {{.AdminEmail}}</span>
+    </nav>
+  </header>
+
+  <main>
+    <nav><a href="/admin/">Dashboard</a></nav>
+    <h1>Updates</h1>
+    <p><a href="/admin/updates/new">New Update</a></p>
+
+    {{if .Updates}}
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Status</th>
+          <th>Slug</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Updates}}
+        <tr>
+          <td>{{.Title}}</td>
+          <td>{{.Status}}</td>
+          <td>{{if .Slug}}<a href="/updates/{{.Slug}}">{{.Slug}}</a>{{else}}—{{end}}</td>
+          <td>{{.CreatedAt.Format "2006-01-02"}}</td>
+          <td><a href="/admin/updates/{{.ID}}/edit">Edit</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p>No updates yet.</p>
+    {{end}}
+  </main>
+</body>
+</html>

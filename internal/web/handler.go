@@ -45,10 +45,12 @@ type Handler struct {
 	review       reviewService
 	moderation   moderationService
 	bypass       bypassService
+	updates      updateService
+	uploadDir    string
 	tmpl         *template.Template
 }
 
-func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, _ []byte) *Handler {
+func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, updates updateService, _ []byte) *Handler {
 	h := &Handler{
 		mux:          http.NewServeMux(),
 		svc:          svc,
@@ -59,6 +61,8 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 		review:       review,
 		moderation:   moderation,
 		bypass:       bypass,
+		updates:      updates,
+		uploadDir:    "./uploads",
 		tmpl:         template.Must(template.ParseFS(templateFS, "templates/*.html")),
 	}
 	h.mux.HandleFunc("GET /", h.publicPage)
@@ -71,6 +75,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 	h.registerModerationRoutes()
 	h.registerBypassRoutes()
 	h.registerPetitionAdminRoutes()
+	h.registerUpdateRoutes()
 	return h
 }
 

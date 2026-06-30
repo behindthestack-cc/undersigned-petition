@@ -194,4 +194,15 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT NOT NULL PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS updates (
+    id           INTEGER PRIMARY KEY,
+    title        TEXT     NOT NULL,
+    slug         TEXT     UNIQUE,
+    body         TEXT     NOT NULL DEFAULT '',
+    image_path   TEXT,
+    status       TEXT     NOT NULL DEFAULT 'draft',
+    created_at   DATETIME NOT NULL,
+    published_at DATETIME
+);
 `

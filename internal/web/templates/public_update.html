@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{.Update.Title}}</title>
+</head>
+<body>
+  <main>
+    <nav><a href="/updates">← All updates</a></nav>
+
+    <article class="update-article">
+      <h1>{{.Update.Title}}</h1>
+      {{if .Update.PublishedAt}}<p><time>{{.Update.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
+      {{if .Update.ImagePath}}<img src="{{.Update.ImagePath}}" alt="" style="max-width:600px">{{end}}
+      <div class="update-body">{{.Body}}</div>
+    </article>
+  </main>
+</body>
+</html>
