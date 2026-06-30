@@ -11,3 +11,6 @@ The five canonical triage roles use their default label strings (`needs-triage`,
 ### Domain docs
 
 Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+
+When reporting information to me be extremely concise and sacrifice grammar for the sake of concision.
