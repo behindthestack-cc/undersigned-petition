@@ -91,9 +91,10 @@ func Seed(db *sql.DB, clock domain.Clock) error {
 
 const schema = `
 CREATE TABLE IF NOT EXISTS petitions (
-    id   INTEGER PRIMARY KEY,
-    goal INTEGER,
-    open INTEGER NOT NULL DEFAULT 1
+    id              INTEGER PRIMARY KEY,
+    goal            INTEGER,
+    open            INTEGER NOT NULL DEFAULT 1,
+    confirmed_count INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS petition_versions (

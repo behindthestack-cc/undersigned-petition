@@ -22,22 +22,31 @@ type signingService interface {
 	Sign(cmd service.SignCommand) error
 }
 
-type Handler struct {
-	mux     *http.ServeMux
-	svc     petitionService
-	signing signingService
-	tmpl    *template.Template
+type confirmationService interface {
+	Confirm(plainToken string) (service.ConfirmOutcome, error)
+	Resend(plainToken string) error
 }
 
-func NewHandler(svc petitionService, signing signingService, _ []byte) *Handler {
+type Handler struct {
+	mux          *http.ServeMux
+	svc          petitionService
+	signing      signingService
+	confirmation confirmationService
+	tmpl         *template.Template
+}
+
+func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, _ []byte) *Handler {
 	h := &Handler{
-		mux:     http.NewServeMux(),
-		svc:     svc,
-		signing: signing,
-		tmpl:    template.Must(template.ParseFS(templateFS, "templates/*.html")),
+		mux:          http.NewServeMux(),
+		svc:          svc,
+		signing:      signing,
+		confirmation: confirmation,
+		tmpl:         template.Must(template.ParseFS(templateFS, "templates/*.html")),
 	}
 	h.mux.HandleFunc("GET /", h.publicPage)
 	h.mux.HandleFunc("POST /sign", h.handleSign)
+	h.mux.HandleFunc("GET /confirm", h.handleConfirm)
+	h.mux.HandleFunc("POST /confirm/resend", h.handleResend)
 	return h
 }
 
@@ -127,6 +136,77 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter) {
 func (h *Handler) renderPublicPage(w http.ResponseWriter, data publicPageData) {
 	var buf bytes.Buffer
 	if err := h.tmpl.ExecuteTemplate(&buf, "public.html", data); err != nil {
+		http.Error(w, "template error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(buf.Bytes()) //nolint:errcheck
+}
+
+type confirmPageData struct {
+	Outcome   string // "success", "already_confirmed", "expired", "resent", "invalid"
+	Token     string // original token (for resend form)
+	CSRFToken string
+}
+
+func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	csrfToken := h.ensureCSRFCookie(w, r)
+
+	if token == "" {
+		h.renderConfirmPage(w, confirmPageData{Outcome: "invalid", CSRFToken: csrfToken})
+		return
+	}
+
+	outcome, err := h.confirmation.Confirm(token)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	var outcomeStr string
+	switch outcome {
+	case service.ConfirmOutcomeSuccess:
+		outcomeStr = "success"
+	case service.ConfirmOutcomeAlreadyConfirmed:
+		outcomeStr = "already_confirmed"
+	case service.ConfirmOutcomeExpired:
+		outcomeStr = "expired"
+	default:
+		outcomeStr = "invalid"
+	}
+
+	h.renderConfirmPage(w, confirmPageData{Outcome: outcomeStr, Token: token, CSRFToken: csrfToken})
+}
+
+func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	formToken := r.FormValue("csrf_token")
+	cookie, err := r.Cookie("csrf_token")
+	if err != nil || cookie.Value == "" || cookie.Value != formToken {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+
+	oldToken := r.FormValue("token")
+	if oldToken != "" {
+		if err := h.confirmation.Resend(oldToken); err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	csrfToken := h.ensureCSRFCookie(w, r)
+	h.renderConfirmPage(w, confirmPageData{Outcome: "resent", CSRFToken: csrfToken})
+}
+
+func (h *Handler) renderConfirmPage(w http.ResponseWriter, data confirmPageData) {
+	var buf bytes.Buffer
+	if err := h.tmpl.ExecuteTemplate(&buf, "confirm.html", data); err != nil {
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
 	}

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirm Signature</title>
+</head>
+<body>
+  <main>
+    {{if eq .Outcome "success"}}
+    <section class="confirm-success">
+      <p>Your signature has been confirmed. Thank you for signing!</p>
+    </section>
+    {{else if eq .Outcome "already_confirmed"}}
+    <section class="confirm-already">
+      <p>Your signature has already been confirmed.</p>
+    </section>
+    {{else if eq .Outcome "expired"}}
+    <section class="confirm-expired">
+      <p>This confirmation link has expired or already been used.</p>
+      <form method="POST" action="/confirm/resend">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="token" value="{{.Token}}">
+        <button type="submit">Send a new confirmation email</button>
+      </form>
+    </section>
+    {{else if eq .Outcome "resent"}}
+    <section class="confirm-resent">
+      <p>A new confirmation email has been sent. Please check your inbox.</p>
+    </section>
+    {{else}}
+    <section class="confirm-invalid">
+      <p>This confirmation link is invalid.</p>
+    </section>
+    {{end}}
+  </main>
+</body>
+</html>

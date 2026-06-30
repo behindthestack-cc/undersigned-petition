@@ -19,14 +19,10 @@ type PublicData struct {
 }
 
 // PublicData returns the current Petition Body and the Confirmed Count.
-// Confirmed Count = signatures with status 'confirmed' (not 'rejected').
+// The count is maintained as a cached column on the petitions row, not recomputed per request.
 func (s *PetitionStore) PublicData() (PublicData, error) {
 	const q = `
-		SELECT pv.body,
-		       (SELECT COUNT(*)
-		        FROM signatures sig
-		        WHERE sig.petition_id = p.id
-		          AND sig.status = 'confirmed') AS confirmed_count
+		SELECT pv.body, p.confirmed_count
 		FROM petitions p
 		JOIN petition_versions pv
 		  ON pv.petition_id = p.id

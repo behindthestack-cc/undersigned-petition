@@ -22,14 +22,15 @@ const InitialPetitionBody = store.InitialPetitionBody
 // App is the full application wired against a temporary SQLite database.
 // Both test seams — HTTP and domain/service — hang off this struct.
 type App struct {
-	DB             *sql.DB
-	Service        *service.PetitionService
-	SigningService *service.SigningService
-	Worker         *worker.EmailWorker
-	Handler        http.Handler
-	Mailer         *MailerSpy
-	Clock          *FakeClock
-	CSRFKey        []byte
+	DB                  *sql.DB
+	Service             *service.PetitionService
+	SigningService      *service.SigningService
+	ConfirmationService *service.ConfirmationService
+	Worker              *worker.EmailWorker
+	Handler             http.Handler
+	Mailer              *MailerSpy
+	Clock               *FakeClock
+	CSRFKey             []byte
 }
 
 // NewApp builds the full application against a fresh temp SQLite DB and
@@ -57,20 +58,22 @@ func NewApp(t *testing.T) *App {
 	petitionStore := store.NewPetitionStore(db)
 	svc := service.NewPetitionService(petitionStore)
 	signingSvc := service.NewSigningService(petitionStore, clock)
+	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, csrfKey)
 
 	return &App{
-		DB:             db,
-		Service:        svc,
-		SigningService: signingSvc,
-		Worker:         w,
-		Handler:        handler,
-		Mailer:         mailer,
-		Clock:          clock,
-		CSRFKey:        csrfKey,
+		DB:                  db,
+		Service:             svc,
+		SigningService:      signingSvc,
+		ConfirmationService: confirmationSvc,
+		Worker:              w,
+		Handler:             handler,
+		Mailer:              mailer,
+		Clock:               clock,
+		CSRFKey:             csrfKey,
 	}
 }
 

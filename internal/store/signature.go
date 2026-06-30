@@ -186,6 +186,98 @@ func (s *PetitionStore) FailEmailJob(id int64, nextAttempt time.Time) error {
 	return nil
 }
 
+// TokenLookup is the result of looking up a confirmation token by hash.
+type TokenLookup struct {
+	Found       bool
+	SignatureID int64
+	UsedAt      sql.NullTime
+	ExpiresAt   time.Time
+	SigStatus   string
+	SigEmail    string
+}
+
+// LookupConfirmationToken finds a confirmation token row by its hash.
+// Returns an empty TokenLookup (Found=false) when the hash is unknown.
+func (s *PetitionStore) LookupConfirmationToken(tokenHash string) (TokenLookup, error) {
+	var result TokenLookup
+	err := s.db.QueryRow(`
+		SELECT ct.signature_id, ct.used_at, ct.expires_at, sig.status, sig.email
+		FROM confirmation_tokens ct
+		JOIN signatures sig ON sig.id = ct.signature_id
+		WHERE ct.token_hash = ?`, tokenHash).
+		Scan(&result.SignatureID, &result.UsedAt, &result.ExpiresAt, &result.SigStatus, &result.SigEmail)
+	if err == sql.ErrNoRows {
+		return TokenLookup{}, nil
+	}
+	if err != nil {
+		return TokenLookup{}, fmt.Errorf("lookup confirmation token: %w", err)
+	}
+	result.Found = true
+	return result, nil
+}
+
+// ConfirmSignature atomically marks the confirmation token used, sets the signature to
+// confirmed, and increments the petition's cached confirmed_count.
+func (s *PetitionStore) ConfirmSignature(sigID int64, tokenHash string, now time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if _, err = tx.Exec(
+		`UPDATE confirmation_tokens SET used_at = ? WHERE token_hash = ?`, now, tokenHash,
+	); err != nil {
+		return fmt.Errorf("mark token used: %w", err)
+	}
+
+	if _, err = tx.Exec(
+		`UPDATE signatures SET status = 'confirmed', verification_method = 'email' WHERE id = ?`, sigID,
+	); err != nil {
+		return fmt.Errorf("confirm signature: %w", err)
+	}
+
+	if _, err = tx.Exec(`
+		UPDATE petitions SET confirmed_count = confirmed_count + 1
+		WHERE id = (SELECT petition_id FROM signatures WHERE id = ?)`, sigID,
+	); err != nil {
+		return fmt.Errorf("increment confirmed count: %w", err)
+	}
+
+	return tx.Commit()
+}
+
+// ReissueConfirmation inserts a new confirmation token and email job for a signature.
+// Used when the original token was expired.
+func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, now time.Time) error {
+	payload, err := json.Marshal(ConfirmationPayload{Token: newPlainToken})
+	if err != nil {
+		return fmt.Errorf("marshal email payload: %w", err)
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if _, err = tx.Exec(
+		`INSERT INTO confirmation_tokens (signature_id, token_hash, expires_at) VALUES (?, ?, ?)`,
+		sigID, newTokenHash, expiresAt,
+	); err != nil {
+		return fmt.Errorf("insert new confirmation token: %w", err)
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES ('confirmation', ?, ?, 0, ?)`,
+		email, string(payload), now,
+	); err != nil {
+		return fmt.Errorf("insert email job for reissue: %w", err)
+	}
+
+	return tx.Commit()
+}
+
 func nullableString(s string) interface{} {
 	if s == "" {
 		return nil

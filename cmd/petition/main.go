@@ -44,11 +44,12 @@ func main() {
 	petitionStore := store.NewPetitionStore(db)
 	svc := service.NewPetitionService(petitionStore)
 	signingSvc := service.NewSigningService(petitionStore, clock)
+	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
 
 	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
 	go w.Run(context.Background())
 
-	handler := web.NewHandler(svc, signingSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, csrfKey)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {
