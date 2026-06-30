@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"time"
 
 	"petition/internal/domain"
@@ -43,4 +44,69 @@ func (s *ModerationService) Unreject(sigID int64, actor string) error {
 
 func (s *ModerationService) ListPublishedNames(page, perPage int) ([]store.PublishedName, int, error) {
 	return s.store.ListPublishedNames(page, perPage)
+}
+
+// BulkPublish publishes all consenting IDs and returns (published, skipped) counts.
+// Consent-less rows are skipped (not an error); other errors abort the remaining ids.
+func (s *ModerationService) BulkPublish(ids []int64, actor string) (published, skipped int, err error) {
+	now := s.clock.Now()
+	for _, id := range ids {
+		if e := s.store.PublishSignature(id, actor, now); e != nil {
+			if errors.Is(e, store.ErrNoConsent) || errors.Is(e, store.ErrSigNotFound) {
+				skipped++
+				continue
+			}
+			return published, skipped, e
+		}
+		published++
+	}
+	return
+}
+
+// BulkUnpublish clears published on all given IDs and returns (unpublished, skipped) counts.
+func (s *ModerationService) BulkUnpublish(ids []int64, actor string) (processed, skipped int, err error) {
+	now := s.clock.Now()
+	for _, id := range ids {
+		if e := s.store.UnpublishSignature(id, actor, now); e != nil {
+			if errors.Is(e, store.ErrSigNotFound) {
+				skipped++
+				continue
+			}
+			return processed, skipped, e
+		}
+		processed++
+	}
+	return
+}
+
+// BulkReject rejects all given IDs and returns (processed, skipped) counts.
+func (s *ModerationService) BulkReject(ids []int64, actor string) (processed, skipped int, err error) {
+	now := s.clock.Now()
+	for _, id := range ids {
+		if e := s.store.RejectSignature(id, actor, now); e != nil {
+			if errors.Is(e, store.ErrSigNotFound) {
+				skipped++
+				continue
+			}
+			return processed, skipped, e
+		}
+		processed++
+	}
+	return
+}
+
+// BulkUnreject un-rejects all given IDs and returns (processed, skipped) counts.
+func (s *ModerationService) BulkUnreject(ids []int64, actor string) (processed, skipped int, err error) {
+	now := s.clock.Now()
+	for _, id := range ids {
+		if e := s.store.UnrejectSignature(id, actor, now); e != nil {
+			if errors.Is(e, store.ErrSigNotFound) {
+				skipped++
+				continue
+			}
+			return processed, skipped, e
+		}
+		processed++
+	}
+	return
 }

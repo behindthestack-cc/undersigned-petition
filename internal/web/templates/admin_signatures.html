@@ -45,30 +45,47 @@
 
   <p>Showing {{len .Rows}} of {{.Total}} signatures (page {{.Page}} of {{.TotalPages}})</p>
 
-  <table>
-    <thead>
-      <tr>
-        <th>ID</th><th>Name</th><th>Email</th><th>Status</th><th>Verification</th>
-        <th>Consent</th><th>Published</th><th>Created</th>
-      </tr>
-    </thead>
-    <tbody>
-      {{range .Rows}}
-      <tr>
-        <td><a href="/admin/signatures/{{.ID}}">{{.ID}}</a></td>
-        <td>{{.Name}}</td>
-        <td>{{.Email}}</td>
-        <td>{{.Status}}</td>
-        <td>{{.VerificationMethod}}</td>
-        <td>{{if .PublishConsent}}yes{{else}}no{{end}}</td>
-        <td>{{if .Published}}yes{{else}}no{{end}}</td>
-        <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-      </tr>
-      {{else}}
-      <tr><td colspan="8">No signatures found.</td></tr>
-      {{end}}
-    </tbody>
-  </table>
+  <form method="POST" action="/admin/signatures/bulk">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <div>
+      <label>Bulk action:
+        <select name="action">
+          <option value="publish">Publish</option>
+          <option value="unpublish">Unpublish</option>
+          <option value="reject">Reject</option>
+          <option value="unreject">Un-reject</option>
+        </select>
+      </label>
+      <button type="submit">Apply to selected</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="select-all" title="Select all"></th>
+          <th>ID</th><th>Name</th><th>Email</th><th>Status</th><th>Verification</th>
+          <th>Consent</th><th>Published</th><th>Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td><input type="checkbox" name="sig_ids" value="{{.ID}}"></td>
+          <td><a href="/admin/signatures/{{.ID}}">{{.ID}}</a></td>
+          <td>{{.Name}}</td>
+          <td>{{.Email}}</td>
+          <td>{{.Status}}</td>
+          <td>{{.VerificationMethod}}</td>
+          <td>{{if .PublishConsent}}yes{{else}}no{{end}}</td>
+          <td>{{if .Published}}yes{{else}}no{{end}}</td>
+          <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+        </tr>
+        {{else}}
+        <tr><td colspan="9">No signatures found.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </form>
 
   {{if gt .TotalPages 1}}
   <nav>
@@ -76,5 +93,11 @@
     {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next</a>{{end}}
   </nav>
   {{end}}
+
+  <script>
+    document.getElementById('select-all').addEventListener('change', function() {
+      document.querySelectorAll('input[name=sig_ids]').forEach(cb => cb.checked = this.checked);
+    });
+  </script>
 </body>
 </html>

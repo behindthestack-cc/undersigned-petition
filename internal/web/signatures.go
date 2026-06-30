@@ -17,6 +17,7 @@ type reviewService interface {
 
 type signaturesPageData struct {
 	AdminEmail string
+	CSRFToken  string
 	Stats      store.SignatureStats
 	Rows       []store.SignatureRow
 	Total      int
@@ -82,8 +83,10 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 		nextPage = 0
 	}
 
+	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_signatures.html", signaturesPageData{
 		AdminEmail: adminEmail,
+		CSRFToken:  csrfToken,
 		Stats:      stats,
 		Rows:       rows,
 		Total:      total,
