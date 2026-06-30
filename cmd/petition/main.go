@@ -64,7 +64,7 @@ func main() {
 	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
 	go w.Run(context.Background())
 
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, csrfKey, clock, web.DefaultRateLimitConfig())
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {

@@ -8,10 +8,39 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"time"
 
+	"petition/internal/domain"
+	"petition/internal/ratelimit"
 	"petition/internal/service"
 	"petition/internal/store"
 )
+
+// RateLimitConfig holds per-endpoint rate limit parameters.
+type RateLimitConfig struct {
+	SignIPLimit       int
+	SignIPWindow      time.Duration
+	SignEmailLimit    int
+	SignEmailWindow   time.Duration
+	LoginIPLimit      int
+	LoginIPWindow     time.Duration
+	LoginEmailLimit   int
+	LoginEmailWindow  time.Duration
+}
+
+// DefaultRateLimitConfig returns production-suitable rate limit defaults.
+func DefaultRateLimitConfig() RateLimitConfig {
+	return RateLimitConfig{
+		SignIPLimit:      10,
+		SignIPWindow:     time.Hour,
+		SignEmailLimit:   5,
+		SignEmailWindow:  time.Hour,
+		LoginIPLimit:     30,
+		LoginIPWindow:    time.Hour,
+		LoginEmailLimit:  20,
+		LoginEmailWindow: time.Hour,
+	}
+}
 
 //go:embed templates/*.html
 var templateFS embed.FS
@@ -36,30 +65,38 @@ type confirmationService interface {
 }
 
 type Handler struct {
-	mux          *http.ServeMux
-	svc          petitionService
-	signing      signingService
-	confirmation confirmationService
-	admin        adminService
-	withdrawal   withdrawalService
-	review       reviewService
-	moderation   moderationService
-	bypass       bypassService
-	tmpl         *template.Template
+	mux               *http.ServeMux
+	svc               petitionService
+	signing           signingService
+	confirmation      confirmationService
+	admin             adminService
+	withdrawal        withdrawalService
+	review            reviewService
+	moderation        moderationService
+	bypass            bypassService
+	tmpl              *template.Template
+	signIPLimiter     *ratelimit.Limiter
+	signEmailLimiter  *ratelimit.Limiter
+	loginIPLimiter    *ratelimit.Limiter
+	loginEmailLimiter *ratelimit.Limiter
 }
 
-func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, _ []byte) *Handler {
+func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig) *Handler {
 	h := &Handler{
-		mux:          http.NewServeMux(),
-		svc:          svc,
-		signing:      signing,
-		confirmation: confirmation,
-		admin:        admin,
-		withdrawal:   withdrawal,
-		review:       review,
-		moderation:   moderation,
-		bypass:       bypass,
-		tmpl:         template.Must(template.ParseFS(templateFS, "templates/*.html")),
+		mux:               http.NewServeMux(),
+		svc:               svc,
+		signing:           signing,
+		confirmation:      confirmation,
+		admin:             admin,
+		withdrawal:        withdrawal,
+		review:            review,
+		moderation:        moderation,
+		bypass:            bypass,
+		tmpl:              template.Must(template.ParseFS(templateFS, "templates/*.html")),
+		signIPLimiter:     ratelimit.New(clock, rlConfig.SignIPWindow, rlConfig.SignIPLimit),
+		signEmailLimiter:  ratelimit.New(clock, rlConfig.SignEmailWindow, rlConfig.SignEmailLimit),
+		loginIPLimiter:    ratelimit.New(clock, rlConfig.LoginIPWindow, rlConfig.LoginIPLimit),
+		loginEmailLimiter: ratelimit.New(clock, rlConfig.LoginEmailWindow, rlConfig.LoginEmailLimit),
 	}
 	h.mux.HandleFunc("GET /", h.publicPage)
 	h.mux.HandleFunc("POST /sign", h.handleSign)
@@ -174,6 +211,18 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	email := r.FormValue("email")
 	if name == "" || email == "" {
 		http.Error(w, "name and email are required", http.StatusUnprocessableEntity)
+		return
+	}
+
+	// Rate limiting — throttled requests return the same Uniform Sign Response so the
+	// outcome (real sign vs. throttle) is not observable by the submitter.
+	ip := clientIP(r)
+	if !h.signIPLimiter.Allow(ip) {
+		h.renderSubmitted(w)
+		return
+	}
+	if !h.signEmailLimiter.Allow(email) {
+		h.renderSubmitted(w)
 		return
 	}
 
