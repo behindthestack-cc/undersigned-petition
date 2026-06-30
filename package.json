@@ -4,5 +4,8 @@
   },
   "scripts": {
     "sandcastle": "npx tsx .sandcastle/main.mts"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
   }
 }
