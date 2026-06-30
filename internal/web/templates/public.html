@@ -12,7 +12,11 @@
     </section>
     {{if not .Submitted}}
     <section class="confirmed-count">
+      {{if .Goal}}
+      <p>{{.ConfirmedCount}} of {{.Goal}} signatures</p>
+      {{else}}
       <p>{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
+      {{end}}
     </section>
     {{end}}
 
@@ -38,7 +42,11 @@
     </section>
     {{end}}
 
-    {{if .Submitted}}
+    {{if not .Open}}
+    <section class="petition-closed">
+      <p>This petition is now closed. Thank you to everyone who signed.</p>
+    </section>
+    {{else if .Submitted}}
     <section class="sign-feedback">
       <p>Thank you! Please check your email to confirm your signature.</p>
     </section>

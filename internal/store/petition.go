@@ -17,6 +17,8 @@ func NewPetitionStore(db *sql.DB) *PetitionStore {
 type PublicData struct {
 	Body           string
 	ConfirmedCount int
+	Goal           *int64
+	Open           bool
 }
 
 // CreatePetitionVersion inserts a new immutable PetitionVersion row and writes an audit entry.
@@ -52,11 +54,11 @@ func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time)
 	return versionID, tx.Commit()
 }
 
-// PublicData returns the current Petition Body and the Confirmed Count.
+// PublicData returns the current Petition Body, Confirmed Count, Goal, and Open status.
 // The count is maintained as a cached column on the petitions row, not recomputed per request.
 func (s *PetitionStore) PublicData() (PublicData, error) {
 	const q = `
-		SELECT pv.body, p.confirmed_count
+		SELECT pv.body, p.confirmed_count, p.goal, p.open
 		FROM petitions p
 		JOIN petition_versions pv
 		  ON pv.petition_id = p.id
@@ -70,8 +72,60 @@ func (s *PetitionStore) PublicData() (PublicData, error) {
 		LIMIT 1
 	`
 	var d PublicData
-	if err := s.db.QueryRow(q).Scan(&d.Body, &d.ConfirmedCount); err != nil {
+	var open int
+	if err := s.db.QueryRow(q).Scan(&d.Body, &d.ConfirmedCount, &d.Goal, &open); err != nil {
 		return PublicData{}, fmt.Errorf("public data query: %w", err)
 	}
+	d.Open = open == 1
 	return d, nil
+}
+
+// SetPetitionGoal sets or clears the optional signature goal and writes an audit entry.
+func (s *PetitionStore) SetPetitionGoal(goal *int64, actor string, now time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if _, err := tx.Exec(`UPDATE petitions SET goal = ? WHERE id = (SELECT id FROM petitions ORDER BY id LIMIT 1)`, goal); err != nil {
+		return fmt.Errorf("set petition goal: %w", err)
+	}
+
+	action := "goal_set"
+	if goal == nil {
+		action = "goal_cleared"
+	}
+	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: action}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SetPetitionOpen sets the open flag and writes an audit entry.
+func (s *PetitionStore) SetPetitionOpen(open bool, actor string, now time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	openVal := 0
+	if open {
+		openVal = 1
+	}
+	if _, err := tx.Exec(
+		`UPDATE petitions SET open = ? WHERE id = (SELECT id FROM petitions ORDER BY id LIMIT 1)`, openVal,
+	); err != nil {
+		return fmt.Errorf("set petition open: %w", err)
+	}
+
+	action := "petition_closed"
+	if open {
+		action = "petition_opened"
+	}
+	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: action}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

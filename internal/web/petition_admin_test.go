@@ -150,6 +150,151 @@ func TestPetitionAdmin_editWritesAuditLog(t *testing.T) {
 	}
 }
 
+func TestPetitionAdmin_goalSetShowsOnAdminAndPublicPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	form := url.Values{
+		"csrf_token": {csrfToken},
+		"goal":       {"500"},
+	}
+	rr := postForm(app, "/admin/petition/goal", form, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("POST /admin/petition/goal: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	// Admin page shows the goal
+	rr = adminGetPage(t, app, "/admin/petition", cookies)
+	if !strings.Contains(rr.Body.String(), "500") {
+		t.Errorf("admin petition page should show goal 500\ngot: %s", rr.Body.String())
+	}
+
+	// Public page shows "of 500 signatures"
+	rr = adminGetPage(t, app, "/", nil)
+	if !strings.Contains(rr.Body.String(), "of 500") {
+		t.Errorf("public page should show 'of 500'\ngot: %s", rr.Body.String())
+	}
+}
+
+func TestPetitionAdmin_goalClearRemovesGoal(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	// Set a goal first
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/petition/goal", url.Values{"csrf_token": {csrfToken}, "goal": {"200"}}, allCookies)
+
+	// Clear it by submitting empty goal
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/petition/goal", url.Values{"csrf_token": {csrfToken}, "goal": {""}}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("POST /admin/petition/goal (clear): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	rr = adminGetPage(t, app, "/admin/petition", cookies)
+	if !strings.Contains(rr.Body.String(), "No goal set") {
+		t.Errorf("admin petition page should show 'No goal set' after clearing\ngot: %s", rr.Body.String())
+	}
+	if strings.Contains(rr.Body.String(), "of 200") {
+		t.Errorf("admin petition page should not show old goal 200\ngot: %s", rr.Body.String())
+	}
+}
+
+func TestPetitionAdmin_closedPageShowsClosedSection(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	form := url.Values{"csrf_token": {csrfToken}, "action": {"close"}}
+	rr := postForm(app, "/admin/petition/open", form, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("POST /admin/petition/open (close): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	rr = adminGetPage(t, app, "/", nil)
+	if !strings.Contains(rr.Body.String(), "petition-closed") {
+		t.Errorf("public page should show petition-closed section\ngot: %s", rr.Body.String())
+	}
+	if strings.Contains(rr.Body.String(), "sign-form") {
+		t.Errorf("public page should NOT show sign form when closed\ngot: %s", rr.Body.String())
+	}
+}
+
+func TestPetitionAdmin_closedBlocksSign(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	// Close the petition
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/petition/open", url.Values{"csrf_token": {csrfToken}, "action": {"close"}}, allCookies)
+
+	// Attempt to POST /sign — should get the closed page, not a success
+	csrfToken2, publicCookies := getCSRFTokenWithCookies(t, app, nil)
+	signForm := url.Values{
+		"csrf_token": {csrfToken2},
+		"name":       {"Bob"},
+		"email":      {"bob@example.com"},
+	}
+	rr := postForm(app, "/sign", signForm, publicCookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("POST /sign when closed: status = %d, want 200", rr.Code)
+	}
+	if !strings.Contains(rr.Body.String(), "petition-closed") {
+		t.Errorf("POST /sign when closed should render petition-closed section\ngot: %s", rr.Body.String())
+	}
+
+	// No signature should have been created
+	var count int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM signatures WHERE email = 'bob@example.com'`).Scan(&count) //nolint:errcheck
+	if count != 0 {
+		t.Errorf("signature should not be created when petition is closed, got count=%d", count)
+	}
+}
+
+func TestPetitionAdmin_reopenRestoresSignForm(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	// Close then reopen
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/petition/open", url.Values{"csrf_token": {csrfToken}, "action": {"close"}}, allCookies)
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/petition/open", url.Values{"csrf_token": {csrfToken}, "action": {"open"}}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("POST /admin/petition/open (open): status = %d, want 303", rr.Code)
+	}
+
+	rr = adminGetPage(t, app, "/", nil)
+	if strings.Contains(rr.Body.String(), "petition-closed") {
+		t.Errorf("public page should NOT show petition-closed after reopening\ngot: %s", rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "sign-form") {
+		t.Errorf("public page should show sign-form after reopening\ngot: %s", rr.Body.String())
+	}
+}
+
+func TestPetitionAdmin_openCloseWritesAuditLog(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/petition/open", url.Values{"csrf_token": {csrfToken}, "action": {"close"}}, allCookies)
+
+	var count int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'petition_closed'`).Scan(&count) //nolint:errcheck
+	if count != 1 {
+		t.Errorf("audit_log petition_closed count = %d, want 1", count)
+	}
+}
+
 func TestPetitionAdmin_priorVersionsImmutable(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)

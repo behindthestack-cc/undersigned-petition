@@ -11,6 +11,8 @@ import (
 type petitionStore interface {
 	PublicData() (store.PublicData, error)
 	CreatePetitionVersion(body, actor string, now time.Time) (int64, error)
+	SetPetitionGoal(goal *int64, actor string, now time.Time) error
+	SetPetitionOpen(open bool, actor string, now time.Time) error
 }
 
 type PetitionService struct {
@@ -26,6 +28,8 @@ func NewPetitionService(s petitionStore, clock domain.Clock) *PetitionService {
 type PublicView struct {
 	Body           string
 	ConfirmedCount int
+	Goal           *int64
+	Open           bool
 }
 
 func (s *PetitionService) GetPublicView() (PublicView, error) {
@@ -33,11 +37,40 @@ func (s *PetitionService) GetPublicView() (PublicView, error) {
 	if err != nil {
 		return PublicView{}, err
 	}
-	return PublicView{Body: d.Body, ConfirmedCount: d.ConfirmedCount}, nil
+	return PublicView{Body: d.Body, ConfirmedCount: d.ConfirmedCount, Goal: d.Goal, Open: d.Open}, nil
+}
+
+// IsPetitionOpen returns whether new signatures can be submitted.
+func (s *PetitionService) IsPetitionOpen() (bool, error) {
+	d, err := s.store.PublicData()
+	if err != nil {
+		return false, err
+	}
+	return d.Open, nil
 }
 
 // EditBody creates a new immutable Petition Version and advances the current pointer.
 func (s *PetitionService) EditBody(body, actor string) error {
 	_, err := s.store.CreatePetitionVersion(body, actor, s.clock.Now())
 	return err
+}
+
+// SetGoal sets the optional signature goal.
+func (s *PetitionService) SetGoal(goal int64, actor string) error {
+	return s.store.SetPetitionGoal(&goal, actor, s.clock.Now())
+}
+
+// ClearGoal removes the optional signature goal.
+func (s *PetitionService) ClearGoal(actor string) error {
+	return s.store.SetPetitionGoal(nil, actor, s.clock.Now())
+}
+
+// ClosePetition freezes signing and shows the closed state to visitors.
+func (s *PetitionService) ClosePetition(actor string) error {
+	return s.store.SetPetitionOpen(false, actor, s.clock.Now())
+}
+
+// OpenPetition restores signing.
+func (s *PetitionService) OpenPetition(actor string) error {
+	return s.store.SetPetitionOpen(true, actor, s.clock.Now())
 }

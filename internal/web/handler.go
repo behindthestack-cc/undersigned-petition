@@ -18,7 +18,12 @@ var templateFS embed.FS
 
 type petitionService interface {
 	GetPublicView() (service.PublicView, error)
+	IsPetitionOpen() (bool, error)
 	EditBody(body, actor string) error
+	SetGoal(goal int64, actor string) error
+	ClearGoal(actor string) error
+	ClosePetition(actor string) error
+	OpenPetition(actor string) error
 }
 
 type signingService interface {
@@ -76,6 +81,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type publicPageData struct {
 	Body            string
 	ConfirmedCount  int
+	Goal            *int64
+	Open            bool
 	CSRFToken       string
 	Submitted       bool
 	Names           []store.PublishedName
@@ -119,6 +126,8 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 	h.renderPublicPage(w, publicPageData{
 		Body:            view.Body,
 		ConfirmedCount:  view.ConfirmedCount,
+		Goal:            view.Goal,
+		Open:            view.Open,
 		CSRFToken:       csrfToken,
 		Names:           names,
 		NamesTotal:      namesTotal,
@@ -132,6 +141,17 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	// Check petition open status before anything else.
+	open, err := h.svc.IsPetitionOpen()
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if !open {
+		h.renderClosed(w)
 		return
 	}
 
@@ -182,7 +202,17 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	h.renderPublicPage(w, publicPageData{Body: view.Body, Submitted: true})
+	h.renderPublicPage(w, publicPageData{Body: view.Body, Goal: view.Goal, Open: view.Open, Submitted: true})
+}
+
+// renderClosed renders the closed-petition page.
+func (h *Handler) renderClosed(w http.ResponseWriter) {
+	view, err := h.svc.GetPublicView()
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	h.renderPublicPage(w, publicPageData{Body: view.Body, Goal: view.Goal, Open: false})
 }
 
 func (h *Handler) renderPublicPage(w http.ResponseWriter, data publicPageData) {
