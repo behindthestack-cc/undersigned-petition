@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"petition/internal/domain"
@@ -77,6 +78,7 @@ type Handler struct {
 	updates           updateService
 	purge             purgeService
 	uploadDir         string
+	siteURL           string
 	tmpl              *template.Template
 	signIPLimiter     *ratelimit.Limiter
 	signEmailLimiter  *ratelimit.Limiter
@@ -84,7 +86,7 @@ type Handler struct {
 	loginEmailLimiter *ratelimit.Limiter
 }
 
-func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, updates updateService, purge purgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig) *Handler {
+func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, updates updateService, purge purgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
 	h := &Handler{
 		mux:               http.NewServeMux(),
 		svc:               svc,
@@ -98,6 +100,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 		updates:           updates,
 		purge:             purge,
 		uploadDir:         "./uploads",
+		siteURL:           siteURL,
 		tmpl:              template.Must(template.ParseFS(templateFS, "templates/*.html")),
 		signIPLimiter:     ratelimit.New(clock, rlConfig.SignIPWindow, rlConfig.SignIPLimit),
 		signEmailLimiter:  ratelimit.New(clock, rlConfig.SignEmailWindow, rlConfig.SignEmailLimit),
@@ -105,6 +108,9 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 		loginEmailLimiter: ratelimit.New(clock, rlConfig.LoginEmailWindow, rlConfig.LoginEmailLimit),
 	}
 	h.mux.HandleFunc("GET /", h.publicPage)
+	h.mux.HandleFunc("GET /robots.txt", h.handleRobots)
+	h.mux.HandleFunc("GET /sitemap.xml", h.handleSitemap)
+	h.mux.HandleFunc("GET /privacy", h.handlePrivacy)
 	h.mux.HandleFunc("POST /sign", h.handleSign)
 	h.mux.HandleFunc("GET /confirm", h.handleConfirm)
 	h.mux.HandleFunc("POST /confirm/resend", h.handleResend)
@@ -136,6 +142,8 @@ type publicPageData struct {
 	NamesPrevPage   int
 	NamesNextPage   int
 	NamesTotalPages int
+	MetaDescription string
+	SiteURL         string
 }
 
 func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
@@ -180,6 +188,8 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		NamesPrevPage:   namesPrevPage,
 		NamesNextPage:   namesNextPage,
 		NamesTotalPages: namesTotalPages,
+		MetaDescription: truncateStr(view.Body, 160),
+		SiteURL:         h.siteURL,
 	})
 }
 
@@ -259,7 +269,14 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	h.renderPublicPage(w, publicPageData{Body: view.Body, Goal: view.Goal, Open: view.Open, Submitted: true})
+	h.renderPublicPage(w, publicPageData{
+		Body:            view.Body,
+		Goal:            view.Goal,
+		Open:            view.Open,
+		Submitted:       true,
+		MetaDescription: truncateStr(view.Body, 160),
+		SiteURL:         h.siteURL,
+	})
 }
 
 // renderClosed renders the closed-petition page.
@@ -269,7 +286,23 @@ func (h *Handler) renderClosed(w http.ResponseWriter) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	h.renderPublicPage(w, publicPageData{Body: view.Body, Goal: view.Goal, Open: false})
+	h.renderPublicPage(w, publicPageData{
+		Body:            view.Body,
+		Goal:            view.Goal,
+		Open:            false,
+		MetaDescription: truncateStr(view.Body, 160),
+		SiteURL:         h.siteURL,
+	})
+}
+
+// truncateStr returns s truncated to max runes, appending "…" if truncated.
+func truncateStr(s string, max int) string {
+	s = strings.TrimSpace(s)
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	return string(runes[:max]) + "…"
 }
 
 func (h *Handler) renderPublicPage(w http.ResponseWriter, data publicPageData) {

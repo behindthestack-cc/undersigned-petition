@@ -4,6 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{.Update.Title}}</title>
+  <meta name="description" content="{{.MetaDescription}}">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="{{.Update.Title}}">
+  <meta property="og:description" content="{{.MetaDescription}}">
+  <meta property="og:url" content="{{.SiteURL}}/updates/{{.Update.Slug}}">
+  {{if .Update.ImagePath}}<meta property="og:image" content="{{.SiteURL}}{{.Update.ImagePath}}">{{end}}
+  <meta name="twitter:card" content="summary{{if .Update.ImagePath}}_large_image{{end}}">
+  <meta name="twitter:title" content="{{.Update.Title}}">
+  <meta name="twitter:description" content="{{.MetaDescription}}">
+  {{if .Update.ImagePath}}<meta name="twitter:image" content="{{.SiteURL}}{{.Update.ImagePath}}">{{end}}
 </head>
 <body>
   <main>

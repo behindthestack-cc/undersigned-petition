@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Petition</title>
+  <title>Sign the Petition</title>
+  <meta name="description" content="{{.MetaDescription}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sign the Petition">
+  <meta property="og:description" content="{{.MetaDescription}}">
+  <meta property="og:url" content="{{.SiteURL}}/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Sign the Petition">
+  <meta name="twitter:description" content="{{.MetaDescription}}">
 </head>
 <body>
   <main>
@@ -85,6 +93,7 @@
             I agree that my name, country, profession, and comment may be shown publicly
           </label>
         </div>
+        <p><small>By signing you agree to our <a href="/privacy">privacy notice</a>.</small></p>
         <button type="submit">Sign the petition</button>
       </form>
     </section>

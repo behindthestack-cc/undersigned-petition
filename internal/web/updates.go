@@ -47,8 +47,10 @@ type publicUpdatesData struct {
 }
 
 type publicUpdateData struct {
-	Update *store.Update
-	Body   template.HTML
+	Update          *store.Update
+	Body            template.HTML
+	SiteURL         string
+	MetaDescription string
 }
 
 func (h *Handler) registerUpdateRoutes() {
@@ -329,8 +331,10 @@ func (h *Handler) publicUpdateDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.renderTemplate(w, "public_update.html", publicUpdateData{
-		Update: u,
-		Body:   template.HTML(u.Body), // safe: sanitized on save
+		Update:          u,
+		Body:            template.HTML(u.Body), // safe: sanitized on save
+		SiteURL:         h.siteURL,
+		MetaDescription: truncateStr(stripHTMLTags(u.Body), 160),
 	})
 }
 

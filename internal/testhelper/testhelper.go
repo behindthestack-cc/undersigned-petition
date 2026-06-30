@@ -96,7 +96,7 @@ func NewAppWithRateLimits(t *testing.T, rlConfig web.RateLimitConfig) *App {
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, updateSvc, purgeSvc, csrfKey, clock, rlConfig)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, updateSvc, purgeSvc, csrfKey, clock, rlConfig, "")
 
 	return &App{
 		DB:                  db,
