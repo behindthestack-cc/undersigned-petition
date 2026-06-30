@@ -162,6 +162,41 @@ func (s *PetitionStore) GetSignatureStats() (SignatureStats, error) {
 	return st, nil
 }
 
+// ExportSignatures returns all confirmed, email-verified signatures for CSV export.
+// No pagination — the full dataset is returned.
+func (s *PetitionStore) ExportSignatures() ([]SignatureRow, error) {
+	const q = `
+		SELECT id, COALESCE(name,''), COALESCE(email,''), COALESCE(country,''), COALESCE(profession,''),
+		       COALESCE(comment,''), publish_consent, published, status, verification_method, created_at
+		FROM signatures
+		WHERE email IS NOT NULL
+		  AND status = 'confirmed'
+		  AND verification_method = 'email'
+		ORDER BY id ASC
+	`
+	rows, err := s.db.Query(q)
+	if err != nil {
+		return nil, fmt.Errorf("export signatures: %w", err)
+	}
+	defer rows.Close()
+
+	var sigs []SignatureRow
+	for rows.Next() {
+		var sig SignatureRow
+		var publishConsent, published int
+		if err := rows.Scan(
+			&sig.ID, &sig.Name, &sig.Email, &sig.Country, &sig.Profession, &sig.Comment,
+			&publishConsent, &published, &sig.Status, &sig.VerificationMethod, &sig.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan export row: %w", err)
+		}
+		sig.PublishConsent = publishConsent == 1
+		sig.Published = published == 1
+		sigs = append(sigs, sig)
+	}
+	return sigs, rows.Err()
+}
+
 // GetSignatureDetail returns the full record, petition version body, and audit history.
 func (s *PetitionStore) GetSignatureDetail(sigID int64) (*FullSignatureDetail, error) {
 	var d FullSignatureDetail

@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"encoding/csv"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -13,6 +14,7 @@ type reviewService interface {
 	ListSignatures(f store.SignatureFilter) ([]store.SignatureRow, int, error)
 	GetSignatureStats() (store.SignatureStats, error)
 	GetSignatureDetail(sigID int64) (*store.FullSignatureDetail, error)
+	ExportSignatures(actor string) ([]store.SignatureRow, error)
 }
 
 type signaturesPageData struct {
@@ -39,6 +41,7 @@ type signatureDetailData struct {
 
 func (h *Handler) registerSignatureRoutes() {
 	h.mux.HandleFunc("GET /admin/signatures", h.adminSignatureList)
+	h.mux.HandleFunc("GET /admin/signatures/export.csv", h.adminSignatureExport)
 	h.mux.HandleFunc("GET /admin/signatures/{id}", h.adminSignatureDetail)
 }
 
@@ -132,6 +135,56 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 		BypassActive: h.bypassActive(),
 		Detail:       detail,
 	})
+}
+
+func (h *Handler) adminSignatureExport(w http.ResponseWriter, r *http.Request) {
+	adminEmail, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+
+	rows, err := h.review.ExportSignatures(adminEmail)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="signatures.csv"`)
+
+	cw := csv.NewWriter(w)
+	if err := cw.Write([]string{
+		"id", "name", "email", "country", "profession", "comment",
+		"publish_consent", "published", "status", "verification_method", "created_at",
+	}); err != nil {
+		return
+	}
+	for _, sig := range rows {
+		publishConsent := "0"
+		if sig.PublishConsent {
+			publishConsent = "1"
+		}
+		published := "0"
+		if sig.Published {
+			published = "1"
+		}
+		if err := cw.Write([]string{
+			fmt.Sprintf("%d", sig.ID),
+			sig.Name,
+			sig.Email,
+			sig.Country,
+			sig.Profession,
+			sig.Comment,
+			publishConsent,
+			published,
+			sig.Status,
+			sig.VerificationMethod,
+			sig.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		}); err != nil {
+			return
+		}
+	}
+	cw.Flush()
 }
 
 func (h *Handler) renderTemplate(w http.ResponseWriter, name string, data interface{}) {
