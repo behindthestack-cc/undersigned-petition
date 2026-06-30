@@ -78,6 +78,10 @@ func (w *EmailWorker) dispatch(job *store.EmailJob) error {
 			return fmt.Errorf("unmarshal confirmation payload: %w", err)
 		}
 		return w.mailer.SendConfirmation(job.Address, p.Token)
+	case "already_signed":
+		return w.mailer.SendAlreadySigned(job.Address)
+	case "already_on_file":
+		return w.mailer.SendAlreadyOnFile(job.Address)
 	default:
 		return fmt.Errorf("unknown job kind: %s", job.Kind)
 	}

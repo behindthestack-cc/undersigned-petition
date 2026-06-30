@@ -8,9 +8,15 @@ import (
 	"petition/internal/store"
 )
 
+// NoticeCooldown is how long to wait before sending another duplicate-submission notice to an email.
+const NoticeCooldown = 24 * time.Hour
+
 type signingStore interface {
 	CurrentPetitionIDs() (petitionID, versionID int64, err error)
 	CreateSignaturePending(input store.CreateSignatureInput) (sigID int64, err error)
+	FindSignatureByEmail(email string) (*store.SignatureSummary, error)
+	ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error)
+	EnqueueNoticeSuppressed(email, kind string, cooldownSince, now time.Time) (bool, error)
 }
 
 type SignCommand struct {
@@ -31,13 +37,28 @@ func NewSigningService(s signingStore, clock domain.Clock) *SigningService {
 	return &SigningService{store: s, clock: clock}
 }
 
+// Sign creates a new pending Signature or handles duplicate submissions transparently.
+// All outcomes return nil (Uniform Sign Response — the page looks identical in every case).
 func (s *SigningService) Sign(cmd SignCommand) error {
-	plain, hashed, err := domain.GenerateToken()
+	now := s.clock.Now()
+
+	existing, err := s.store.FindSignatureByEmail(cmd.Email)
 	if err != nil {
-		return fmt.Errorf("sign: %w", err)
+		return fmt.Errorf("sign: lookup existing: %w", err)
 	}
 
-	now := s.clock.Now()
+	if existing != nil {
+		return s.handleDuplicate(existing, now)
+	}
+
+	return s.createPending(cmd, now)
+}
+
+func (s *SigningService) createPending(cmd SignCommand, now time.Time) error {
+	plain, hashed, err := domain.GenerateToken()
+	if err != nil {
+		return fmt.Errorf("sign: generate token: %w", err)
+	}
 	_, err = s.store.CreateSignaturePending(store.CreateSignatureInput{
 		Name:           cmd.Name,
 		Email:          cmd.Email,
@@ -51,9 +72,40 @@ func (s *SigningService) Sign(cmd SignCommand) error {
 		PlainToken:     plain,
 	})
 	if err != nil {
-		return fmt.Errorf("sign: %w", err)
+		return fmt.Errorf("sign: create pending: %w", err)
 	}
 	return nil
+}
+
+func (s *SigningService) handleDuplicate(existing *store.SignatureSummary, now time.Time) error {
+	cooldownSince := now.Add(-NoticeCooldown)
+
+	switch existing.Status {
+	case string(domain.StatusPending):
+		// Resend the confirmation email (new token, suppressed within cooldown).
+		plain, hashed, err := domain.GenerateToken()
+		if err != nil {
+			return fmt.Errorf("sign: generate resend token: %w", err)
+		}
+		if _, err := s.store.ResendPendingConfirmation(
+			existing.ID, existing.Email, hashed, plain,
+			now.Add(domain.TokenTTL), cooldownSince, now,
+		); err != nil {
+			return fmt.Errorf("sign: resend pending: %w", err)
+		}
+
+	case string(domain.StatusConfirmed):
+		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, "already_signed", cooldownSince, now); err != nil {
+			return fmt.Errorf("sign: enqueue already-signed: %w", err)
+		}
+
+	case string(domain.StatusRejected):
+		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, "already_on_file", cooldownSince, now); err != nil {
+			return fmt.Errorf("sign: enqueue already-on-file: %w", err)
+		}
+	}
+
+	return nil // Uniform Sign Response: always return nil
 }
 
 // RetryDelay returns the delay before the next retry attempt based on attempt count.

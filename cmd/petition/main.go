@@ -90,3 +90,13 @@ func (logMailer) SendConfirmation(address, _ string) error {
 	log.Printf("MAIL confirmation → %s (SES not configured)", address)
 	return nil
 }
+
+func (logMailer) SendAlreadySigned(address string) error {
+	log.Printf("MAIL already_signed → %s (SES not configured)", address)
+	return nil
+}
+
+func (logMailer) SendAlreadyOnFile(address string) error {
+	log.Printf("MAIL already_on_file → %s (SES not configured)", address)
+	return nil
+}

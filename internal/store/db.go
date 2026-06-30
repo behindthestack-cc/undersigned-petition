@@ -169,4 +169,11 @@ CREATE TABLE IF NOT EXISTS audit_log (
     target_id INTEGER,
     detail    TEXT
 );
+
+CREATE TABLE IF NOT EXISTS notice_suppression (
+    email   TEXT     NOT NULL,
+    kind    TEXT     NOT NULL,
+    sent_at DATETIME NOT NULL,
+    PRIMARY KEY (email, kind)
+);
 `

@@ -138,6 +138,20 @@ func (m *MailerSpy) SendConfirmation(address, token string) error {
 	return nil
 }
 
+func (m *MailerSpy) SendAlreadySigned(address string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Calls = append(m.Calls, MailCall{Kind: "already_signed", Address: address})
+	return nil
+}
+
+func (m *MailerSpy) SendAlreadyOnFile(address string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Calls = append(m.Calls, MailCall{Kind: "already_on_file", Address: address})
+	return nil
+}
+
 // CallsTo returns all recorded calls to a given address.
 func (m *MailerSpy) CallsTo(address string) []MailCall {
 	m.mu.Lock()
@@ -145,6 +159,19 @@ func (m *MailerSpy) CallsTo(address string) []MailCall {
 	var out []MailCall
 	for _, c := range m.Calls {
 		if c.Address == address {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// CallsOfKindTo returns all recorded calls of a given kind to a given address.
+func (m *MailerSpy) CallsOfKindTo(kind, address string) []MailCall {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []MailCall
+	for _, c := range m.Calls {
+		if c.Kind == kind && c.Address == address {
 			out = append(out, c)
 		}
 	}

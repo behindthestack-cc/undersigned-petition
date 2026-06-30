@@ -278,6 +278,125 @@ func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, ne
 	return tx.Commit()
 }
 
+// SignatureSummary is the minimal signature data needed for dedupe decisions.
+type SignatureSummary struct {
+	ID     int64
+	Email  string
+	Status string
+}
+
+// FindSignatureByEmail returns the active (non-tombstoned) signature for an email, or nil if not found.
+func (s *PetitionStore) FindSignatureByEmail(email string) (*SignatureSummary, error) {
+	var sig SignatureSummary
+	err := s.db.QueryRow(
+		`SELECT id, email, status FROM signatures WHERE email = ? LIMIT 1`, email,
+	).Scan(&sig.ID, &sig.Email, &sig.Status)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find signature by email: %w", err)
+	}
+	return &sig, nil
+}
+
+// isNoticeSuppressed returns true if a notice of the given kind was sent to email within the cooldown window.
+// Must be called within a transaction (uses tx).
+func isNoticeSuppressed(tx *sql.Tx, email, kind string, cooldownSince time.Time) (bool, error) {
+	var count int
+	if err := tx.QueryRow(
+		`SELECT COUNT(*) FROM notice_suppression WHERE email = ? AND kind = ? AND sent_at > ?`,
+		email, kind, cooldownSince,
+	).Scan(&count); err != nil {
+		return false, fmt.Errorf("check notice suppression: %w", err)
+	}
+	return count > 0, nil
+}
+
+// upsertSuppression updates the sent_at for this email+kind in notice_suppression.
+func upsertSuppression(tx *sql.Tx, email, kind string, now time.Time) error {
+	_, err := tx.Exec(
+		`INSERT INTO notice_suppression (email, kind, sent_at) VALUES (?, ?, ?)
+		 ON CONFLICT(email, kind) DO UPDATE SET sent_at = excluded.sent_at`,
+		email, kind, now,
+	)
+	return err
+}
+
+// ResendPendingConfirmation atomically checks suppression, generates a new confirmation token,
+// inserts it and an email job, and updates notice_suppression. Returns true if the email was sent.
+func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error) {
+	payload, err := json.Marshal(ConfirmationPayload{Token: newPlainToken})
+	if err != nil {
+		return false, fmt.Errorf("marshal confirmation payload: %w", err)
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	suppressed, err := isNoticeSuppressed(tx, email, "confirmation_resend", cooldownSince)
+	if err != nil {
+		return false, err
+	}
+	if suppressed {
+		return false, tx.Commit()
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO confirmation_tokens (signature_id, token_hash, expires_at) VALUES (?, ?, ?)`,
+		sigID, newTokenHash, expiresAt,
+	); err != nil {
+		return false, fmt.Errorf("insert confirmation token (resend): %w", err)
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES ('confirmation', ?, ?, 0, ?)`,
+		email, string(payload), now,
+	); err != nil {
+		return false, fmt.Errorf("insert email job (resend): %w", err)
+	}
+
+	if err := upsertSuppression(tx, email, "confirmation_resend", now); err != nil {
+		return false, fmt.Errorf("upsert suppression (resend): %w", err)
+	}
+
+	return true, tx.Commit()
+}
+
+// EnqueueNoticeSuppressed atomically checks suppression and enqueues an already_signed or
+// already_on_file notice job. Returns true if the notice was enqueued.
+func (s *PetitionStore) EnqueueNoticeSuppressed(email, kind string, cooldownSince, now time.Time) (bool, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	suppressed, err := isNoticeSuppressed(tx, email, kind, cooldownSince)
+	if err != nil {
+		return false, err
+	}
+	if suppressed {
+		return false, tx.Commit()
+	}
+
+	if _, err = tx.Exec(
+		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES (?, ?, '{}', 0, ?)`,
+		kind, email, now,
+	); err != nil {
+		return false, fmt.Errorf("insert notice email job: %w", err)
+	}
+
+	if err := upsertSuppression(tx, email, kind, now); err != nil {
+		return false, fmt.Errorf("upsert suppression (notice): %w", err)
+	}
+
+	return true, tx.Commit()
+}
+
 func nullableString(s string) interface{} {
 	if s == "" {
 		return nil
