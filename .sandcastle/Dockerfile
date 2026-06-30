@@ -1,7 +1,8 @@
-FROM node:22-bookworm
+FROM golang:1.26.1-bookworm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
+  ca-certificates \
   git \
   curl \
   jq \
@@ -21,15 +22,16 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
 ARG AGENT_UID=1000
 ARG AGENT_GID=1000
 
-# Rename the base image's "node" user to "agent" and align UID/GID.
-RUN groupmod -o -g $AGENT_GID node && usermod -o -u $AGENT_UID -g $AGENT_GID -d /home/agent -m -l agent node
+# Create a non-root agent user aligned to the host UID/GID.
+RUN groupadd -o -g $AGENT_GID agent \
+  && useradd -o -u $AGENT_UID -g $AGENT_GID -d /home/agent -m -s /bin/bash agent
 USER ${AGENT_UID}:${AGENT_GID}
 
 # Install Claude Code CLI
 RUN curl -fsSL https://claude.ai/install.sh | bash
 
 # Add Claude to PATH
-ENV PATH="/home/agent/.local/bin:$PATH"
+ENV PATH="/usr/local/go/bin:/home/agent/.local/bin:$PATH"
 
 WORKDIR /home/agent
 
