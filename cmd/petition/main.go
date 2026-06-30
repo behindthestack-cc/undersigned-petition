@@ -41,15 +41,26 @@ func main() {
 		log.Fatalf("seed: %v", err)
 	}
 
+	if adminEmail := os.Getenv("ADMIN_EMAIL"); adminEmail != "" {
+		adminHash := os.Getenv("ADMIN_PASSWORD_HASH")
+		if adminHash == "" {
+			log.Fatal("ADMIN_EMAIL set but ADMIN_PASSWORD_HASH is empty")
+		}
+		if err := store.SeedAdmin(db, adminEmail, adminHash, clock.Now()); err != nil {
+			log.Fatalf("seed admin: %v", err)
+		}
+	}
+
 	petitionStore := store.NewPetitionStore(db)
 	svc := service.NewPetitionService(petitionStore)
 	signingSvc := service.NewSigningService(petitionStore, clock)
 	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
+	adminSvc := service.NewAdminService(petitionStore, clock)
 
 	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
 	go w.Run(context.Background())
 
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, csrfKey)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {

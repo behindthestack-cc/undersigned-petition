@@ -16,6 +16,22 @@ import (
 	"petition/internal/worker"
 )
 
+// TestAdminEmail and TestAdminPassword are the credentials seeded into every test DB.
+const TestAdminEmail = "admin@example.com"
+const TestAdminPassword = "testpassword123"
+
+// SeedTestAdmin seeds the test admin user with low-cost argon2id params.
+func SeedTestAdmin(t *testing.T, db *sql.DB, clock domain.Clock) {
+	t.Helper()
+	hash, err := domain.HashPassword(TestAdminPassword, domain.FastArgon2Params)
+	if err != nil {
+		t.Fatalf("hash admin password: %v", err)
+	}
+	if err := store.SeedAdmin(db, TestAdminEmail, hash, clock.Now()); err != nil {
+		t.Fatalf("seed admin: %v", err)
+	}
+}
+
 // InitialPetitionBody is the Petition Body seeded into every fresh test database.
 const InitialPetitionBody = store.InitialPetitionBody
 
@@ -26,6 +42,7 @@ type App struct {
 	Service             *service.PetitionService
 	SigningService      *service.SigningService
 	ConfirmationService *service.ConfirmationService
+	AdminService        *service.AdminService
 	Worker              *worker.EmailWorker
 	Handler             http.Handler
 	Mailer              *MailerSpy
@@ -59,16 +76,18 @@ func NewApp(t *testing.T) *App {
 	svc := service.NewPetitionService(petitionStore)
 	signingSvc := service.NewSigningService(petitionStore, clock)
 	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
+	adminSvc := service.NewAdminService(petitionStore, clock)
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, csrfKey)
 
 	return &App{
 		DB:                  db,
 		Service:             svc,
 		SigningService:      signingSvc,
 		ConfirmationService: confirmationSvc,
+		AdminService:        adminSvc,
 		Worker:              w,
 		Handler:             handler,
 		Mailer:              mailer,

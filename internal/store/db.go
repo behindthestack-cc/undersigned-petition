@@ -137,4 +137,36 @@ CREATE TABLE IF NOT EXISTS email_jobs (
     next_attempt DATETIME NOT NULL,
     done_at      DATETIME
 );
+
+CREATE TABLE IF NOT EXISTS admin_users (
+    id            INTEGER PRIMARY KEY,
+    email         TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL,
+    created_at    DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id          INTEGER PRIMARY KEY,
+    admin_id    INTEGER NOT NULL REFERENCES admin_users(id),
+    token_hash  TEXT    NOT NULL UNIQUE,
+    created_at  DATETIME NOT NULL,
+    expires_at  DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+    id           INTEGER PRIMARY KEY,
+    email        TEXT    NOT NULL,
+    ip           TEXT    NOT NULL,
+    succeeded    INTEGER NOT NULL DEFAULT 0,
+    attempted_at DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id        INTEGER PRIMARY KEY,
+    timestamp DATETIME NOT NULL,
+    actor     TEXT     NOT NULL,
+    action    TEXT     NOT NULL,
+    target_id INTEGER,
+    detail    TEXT
+);
 `
