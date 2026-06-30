@@ -19,11 +19,12 @@ type EmailJob struct {
 
 // ConfirmationPayload is the JSON payload stored in an email_jobs row of kind "confirmation".
 type ConfirmationPayload struct {
-	Token string `json:"token"`
+	Token           string `json:"token"`
+	WithdrawalToken string `json:"withdrawal_token"`
 }
 
 // CreateSignatureInput bundles all data needed to atomically create a pending Signature,
-// its ConfirmationToken, and the corresponding EmailJob.
+// its ConfirmationToken, its WithdrawalToken, and the corresponding EmailJob.
 type CreateSignatureInput struct {
 	Name           string
 	Email          string
@@ -33,9 +34,11 @@ type CreateSignatureInput struct {
 	PublishConsent bool
 	CreatedAt      time.Time
 
-	TokenHash      string
-	TokenExpiresAt time.Time
-	PlainToken     string // goes into the email job payload; never stored directly
+	TokenHash           string
+	TokenExpiresAt      time.Time
+	PlainToken          string // goes into the email job payload; never stored directly
+	WithdrawalTokenHash string
+	PlainWithdrawalToken string // goes into the email job payload; never stored directly
 }
 
 // CurrentPetitionIDs returns the ID of the single Petition and the ID of its current PetitionVersion.
@@ -60,15 +63,18 @@ func (s *PetitionStore) CurrentPetitionIDs() (petitionID, versionID int64, err e
 	return petitionID, versionID, nil
 }
 
-// CreateSignaturePending atomically inserts a pending Signature, a ConfirmationToken
-// (stored as a SHA-256 hash), and an email_jobs row — all in one transaction.
+// CreateSignaturePending atomically inserts a pending Signature, a ConfirmationToken,
+// a WithdrawalToken (both stored as SHA-256 hashes), and an email_jobs row.
 func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigID int64, err error) {
 	petitionID, versionID, err := s.CurrentPetitionIDs()
 	if err != nil {
 		return 0, err
 	}
 
-	payload, err := json.Marshal(ConfirmationPayload{Token: input.PlainToken})
+	payload, err := json.Marshal(ConfirmationPayload{
+		Token:           input.PlainToken,
+		WithdrawalToken: input.PlainWithdrawalToken,
+	})
 	if err != nil {
 		return 0, fmt.Errorf("marshal email payload: %w", err)
 	}
@@ -112,6 +118,17 @@ func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigI
 		return 0, fmt.Errorf("insert confirmation token: %w", err)
 	}
 
+	if input.WithdrawalTokenHash != "" {
+		_, err = tx.Exec(`
+			INSERT INTO withdrawal_tokens (signature_id, token_hash, created_at)
+			VALUES (?, ?, ?)`,
+			sigID, input.WithdrawalTokenHash, input.CreatedAt,
+		)
+		if err != nil {
+			return 0, fmt.Errorf("insert withdrawal token: %w", err)
+		}
+	}
+
 	_, err = tx.Exec(`
 		INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt)
 		VALUES ('confirmation', ?, ?, 0, ?)`,
@@ -122,6 +139,77 @@ func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigI
 	}
 
 	return sigID, tx.Commit()
+}
+
+// WithdrawalLookup is the result of looking up a withdrawal token.
+type WithdrawalLookup struct {
+	Found       bool
+	SignatureID int64
+	PetitionID  int64
+	SigStatus   string
+	AlreadyGone bool // true if PII was already purged
+}
+
+// LookupWithdrawalToken finds a withdrawal token by its SHA-256 hash.
+func (s *PetitionStore) LookupWithdrawalToken(tokenHash string) (WithdrawalLookup, error) {
+	var result WithdrawalLookup
+	var emailNull sql.NullString
+	err := s.db.QueryRow(`
+		SELECT wt.signature_id, sig.petition_id, sig.status, sig.email
+		FROM withdrawal_tokens wt
+		JOIN signatures sig ON sig.id = wt.signature_id
+		WHERE wt.token_hash = ?`, tokenHash,
+	).Scan(&result.SignatureID, &result.PetitionID, &result.SigStatus, &emailNull)
+	if err == sql.ErrNoRows {
+		return WithdrawalLookup{}, nil
+	}
+	if err != nil {
+		return WithdrawalLookup{}, fmt.Errorf("lookup withdrawal token: %w", err)
+	}
+	result.Found = true
+	result.AlreadyGone = !emailNull.Valid // NULL email = PII already purged
+	return result, nil
+}
+
+// WithdrawSignature purges PII from the signature and inserts a Tombstone.
+// If the signature was confirmed, it also decrements the petition's confirmed_count.
+// This is irreversible.
+func (s *PetitionStore) WithdrawSignature(sigID, petitionID int64, wasConfirmed bool, now time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// Purge all PII fields
+	if _, err = tx.Exec(`
+		UPDATE signatures SET
+			name = '', email = NULL, country = NULL, profession = NULL, comment = NULL,
+			publish_consent = 0, published = 0
+		WHERE id = ?`, sigID,
+	); err != nil {
+		return fmt.Errorf("purge signature PII: %w", err)
+	}
+
+	// Insert Tombstone
+	if _, err = tx.Exec(
+		`INSERT INTO tombstones (petition_id, removed_at) VALUES (?, ?)`,
+		petitionID, now,
+	); err != nil {
+		return fmt.Errorf("insert tombstone: %w", err)
+	}
+
+	// Decrement count if it was a confirmed signature
+	if wasConfirmed {
+		if _, err = tx.Exec(
+			`UPDATE petitions SET confirmed_count = confirmed_count - 1 WHERE id = ?`,
+			petitionID,
+		); err != nil {
+			return fmt.Errorf("decrement confirmed count: %w", err)
+		}
+	}
+
+	return tx.Commit()
 }
 
 // processingLease is how far into the future next_attempt is pushed when a job is claimed.

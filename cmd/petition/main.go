@@ -55,12 +55,13 @@ func main() {
 	svc := service.NewPetitionService(petitionStore)
 	signingSvc := service.NewSigningService(petitionStore, clock)
 	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
+	withdrawalSvc := service.NewWithdrawalService(petitionStore, clock)
 	adminSvc := service.NewAdminService(petitionStore, clock)
 
 	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
 	go w.Run(context.Background())
 
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, csrfKey)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {
@@ -86,7 +87,7 @@ func (wallClock) Now() time.Time { return time.Now() }
 // logMailer is a placeholder Mailer until the SES implementation is wired up.
 type logMailer struct{}
 
-func (logMailer) SendConfirmation(address, _ string) error {
+func (logMailer) SendConfirmation(address, _, _ string) error {
 	log.Printf("MAIL confirmation → %s (SES not configured)", address)
 	return nil
 }

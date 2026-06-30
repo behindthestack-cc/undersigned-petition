@@ -42,6 +42,7 @@ type App struct {
 	Service             *service.PetitionService
 	SigningService      *service.SigningService
 	ConfirmationService *service.ConfirmationService
+	WithdrawalService   *service.WithdrawalService
 	AdminService        *service.AdminService
 	Worker              *worker.EmailWorker
 	Handler             http.Handler
@@ -76,17 +77,19 @@ func NewApp(t *testing.T) *App {
 	svc := service.NewPetitionService(petitionStore)
 	signingSvc := service.NewSigningService(petitionStore, clock)
 	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
+	withdrawalSvc := service.NewWithdrawalService(petitionStore, clock)
 	adminSvc := service.NewAdminService(petitionStore, clock)
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, csrfKey)
 
 	return &App{
 		DB:                  db,
 		Service:             svc,
 		SigningService:      signingSvc,
 		ConfirmationService: confirmationSvc,
+		WithdrawalService:   withdrawalSvc,
 		AdminService:        adminSvc,
 		Worker:              w,
 		Handler:             handler,
@@ -122,19 +125,20 @@ type MailerSpy struct {
 }
 
 type MailCall struct {
-	Kind    string
-	Address string
-	Token   string
+	Kind            string
+	Address         string
+	Token           string
+	WithdrawalToken string
 }
 
-func (m *MailerSpy) SendConfirmation(address, token string) error {
+func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.FailNext {
 		m.FailNext = false
 		return errors.New("mailer spy: simulated send failure")
 	}
-	m.Calls = append(m.Calls, MailCall{Kind: "confirmation", Address: address, Token: token})
+	m.Calls = append(m.Calls, MailCall{Kind: "confirmation", Address: address, Token: confirmToken, WithdrawalToken: withdrawalToken})
 	return nil
 }
 

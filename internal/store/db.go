@@ -108,8 +108,8 @@ CREATE TABLE IF NOT EXISTS signatures (
     id                  INTEGER PRIMARY KEY,
     petition_id         INTEGER NOT NULL REFERENCES petitions(id),
     petition_version_id INTEGER NOT NULL REFERENCES petition_versions(id),
-    name                TEXT    NOT NULL,
-    email               TEXT    NOT NULL,
+    name                TEXT,
+    email               TEXT,
     country             TEXT,
     profession          TEXT,
     comment             TEXT,
@@ -118,6 +118,19 @@ CREATE TABLE IF NOT EXISTS signatures (
     status              TEXT    NOT NULL DEFAULT 'pending',
     verification_method TEXT    NOT NULL DEFAULT 'email',
     created_at          DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS withdrawal_tokens (
+    id           INTEGER PRIMARY KEY,
+    signature_id INTEGER NOT NULL REFERENCES signatures(id),
+    token_hash   TEXT    NOT NULL UNIQUE,
+    created_at   DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tombstones (
+    id          INTEGER PRIMARY KEY,
+    petition_id INTEGER NOT NULL REFERENCES petitions(id),
+    removed_at  DATETIME NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS confirmation_tokens (

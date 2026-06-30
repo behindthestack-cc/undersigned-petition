@@ -51,7 +51,7 @@ type Clock interface {
 }
 
 type Mailer interface {
-	SendConfirmation(address, token string) error
+	SendConfirmation(address, confirmToken, withdrawalToken string) error
 	SendAlreadySigned(address string) error
 	SendAlreadyOnFile(address string) error
 }

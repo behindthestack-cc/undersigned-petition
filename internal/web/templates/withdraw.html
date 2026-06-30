@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Withdraw Signature</title>
+</head>
+<body>
+  <main>
+    {{if eq .Outcome "confirm"}}
+    <section class="withdraw-confirm">
+      <h1>Withdraw your signature</h1>
+      <p>This will permanently delete your personal data (name, email, country, profession, and comment) from our records and remove you from the signature count. This cannot be undone.</p>
+      <form method="POST" action="/withdraw">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <input type="hidden" name="token" value="{{.Token}}">
+        <button type="submit">Confirm withdrawal</button>
+      </form>
+      <p><a href="/">Cancel</a></p>
+    </section>
+    {{else if eq .Outcome "success"}}
+    <section class="withdraw-success">
+      <p>Your signature and personal data have been permanently deleted. Thank you for letting us know.</p>
+    </section>
+    {{else if eq .Outcome "already"}}
+    <section class="withdraw-already">
+      <p>Your data has already been deleted.</p>
+    </section>
+    {{else}}
+    <section class="withdraw-invalid">
+      <p>This withdrawal link is invalid.</p>
+    </section>
+    {{end}}
+  </main>
+</body>
+</html>
