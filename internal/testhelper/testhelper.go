@@ -57,6 +57,13 @@ type App struct {
 // registers cleanup with t.Cleanup. It is the entry point for all tests.
 func NewApp(t *testing.T) *App {
 	t.Helper()
+	return NewAppWithRateLimits(t, web.DefaultRateLimitConfig())
+}
+
+// NewAppWithRateLimits is like NewApp but uses a custom rate limit configuration.
+// Use this in tests that exercise rate limiting behaviour directly.
+func NewAppWithRateLimits(t *testing.T, rlConfig web.RateLimitConfig) *App {
+	t.Helper()
 
 	clock := &FakeClock{t: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)}
 	mailer := &MailerSpy{}
@@ -89,7 +96,7 @@ func NewApp(t *testing.T) *App {
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, updateSvc, purgeSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, updateSvc, purgeSvc, csrfKey, clock, rlConfig)
 
 	return &App{
 		DB:                  db,

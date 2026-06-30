@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"net"
 	"net/http"
 
 	"petition/internal/service"
@@ -54,6 +55,21 @@ func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	email := r.FormValue("email")
 	password := r.FormValue("password")
 	ip := clientIP(r)
+
+	// HTTP-layer rate limiting — per IP and per email, independent of the service-layer
+	// per-email backoff that tracks only failures.
+	if !h.loginIPLimiter.Allow(ip) {
+		csrfToken := h.ensureCSRFCookie(w, r)
+		w.WriteHeader(http.StatusTooManyRequests)
+		h.renderAdminLogin(w, adminLoginData{CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
+		return
+	}
+	if !h.loginEmailLimiter.Allow(email) {
+		csrfToken := h.ensureCSRFCookie(w, r)
+		w.WriteHeader(http.StatusTooManyRequests)
+		h.renderAdminLogin(w, adminLoginData{CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
+		return
+	}
 
 	sessionToken, loginErr := h.admin.Login(email, password, ip)
 	if loginErr != nil {
@@ -154,5 +170,9 @@ func (h *Handler) renderAdminDashboard(w http.ResponseWriter, data adminDashboar
 // clientIP extracts the client IP from the request.
 // In production, this would read X-Forwarded-For; for now use RemoteAddr.
 func clientIP(r *http.Request) string {
-	return r.RemoteAddr
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }

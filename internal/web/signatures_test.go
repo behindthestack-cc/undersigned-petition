@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"fmt"
+	"hash/fnv"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,15 @@ import (
 
 	"petition/internal/testhelper"
 )
+
+// signTestIP maps an email to a stable, unique-per-email client IP so bulk
+// sign-ups in tests aren't throttled by the per-IP rate limiter.
+func signTestIP(email string) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(email))
+	v := h.Sum32()
+	return fmt.Sprintf("198.18.%d.%d", (v>>8)&0xff, (v&0xff)|1)
+}
 
 // signAndConfirm signs with the given name+email and confirms the email, returning the sig ID.
 func signAndConfirm(t *testing.T, app *testhelper.App, name, email string) {
@@ -47,7 +57,7 @@ func signPending(t *testing.T, app *testhelper.App, name, email string) {
 		"email":      {email},
 		"csrf_token": {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postFormWithIP(app, "/sign", form, cookies, signTestIP(email))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}
