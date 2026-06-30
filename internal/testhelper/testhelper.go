@@ -44,6 +44,7 @@ type App struct {
 	ConfirmationService *service.ConfirmationService
 	WithdrawalService   *service.WithdrawalService
 	AdminService        *service.AdminService
+	PurgeService        *service.PurgeService
 	Worker              *worker.EmailWorker
 	Handler             http.Handler
 	Mailer              *MailerSpy
@@ -82,10 +83,11 @@ func NewApp(t *testing.T) *App {
 	reviewSvc := service.NewReviewService(petitionStore)
 	moderationSvc := service.NewModerationService(petitionStore, clock)
 	bypassSvc := service.NewBypassService(petitionStore, clock)
+	purgeSvc := service.NewPurgeService(petitionStore, clock)
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, purgeSvc, csrfKey)
 
 	return &App{
 		DB:                  db,
@@ -94,6 +96,7 @@ func NewApp(t *testing.T) *App {
 		ConfirmationService: confirmationSvc,
 		WithdrawalService:   withdrawalSvc,
 		AdminService:        adminSvc,
+		PurgeService:        purgeSvc,
 		Worker:              w,
 		Handler:             handler,
 		Mailer:              mailer,
