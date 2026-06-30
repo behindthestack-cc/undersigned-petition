@@ -30,6 +30,7 @@ type signaturesPageData struct {
 
 type signatureDetailData struct {
 	AdminEmail string
+	CSRFToken  string
 	Detail     *store.FullSignatureDetail
 }
 
@@ -118,8 +119,10 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_signature_detail.html", signatureDetailData{
 		AdminEmail: adminEmail,
+		CSRFToken:  csrfToken,
 		Detail:     detail,
 	})
 }

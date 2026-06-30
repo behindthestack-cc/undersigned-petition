@@ -7,8 +7,10 @@ import (
 	"encoding/hex"
 	"html/template"
 	"net/http"
+	"strconv"
 
 	"petition/internal/service"
+	"petition/internal/store"
 )
 
 //go:embed templates/*.html
@@ -35,10 +37,11 @@ type Handler struct {
 	admin        adminService
 	withdrawal   withdrawalService
 	review       reviewService
+	moderation   moderationService
 	tmpl         *template.Template
 }
 
-func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, _ []byte) *Handler {
+func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, _ []byte) *Handler {
 	h := &Handler{
 		mux:          http.NewServeMux(),
 		svc:          svc,
@@ -47,6 +50,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 		admin:        admin,
 		withdrawal:   withdrawal,
 		review:       review,
+		moderation:   moderation,
 		tmpl:         template.Must(template.ParseFS(templateFS, "templates/*.html")),
 	}
 	h.mux.HandleFunc("GET /", h.publicPage)
@@ -56,6 +60,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 	h.registerAdminRoutes()
 	h.registerWithdrawRoutes()
 	h.registerSignatureRoutes()
+	h.registerModerationRoutes()
 	return h
 }
 
@@ -64,10 +69,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type publicPageData struct {
-	Body           string
-	ConfirmedCount int
-	CSRFToken      string
-	Submitted      bool
+	Body            string
+	ConfirmedCount  int
+	CSRFToken       string
+	Submitted       bool
+	Names           []store.PublishedName
+	NamesTotal      int
+	NamesPage       int
+	NamesPrevPage   int
+	NamesNextPage   int
+	NamesTotalPages int
 }
 
 func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
@@ -79,10 +90,37 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	namesPage := 1
+	if p, err := strconv.Atoi(r.URL.Query().Get("names_page")); err == nil && p > 0 {
+		namesPage = p
+	}
+	const namesPerPage = 20
+	names, namesTotal, err := h.moderation.ListPublishedNames(namesPage, namesPerPage)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	namesTotalPages := (namesTotal + namesPerPage - 1) / namesPerPage
+	if namesTotalPages < 1 {
+		namesTotalPages = 1
+	}
+
+	namesPrevPage := namesPage - 1
+	namesNextPage := namesPage + 1
+	if namesNextPage > namesTotalPages {
+		namesNextPage = 0
+	}
+
 	h.renderPublicPage(w, publicPageData{
-		Body:           view.Body,
-		ConfirmedCount: view.ConfirmedCount,
-		CSRFToken:      csrfToken,
+		Body:            view.Body,
+		ConfirmedCount:  view.ConfirmedCount,
+		CSRFToken:       csrfToken,
+		Names:           names,
+		NamesTotal:      namesTotal,
+		NamesPage:       namesPage,
+		NamesPrevPage:   namesPrevPage,
+		NamesNextPage:   namesNextPage,
+		NamesTotalPages: namesTotalPages,
 	})
 }
 

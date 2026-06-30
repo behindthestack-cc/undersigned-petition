@@ -23,6 +23,32 @@
     <tr><th>Created</th><td>{{.Detail.CreatedAt.Format "2006-01-02 15:04:05"}}</td></tr>
   </table>
 
+  <h2>Actions</h2>
+  {{if eq .Detail.Status "rejected"}}
+    <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unreject">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <button type="submit">Un-reject</button>
+    </form>
+  {{else}}
+    <form method="POST" action="/admin/signatures/{{.Detail.ID}}/reject">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <button type="submit">Reject</button>
+    </form>
+    {{if .Detail.Published}}
+      <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unpublish">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit">Unpublish</button>
+      </form>
+    {{else if .Detail.PublishConsent}}
+      <form method="POST" action="/admin/signatures/{{.Detail.ID}}/publish">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit">Publish</button>
+      </form>
+    {{else}}
+      <p>(No publish consent — cannot publish)</p>
+    {{end}}
+  {{end}}
+
   <h2>Petition Version</h2>
   <p>Version ID: {{.Detail.PetitionVersionID}}</p>
   <pre>{{.Detail.PetitionVersionBody}}</pre>

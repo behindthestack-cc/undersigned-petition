@@ -58,11 +58,12 @@ func main() {
 	withdrawalSvc := service.NewWithdrawalService(petitionStore, clock)
 	adminSvc := service.NewAdminService(petitionStore, clock)
 	reviewSvc := service.NewReviewService(petitionStore)
+	moderationSvc := service.NewModerationService(petitionStore, clock)
 
 	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
 	go w.Run(context.Background())
 
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, csrfKey)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, csrfKey)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {
