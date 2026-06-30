@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Edit Petition Body — Admin</title>
+</head>
+<body>
+  {{if .BypassActive}}
+  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
+    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
+  </div>
+  {{end}}
+
+  <p>Logged in as <strong>{{.AdminEmail}}</strong></p>
+  <nav><a href="/admin/">Dashboard</a></nav>
+
+  <h1>Edit Petition Body</h1>
+
+  {{if .Saved}}
+  <p style="color:green">Saved. A new petition version has been created.</p>
+  {{end}}
+
+  <form method="POST" action="/admin/petition">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <div>
+      <label for="body">Petition Body</label><br>
+      <textarea id="body" name="body" rows="10" cols="80" required>{{.CurrentBody}}</textarea>
+    </div>
+    <button type="submit">Save new version</button>
+  </form>
+</body>
+</html>

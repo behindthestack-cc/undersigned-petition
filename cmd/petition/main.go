@@ -52,7 +52,7 @@ func main() {
 	}
 
 	petitionStore := store.NewPetitionStore(db)
-	svc := service.NewPetitionService(petitionStore)
+	svc := service.NewPetitionService(petitionStore, clock)
 	signingSvc := service.NewSigningService(petitionStore, clock)
 	confirmationSvc := service.NewConfirmationService(petitionStore, clock)
 	withdrawalSvc := service.NewWithdrawalService(petitionStore, clock)

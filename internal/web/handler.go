@@ -18,6 +18,7 @@ var templateFS embed.FS
 
 type petitionService interface {
 	GetPublicView() (service.PublicView, error)
+	EditBody(body, actor string) error
 }
 
 type signingService interface {
@@ -64,6 +65,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 	h.registerSignatureRoutes()
 	h.registerModerationRoutes()
 	h.registerBypassRoutes()
+	h.registerPetitionAdminRoutes()
 	return h
 }
 

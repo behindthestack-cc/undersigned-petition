@@ -51,7 +51,7 @@ func (s *PetitionStore) CurrentPetitionIDs() (petitionID, versionID int64, err e
 		  AND pv.id = (
 		        SELECT id FROM petition_versions
 		        WHERE petition_id = p.id
-		        ORDER BY created_at DESC
+		        ORDER BY created_at DESC, id DESC
 		        LIMIT 1
 		      )
 		ORDER BY p.id
