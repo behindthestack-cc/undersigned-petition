@@ -56,15 +56,15 @@ var allPageNames = []string{
 	"confirm.html",
 	"withdraw.html",
 	"privacy.html",
-	"public_updates.html",
-	"public_update.html",
+	"public_news.html",
+	"public_article.html",
 	"admin_login.html",
 	"admin_dashboard.html",
 	"admin_petition.html",
 	"admin_signatures.html",
 	"admin_signature_detail.html",
-	"admin_updates.html",
-	"admin_update_edit.html",
+	"admin_articles.html",
+	"admin_article_edit.html",
 	"admin_purge.html",
 }
 
@@ -97,7 +97,7 @@ type Handler struct {
 	review            reviewService
 	moderation        moderationService
 	bypass            bypassService
-	updates           updateService
+	articles          articleService
 	purge             purgeService
 	uploadDir         string
 	siteURL           string
@@ -108,7 +108,7 @@ type Handler struct {
 	loginEmailLimiter *ratelimit.Limiter
 }
 
-func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, updates updateService, purge purgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
+func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, articles articleService, purge purgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
 	tmpls := make(map[string]*template.Template, len(allPageNames))
 	for _, page := range allPageNames {
 		tmpls[page] = template.Must(template.ParseFS(templateFS, "templates/base.html", "templates/"+page))
@@ -129,7 +129,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 		review:            review,
 		moderation:        moderation,
 		bypass:            bypass,
-		updates:           updates,
+		articles:          articles,
 		purge:             purge,
 		uploadDir:         "./uploads",
 		siteURL:           siteURL,
@@ -154,7 +154,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 	h.registerModerationRoutes()
 	h.registerBypassRoutes()
 	h.registerPetitionAdminRoutes()
-	h.registerUpdateRoutes()
+	h.registerArticleRoutes()
 	h.registerPurgeRoutes()
 	return h
 }

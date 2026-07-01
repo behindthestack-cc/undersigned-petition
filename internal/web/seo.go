@@ -32,7 +32,7 @@ type sitemapURLSet struct {
 }
 
 func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
-	updates, _, err := h.updates.ListPublic(1, 10000)
+	articles, _, err := h.articles.ListPublic(1, 10000)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -40,12 +40,12 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 
 	locs := []sitemapLoc{
 		{Loc: h.siteURL + "/", ChangeFreq: "daily", Priority: "1.0"},
-		{Loc: h.siteURL + "/updates", ChangeFreq: "weekly", Priority: "0.8"},
+		{Loc: h.siteURL + "/news", ChangeFreq: "weekly", Priority: "0.8"},
 	}
-	for _, u := range updates {
-		if u.Slug != "" {
+	for _, a := range articles {
+		if a.Slug != "" {
 			locs = append(locs, sitemapLoc{
-				Loc:        h.siteURL + "/updates/" + u.Slug,
+				Loc:        h.siteURL + "/news/" + a.Slug,
 				ChangeFreq: "monthly",
 				Priority:   "0.6",
 			})

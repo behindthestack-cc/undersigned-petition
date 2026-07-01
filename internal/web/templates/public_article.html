@@ -1,0 +1,29 @@
+{{define "page_title"}}{{.Article.Title}}{{end}}
+{{define "head_meta"}}
+  <meta name="description" content="{{.MetaDescription}}">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="{{.Article.Title}}">
+  <meta property="og:description" content="{{.MetaDescription}}">
+  <meta property="og:url" content="{{.SiteURL}}/news/{{.Article.Slug}}">
+  {{if .Article.ImagePath}}<meta property="og:image" content="{{.SiteURL}}{{.Article.ImagePath}}">{{end}}
+  <meta name="twitter:card" content="summary{{if .Article.ImagePath}}_large_image{{end}}">
+  <meta name="twitter:title" content="{{.Article.Title}}">
+  <meta name="twitter:description" content="{{.MetaDescription}}">
+  {{if .Article.ImagePath}}<meta name="twitter:image" content="{{.SiteURL}}{{.Article.ImagePath}}">{{end}}
+{{end}}
+{{define "content"}}
+  <div class="min-h-screen bg-stone-50">
+    <div class="max-w-2xl mx-auto px-4 py-8">
+      <nav class="mb-8">
+        <a href="/news" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← All articles</a>
+      </nav>
+
+      <article>
+        <h1 class="text-3xl font-bold text-stone-900 mb-4 leading-tight">{{.Article.Title}}</h1>
+        {{if .Article.PublishedAt}}<p class="text-stone-500 text-sm mb-6"><time>{{.Article.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
+        {{if .Article.ImagePath}}<img src="{{.Article.ImagePath}}" alt="" class="max-w-full h-auto mb-6 border border-stone-200">{{end}}
+        <div class="prose prose-stone max-w-none text-stone-700 leading-relaxed">{{.Body}}</div>
+      </article>
+    </div>
+  </div>
+{{end}}

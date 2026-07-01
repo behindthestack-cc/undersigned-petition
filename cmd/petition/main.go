@@ -60,14 +60,14 @@ func main() {
 	reviewSvc := service.NewReviewService(petitionStore, clock)
 	moderationSvc := service.NewModerationService(petitionStore, clock)
 	bypassSvc := service.NewBypassService(petitionStore, clock)
-	updateSvc := service.NewUpdateService(petitionStore, clock)
+	articleSvc := service.NewArticleService(petitionStore, clock)
 	purgeSvc := service.NewPurgeService(petitionStore, clock)
 
 	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
 	go w.Run(context.Background())
 
 	siteURL := os.Getenv("SITE_URL")
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, updateSvc, purgeSvc, csrfKey, clock, web.DefaultRateLimitConfig(), siteURL)
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, csrfKey, clock, web.DefaultRateLimitConfig(), siteURL)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {

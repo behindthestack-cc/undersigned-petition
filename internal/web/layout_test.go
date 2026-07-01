@@ -20,7 +20,7 @@ func TestAdminLayout_sharedNavLinksOnAllPages(t *testing.T) {
 		`href="/admin/"`,
 		`href="/admin/signatures"`,
 		`href="/admin/petition"`,
-		`href="/admin/updates"`,
+		`href="/admin/articles"`,
 	}
 
 	for _, path := range pages {
@@ -44,7 +44,7 @@ func TestAdminLayout_logoutInSharedNav(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	for _, path := range []string{"/admin/signatures", "/admin/petition", "/admin/updates"} {
+	for _, path := range []string{"/admin/signatures", "/admin/petition", "/admin/articles"} {
 		rr := adminGetPage(t, app, path, cookies)
 		if rr.Code != http.StatusOK {
 			t.Errorf("GET %s: status = %d, want 200", path, rr.Code)

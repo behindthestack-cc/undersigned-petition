@@ -1,10 +1,10 @@
-{{define "page_title"}}Updates — Admin{{end}}
+{{define "page_title"}}Articles — Admin{{end}}
 {{define "content"}}
 <div class="admin-main">
-  <h1 class="admin-page-title">Updates</h1>
-  <p style="margin-bottom:0.75rem"><a href="/admin/updates/new" class="btn-primary">New Update</a></p>
+  <h1 class="admin-page-title">Articles</h1>
+  <p style="margin-bottom:0.75rem"><a href="/admin/articles/new" class="btn-primary">New Article</a></p>
 
-  {{if .Updates}}
+  {{if .Articles}}
   <div class="sig-table-wrap">
     <table class="sig-table">
       <thead>
@@ -17,20 +17,20 @@
         </tr>
       </thead>
       <tbody>
-        {{range .Updates}}
+        {{range .Articles}}
         <tr>
           <td>{{.Title}}</td>
           <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
-          <td>{{if .Slug}}<a href="/updates/{{.Slug}}">{{.Slug}}</a>{{else}}<span style="color:var(--gray-500)">—</span>{{end}}</td>
+          <td>{{if .Slug}}<a href="/news/{{.Slug}}">{{.Slug}}</a>{{else}}<span style="color:var(--gray-500)">—</span>{{end}}</td>
           <td>{{.CreatedAt.Format "2006-01-02"}}</td>
-          <td><a href="/admin/updates/{{.ID}}/edit">Edit</a></td>
+          <td><a href="/admin/articles/{{.ID}}/edit">Edit</a></td>
         </tr>
         {{end}}
       </tbody>
     </table>
   </div>
   {{else}}
-  <p style="color:var(--gray-500);font-size:0.875rem">No updates yet.</p>
+  <p style="color:var(--gray-500);font-size:0.875rem">No articles yet.</p>
   {{end}}
 </div>
 {{end}}

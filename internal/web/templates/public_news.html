@@ -1,13 +1,13 @@
-{{define "page_title"}}Updates{{end}}
+{{define "page_title"}}News{{end}}
 {{define "head_meta"}}
-  <meta name="description" content="Campaign updates and news.">
+  <meta name="description" content="Campaign news and articles.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Updates">
-  <meta property="og:description" content="Campaign updates and news.">
-  {{if .SiteURL}}<meta property="og:url" content="{{.SiteURL}}/updates">{{end}}
+  <meta property="og:title" content="News">
+  <meta property="og:description" content="Campaign news and articles.">
+  {{if .SiteURL}}<meta property="og:url" content="{{.SiteURL}}/news">{{end}}
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Updates">
-  <meta name="twitter:description" content="Campaign updates and news.">
+  <meta name="twitter:title" content="News">
+  <meta name="twitter:description" content="Campaign news and articles.">
 {{end}}
 {{define "content"}}
   <div class="min-h-screen bg-stone-50">
@@ -16,14 +16,14 @@
         <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
       </nav>
 
-      <h1 class="text-3xl font-bold text-stone-900 mb-8 leading-tight">Updates</h1>
+      <h1 class="text-3xl font-bold text-stone-900 mb-8 leading-tight">News</h1>
 
-      {{if .Updates}}
+      {{if .Articles}}
       <ul class="space-y-6">
-        {{range .Updates}}
+        {{range .Articles}}
         <li class="border border-stone-800 bg-white p-6 shadow-[0_1px_2px_0_#0000001f]">
           <h2 class="text-xl font-semibold text-stone-900 mb-2">
-            <a href="/updates/{{.Slug}}" class="underline underline-offset-2 hover:text-stone-600">{{.Title}}</a>
+            <a href="/news/{{.Slug}}" class="underline underline-offset-2 hover:text-stone-600">{{.Title}}</a>
           </h2>
           {{if .PublishedAt}}<p class="text-stone-500 text-sm mb-3"><time>{{.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
           {{if .ImagePath}}<img src="{{.ImagePath}}" alt="" class="max-w-full h-auto mt-2">{{end}}
@@ -40,7 +40,7 @@
       {{end}}
 
       {{else}}
-      <p class="text-stone-700">No updates yet.</p>
+      <p class="text-stone-700">No articles yet.</p>
       {{end}}
     </div>
   </div>

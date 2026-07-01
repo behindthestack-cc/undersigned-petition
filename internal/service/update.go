@@ -9,83 +9,83 @@ import (
 	"petition/internal/store"
 )
 
-type updateStore interface {
-	CreateUpdate(title, body, actor string, now time.Time) (int64, error)
-	UpdateContent(id int64, title, body, actor string, now time.Time) error
-	PublishUpdate(id int64, slug, actor string, now time.Time) error
-	GetUpdateByID(id int64) (*store.Update, error)
-	GetUpdateBySlug(slug string) (*store.Update, error)
-	ListPublishedUpdates(page, perPage int) ([]store.Update, int, error)
-	ListAllUpdates() ([]store.Update, error)
+type articleStore interface {
+	CreateArticle(title, body, actor string, now time.Time) (int64, error)
+	EditArticle(id int64, title, body, actor string, now time.Time) error
+	PublishArticle(id int64, slug, actor string, now time.Time) error
+	GetArticleByID(id int64) (*store.Article, error)
+	GetArticleBySlug(slug string) (*store.Article, error)
+	ListPublishedArticles(page, perPage int) ([]store.Article, int, error)
+	ListAllArticles() ([]store.Article, error)
 	SlugExists(slug string, excludeID int64) (bool, error)
 	UpdateImagePath(id int64, imagePath string) error
 }
 
-// UpdateService manages the Update lifecycle.
-type UpdateService struct {
-	store updateStore
+// ArticleService manages the Article lifecycle.
+type ArticleService struct {
+	store articleStore
 	clock domain.Clock
 }
 
-func NewUpdateService(s updateStore, clock domain.Clock) *UpdateService {
-	return &UpdateService{store: s, clock: clock}
+func NewArticleService(s articleStore, clock domain.Clock) *ArticleService {
+	return &ArticleService{store: s, clock: clock}
 }
 
-// Create creates a new draft Update with sanitized body.
-func (s *UpdateService) Create(title, body, actor string) (int64, error) {
+// Create creates a new draft Article with sanitized body.
+func (s *ArticleService) Create(title, body, actor string) (int64, error) {
 	sanitized := domain.SanitizeHTML(body)
-	return s.store.CreateUpdate(title, sanitized, actor, s.clock.Now())
+	return s.store.CreateArticle(title, sanitized, actor, s.clock.Now())
 }
 
-// Edit updates the title and body of an existing Update (sanitizes body).
-func (s *UpdateService) Edit(id int64, title, body, actor string) error {
+// Edit updates the title and body of an existing Article (sanitizes body).
+func (s *ArticleService) Edit(id int64, title, body, actor string) error {
 	sanitized := domain.SanitizeHTML(body)
-	return s.store.UpdateContent(id, title, sanitized, actor, s.clock.Now())
+	return s.store.EditArticle(id, title, sanitized, actor, s.clock.Now())
 }
 
-// Publish publishes an Update, generating and freezing its slug on first publish.
-func (s *UpdateService) Publish(id int64, actor string) error {
-	u, err := s.store.GetUpdateByID(id)
+// Publish publishes an Article, generating and freezing its slug on first publish.
+func (s *ArticleService) Publish(id int64, actor string) error {
+	a, err := s.store.GetArticleByID(id)
 	if err != nil {
 		return err
 	}
-	if u == nil {
-		return fmt.Errorf("update not found")
+	if a == nil {
+		return fmt.Errorf("article not found")
 	}
 
-	slug := u.Slug
+	slug := a.Slug
 	if slug == "" {
 		// Generate slug from title and freeze it.
-		slug, err = s.generateSlug(u.Title, id)
+		slug, err = s.generateSlug(a.Title, id)
 		if err != nil {
 			return err
 		}
 	}
-	return s.store.PublishUpdate(id, slug, actor, s.clock.Now())
+	return s.store.PublishArticle(id, slug, actor, s.clock.Now())
 }
 
-// GetBySlug returns a published Update by its frozen slug.
-func (s *UpdateService) GetBySlug(slug string) (*store.Update, error) {
-	return s.store.GetUpdateBySlug(slug)
+// GetBySlug returns a published Article by its frozen slug.
+func (s *ArticleService) GetBySlug(slug string) (*store.Article, error) {
+	return s.store.GetArticleBySlug(slug)
 }
 
-// GetByID returns an Update by its ID (admin use).
-func (s *UpdateService) GetByID(id int64) (*store.Update, error) {
-	return s.store.GetUpdateByID(id)
+// GetByID returns an Article by its ID (admin use).
+func (s *ArticleService) GetByID(id int64) (*store.Article, error) {
+	return s.store.GetArticleByID(id)
 }
 
-// ListPublic returns a paginated slice of published Updates, newest first.
-func (s *UpdateService) ListPublic(page, perPage int) ([]store.Update, int, error) {
-	return s.store.ListPublishedUpdates(page, perPage)
+// ListPublic returns a paginated slice of published Articles, newest first.
+func (s *ArticleService) ListPublic(page, perPage int) ([]store.Article, int, error) {
+	return s.store.ListPublishedArticles(page, perPage)
 }
 
-// ListAll returns all Updates (draft + published) for the admin list.
-func (s *UpdateService) ListAll() ([]store.Update, error) {
-	return s.store.ListAllUpdates()
+// ListAll returns all Articles (draft + published) for the admin list.
+func (s *ArticleService) ListAll() ([]store.Article, error) {
+	return s.store.ListAllArticles()
 }
 
-// SetImagePath stores the path of an uploaded image for an Update.
-func (s *UpdateService) SetImagePath(id int64, imagePath string) error {
+// SetImagePath stores the path of an uploaded image for an Article.
+func (s *ArticleService) SetImagePath(id int64, imagePath string) error {
 	return s.store.UpdateImagePath(id, imagePath)
 }
 
@@ -107,13 +107,13 @@ func makeSlug(title string) string {
 		result = strings.TrimRight(result[:80], "-")
 	}
 	if result == "" {
-		result = "update"
+		result = "article"
 	}
 	return result
 }
 
-// generateSlug produces a unique slug for the given title, excluding the Update's own row.
-func (s *UpdateService) generateSlug(title string, id int64) (string, error) {
+// generateSlug produces a unique slug for the given title, excluding the Article's own row.
+func (s *ArticleService) generateSlug(title string, id int64) (string, error) {
 	base := makeSlug(title)
 	slug := base
 	for i := 2; i <= 100; i++ {

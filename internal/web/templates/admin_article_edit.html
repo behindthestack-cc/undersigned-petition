@@ -1,26 +1,26 @@
-{{define "page_title"}}{{if .Update}}Edit Update{{else}}New Update{{end}} — Admin{{end}}
+{{define "page_title"}}{{if .Article}}Edit Article{{else}}New Article{{end}} — Admin{{end}}
 {{define "content"}}
 <div class="admin-main">
-  <h1 class="admin-page-title">{{if .Update}}Edit Update{{else}}New Update{{end}}</h1>
+  <h1 class="admin-page-title">{{if .Article}}Edit Article{{else}}New Article{{end}}</h1>
 
   {{if .Saved}}
   <p style="color:#166534;font-size:0.875rem;margin-bottom:0.75rem" class="save-confirmation">Saved.</p>
   {{end}}
 
-  {{if .Update}}
+  {{if .Article}}
   <p style="font-size:0.875rem;margin-bottom:0.75rem">
-    Status: <span class="badge badge-{{.Update.Status}}">{{.Update.Status}}</span>
-    {{if .Update.Slug}} — <a href="/updates/{{.Update.Slug}}">View: /updates/{{.Update.Slug}}</a>{{end}}
+    Status: <span class="badge badge-{{.Article.Status}}">{{.Article.Status}}</span>
+    {{if .Article.Slug}} — <a href="/news/{{.Article.Slug}}">View: /news/{{.Article.Slug}}</a>{{end}}
   </p>
   {{end}}
 
   <div class="detail-card" style="max-width:680px;margin-bottom:1.25rem">
     <!-- Save form -->
-    <form method="POST" action="{{if .Update}}/admin/updates/{{.Update.ID}}{{else}}/admin/updates{{end}}">
+    <form method="POST" action="{{if .Article}}/admin/articles/{{.Article.ID}}{{else}}/admin/articles{{end}}">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-group">
         <label for="title">Title</label>
-        <input type="text" id="title" name="title" required value="{{if .Update}}{{.Update.Title}}{{end}}" style="width:100%;border:1px solid #aaa;padding:0.5rem;font-size:0.875rem;font-family:inherit">
+        <input type="text" id="title" name="title" required value="{{if .Article}}{{.Article.Title}}{{end}}" style="width:100%;border:1px solid #aaa;padding:0.5rem;font-size:0.875rem;font-family:inherit">
       </div>
       <div class="form-group">
         <label for="body">Content (HTML)</label>
@@ -33,35 +33,35 @@
         <div id="editor"
              contenteditable="true"
              style="border:1px solid #aaa;min-height:200px;padding:8px;width:100%;font-size:0.875rem;font-family:inherit">
-          {{if .Update}}{{.Update.Body}}{{end}}
+          {{if .Article}}{{.Article.Body}}{{end}}
         </div>
-        <textarea id="body" name="body" style="display:none">{{if .Update}}{{.Update.Body}}{{end}}</textarea>
+        <textarea id="body" name="body" style="display:none">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
       </div>
       <button type="submit" class="btn">Save draft</button>
     </form>
   </div>
 
-  {{if .Update}}
+  {{if .Article}}
   <div class="action-group" style="margin-bottom:1rem">
     <!-- Publish form -->
-    <form method="POST" action="/admin/updates/{{.Update.ID}}/publish">
+    <form method="POST" action="/admin/articles/{{.Article.ID}}/publish">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <button type="submit" class="btn-primary">
-        {{if eq .Update.Status "published"}}Re-publish{{else}}Publish{{end}}
+        {{if eq .Article.Status "published"}}Re-publish{{else}}Publish{{end}}
       </button>
     </form>
   </div>
 
   <!-- Image upload form -->
   <div class="detail-card" style="max-width:500px">
-    <form method="POST" action="/admin/updates/{{.Update.ID}}/image" enctype="multipart/form-data">
+    <form method="POST" action="/admin/articles/{{.Article.ID}}/image" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-group">
         <label for="image">Featured image:</label>
         <input type="file" id="image" name="image" accept="image/*">
       </div>
-      {{if .Update.ImagePath}}
-      <p style="margin:0 0 0.5rem"><img src="{{.Update.ImagePath}}" alt="" style="max-width:200px;display:block;border:var(--border)"></p>
+      {{if .Article.ImagePath}}
+      <p style="margin:0 0 0.5rem"><img src="{{.Article.ImagePath}}" alt="" style="max-width:200px;display:block;border:var(--border)"></p>
       {{end}}
       <button type="submit" class="btn">Upload image</button>
     </form>

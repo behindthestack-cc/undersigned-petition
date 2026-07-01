@@ -34,35 +34,35 @@ func TestSEO_petitionPageHasOGTags(t *testing.T) {
 	}
 }
 
-func TestSEO_updatePageHasOGTags(t *testing.T) {
+func TestSEO_articlePageHasOGTags(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/updates", url.Values{
+	postForm(app, "/admin/articles", url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {"OG Test Update"},
-		"body":       {"<p>Update about OG tags</p>"},
+		"title":      {"OG Test Article"},
+		"body":       {"<p>Article about OG tags</p>"},
 	}, allCookies)
 
 	var id int64
-	app.DB.QueryRow(`SELECT id FROM updates WHERE title = 'OG Test Update'`).Scan(&id) //nolint:errcheck
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'OG Test Article'`).Scan(&id) //nolint:errcheck
 	if id == 0 {
-		t.Fatal("update not created")
+		t.Fatal("article not created")
 	}
 
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/updates/"+itoa(id)+"/publish", url.Values{
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
 	}, allCookies)
 
 	var slug string
-	app.DB.QueryRow(`SELECT slug FROM updates WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 
-	rr := adminGetPage(t, app, "/updates/"+slug, nil)
+	rr := adminGetPage(t, app, "/news/"+slug, nil)
 	if rr.Code != http.StatusOK {
-		t.Fatalf("GET /updates/%s: status = %d, want 200", slug, rr.Code)
+		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
 	}
 	body := rr.Body.String()
 
@@ -71,10 +71,10 @@ func TestSEO_updatePageHasOGTags(t *testing.T) {
 		`og:description`,
 		`og:url`,
 		`twitter:card`,
-		`OG Test Update`,
+		`OG Test Article`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("update page missing OG element %q", want)
+			t.Errorf("article page missing OG element %q", want)
 		}
 	}
 }
@@ -112,28 +112,28 @@ func TestSEO_privacyLinkedFromSignForm(t *testing.T) {
 	}
 }
 
-func TestSEO_sitemapContainsPetitionAndUpdates(t *testing.T) {
+func TestSEO_sitemapContainsPetitionAndNews(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/updates", url.Values{
+	postForm(app, "/admin/articles", url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {"Sitemap Test Update"},
+		"title":      {"Sitemap Test Article"},
 		"body":       {"<p>For sitemap</p>"},
 	}, allCookies)
 
 	var id int64
-	app.DB.QueryRow(`SELECT id FROM updates WHERE title = 'Sitemap Test Update'`).Scan(&id) //nolint:errcheck
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Sitemap Test Article'`).Scan(&id) //nolint:errcheck
 
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/updates/"+itoa(id)+"/publish", url.Values{
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
 	}, allCookies)
 
 	var slug string
-	app.DB.QueryRow(`SELECT slug FROM updates WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil)
@@ -145,7 +145,7 @@ func TestSEO_sitemapContainsPetitionAndUpdates(t *testing.T) {
 	body := rr.Body.String()
 	for _, want := range []string{
 		`urlset`,
-		`/updates/` + slug,
+		`/news/` + slug,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("sitemap missing %q\ngot: %s", want, body)

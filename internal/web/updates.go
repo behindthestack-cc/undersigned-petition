@@ -11,35 +11,35 @@ import (
 	"petition/internal/store"
 )
 
-type updateService interface {
+type articleService interface {
 	Create(title, body, actor string) (int64, error)
 	Edit(id int64, title, body, actor string) error
 	Publish(id int64, actor string) error
-	GetBySlug(slug string) (*store.Update, error)
-	GetByID(id int64) (*store.Update, error)
-	ListPublic(page, perPage int) ([]store.Update, int, error)
-	ListAll() ([]store.Update, error)
+	GetBySlug(slug string) (*store.Article, error)
+	GetByID(id int64) (*store.Article, error)
+	ListPublic(page, perPage int) ([]store.Article, int, error)
+	ListAll() ([]store.Article, error)
 	SetImagePath(id int64, imagePath string) error
 }
 
-type adminUpdatesData struct {
+type adminArticlesData struct {
 	AdminEmail   string
 	CSRFToken    string
 	BypassActive bool
-	Updates      []store.Update
+	Articles     []store.Article
 }
 
-type adminUpdateEditData struct {
+type adminArticleEditData struct {
 	AdminEmail   string
 	CSRFToken    string
 	BypassActive bool
-	Update       *store.Update
+	Article      *store.Article
 	Saved        bool
 }
 
-type publicUpdatesData struct {
+type publicNewsData struct {
 	AdminEmail   string
-	Updates      []store.Update
+	Articles     []store.Article
 	Total        int
 	Page         int
 	PrevPage     int
@@ -49,64 +49,64 @@ type publicUpdatesData struct {
 	BypassActive bool
 }
 
-type publicUpdateData struct {
+type publicArticleData struct {
 	AdminEmail      string
-	Update          *store.Update
+	Article         *store.Article
 	Body            template.HTML
 	SiteURL         string
 	MetaDescription string
 	BypassActive    bool
 }
 
-func (h *Handler) registerUpdateRoutes() {
+func (h *Handler) registerArticleRoutes() {
 	// Admin routes
-	h.mux.HandleFunc("GET /admin/updates", h.adminUpdateList)
-	h.mux.HandleFunc("GET /admin/updates/new", h.adminUpdateNew)
-	h.mux.HandleFunc("POST /admin/updates", h.adminUpdateCreate)
-	h.mux.HandleFunc("GET /admin/updates/{id}/edit", h.adminUpdateEdit)
-	h.mux.HandleFunc("POST /admin/updates/{id}", h.adminUpdateSave)
-	h.mux.HandleFunc("POST /admin/updates/{id}/publish", h.adminUpdatePublish)
-	h.mux.HandleFunc("POST /admin/updates/{id}/image", h.adminUpdateImage)
+	h.mux.HandleFunc("GET /admin/articles", h.adminArticleList)
+	h.mux.HandleFunc("GET /admin/articles/new", h.adminArticleNew)
+	h.mux.HandleFunc("POST /admin/articles", h.adminArticleCreate)
+	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
+	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminArticleSave)
+	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminArticlePublish)
+	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminArticleImage)
 	// Public routes
-	h.mux.HandleFunc("GET /updates", h.publicUpdateIndex)
-	h.mux.HandleFunc("GET /updates/{slug}", h.publicUpdateDetail)
+	h.mux.HandleFunc("GET /news", h.publicNewsIndex)
+	h.mux.HandleFunc("GET /news/{slug}", h.publicArticleDetail)
 }
 
 // --- Admin handlers ---
 
-func (h *Handler) adminUpdateList(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) adminArticleList(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
 	}
-	updates, err := h.updates.ListAll()
+	articles, err := h.articles.ListAll()
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_updates.html", adminUpdatesData{
+	h.renderTemplate(w, "admin_articles.html", adminArticlesData{
 		AdminEmail:   adminEmail,
 		CSRFToken:    csrfToken,
 		BypassActive: h.bypassActive(),
-		Updates:      updates,
+		Articles:     articles,
 	})
 }
 
-func (h *Handler) adminUpdateNew(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_update_edit.html", adminUpdateEditData{
+	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
 		AdminEmail:   adminEmail,
 		CSRFToken:    csrfToken,
 		BypassActive: h.bypassActive(),
 	})
 }
 
-func (h *Handler) adminUpdateCreate(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
@@ -126,44 +126,44 @@ func (h *Handler) adminUpdateCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := h.updates.Create(title, body, adminEmail)
+	id, err := h.articles.Create(title, body, adminEmail)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/admin/updates/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
-func (h *Handler) adminUpdateEdit(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
 	}
-	id, ok2 := parseUpdateID(w, r)
+	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
 	}
 
-	u, err := h.updates.GetByID(id)
+	a, err := h.articles.GetByID(id)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	if u == nil {
+	if a == nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_update_edit.html", adminUpdateEditData{
+	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
 		AdminEmail:   adminEmail,
 		CSRFToken:    csrfToken,
 		BypassActive: h.bypassActive(),
-		Update:       u,
+		Article:      a,
 	})
 }
 
-func (h *Handler) adminUpdateSave(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
@@ -175,7 +175,7 @@ func (h *Handler) adminUpdateSave(w http.ResponseWriter, r *http.Request) {
 	if !h.checkCSRF(w, r) {
 		return
 	}
-	id, ok2 := parseUpdateID(w, r)
+	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
 	}
@@ -187,23 +187,23 @@ func (h *Handler) adminUpdateSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.updates.Edit(id, title, body, adminEmail); err != nil {
+	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
-	u, _ := h.updates.GetByID(id)
+	a, _ := h.articles.GetByID(id)
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_update_edit.html", adminUpdateEditData{
+	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
 		AdminEmail:   adminEmail,
 		CSRFToken:    csrfToken,
 		BypassActive: h.bypassActive(),
-		Update:       u,
+		Article:      a,
 		Saved:        true,
 	})
 }
 
-func (h *Handler) adminUpdatePublish(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
@@ -215,19 +215,19 @@ func (h *Handler) adminUpdatePublish(w http.ResponseWriter, r *http.Request) {
 	if !h.checkCSRF(w, r) {
 		return
 	}
-	id, ok2 := parseUpdateID(w, r)
+	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
 	}
 
-	if err := h.updates.Publish(id, adminEmail); err != nil {
+	if err := h.articles.Publish(id, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/admin/updates/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
-func (h *Handler) adminUpdateImage(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
@@ -245,7 +245,7 @@ func (h *Handler) adminUpdateImage(w http.ResponseWriter, r *http.Request) {
 
 	_ = adminEmail // actor for audit log (image upload not audit-logged separately)
 
-	id, ok2 := parseUpdateID(w, r)
+	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
 	}
@@ -281,29 +281,29 @@ func (h *Handler) adminUpdateImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	imagePath := "/uploads/" + filename
-	if err := h.updates.SetImagePath(id, imagePath); err != nil {
+	if err := h.articles.SetImagePath(id, imagePath); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/admin/updates/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
 // --- Public handlers ---
 
-func (h *Handler) publicUpdateIndex(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 	page := 1
 	if p, err := strconv.Atoi(r.URL.Query().Get("page")); err == nil && p > 0 {
 		page = p
 	}
 	const perPage = 10
-	updates, total, err := h.updates.ListPublic(page, perPage)
+	articles, total, err := h.articles.ListPublic(page, perPage)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 	pg := paginate(total, page, perPage)
-	h.renderTemplate(w, "public_updates.html", publicUpdatesData{
-		Updates:    updates,
+	h.renderTemplate(w, "public_news.html", publicNewsData{
+		Articles:   articles,
 		Total:      total,
 		Page:       pg.Page,
 		PrevPage:   pg.PrevPage,
@@ -313,32 +313,32 @@ func (h *Handler) publicUpdateIndex(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) publicUpdateDetail(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	if slug == "" {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	u, err := h.updates.GetBySlug(slug)
+	a, err := h.articles.GetBySlug(slug)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	if u == nil {
+	if a == nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	h.renderTemplate(w, "public_update.html", publicUpdateData{
-		Update:          u,
-		Body:            template.HTML(u.Body), // safe: sanitized on save
+	h.renderTemplate(w, "public_article.html", publicArticleData{
+		Article:         a,
+		Body:            template.HTML(a.Body), // safe: sanitized on save
 		SiteURL:         h.siteURL,
-		MetaDescription: truncateStr(stripHTMLTags(u.Body), 160),
+		MetaDescription: truncateStr(stripHTMLTags(a.Body), 160),
 	})
 }
 
 // --- helpers ---
 
-func parseUpdateID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	idStr := r.PathValue("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil || id <= 0 {

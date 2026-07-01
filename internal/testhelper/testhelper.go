@@ -44,7 +44,7 @@ type App struct {
 	ConfirmationService *service.ConfirmationService
 	WithdrawalService   *service.WithdrawalService
 	AdminService        *service.AdminService
-	UpdateService       *service.UpdateService
+	ArticleService      *service.ArticleService
 	PurgeService        *service.PurgeService
 	Worker              *worker.EmailWorker
 	Handler             http.Handler
@@ -91,12 +91,12 @@ func NewAppWithRateLimits(t *testing.T, rlConfig web.RateLimitConfig) *App {
 	reviewSvc := service.NewReviewService(petitionStore, clock)
 	moderationSvc := service.NewModerationService(petitionStore, clock)
 	bypassSvc := service.NewBypassService(petitionStore, clock)
-	updateSvc := service.NewUpdateService(petitionStore, clock)
+	articleSvc := service.NewArticleService(petitionStore, clock)
 	purgeSvc := service.NewPurgeService(petitionStore, clock)
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, updateSvc, purgeSvc, csrfKey, clock, rlConfig, "")
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, csrfKey, clock, rlConfig, "")
 
 	return &App{
 		DB:                  db,
@@ -105,7 +105,7 @@ func NewAppWithRateLimits(t *testing.T, rlConfig web.RateLimitConfig) *App {
 		ConfirmationService: confirmationSvc,
 		WithdrawalService:   withdrawalSvc,
 		AdminService:        adminSvc,
-		UpdateService:       updateSvc,
+		ArticleService:      articleSvc,
 		PurgeService:        purgeSvc,
 		Worker:              w,
 		Handler:             handler,

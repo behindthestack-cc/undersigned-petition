@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS updates (
+CREATE TABLE IF NOT EXISTS articles (
     id           INTEGER PRIMARY KEY,
     title        TEXT     NOT NULL,
     slug         TEXT     UNIQUE,

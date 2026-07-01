@@ -63,20 +63,20 @@ func TestAncillaryPages_withdrawOG(t *testing.T) {
 	}
 }
 
-func TestAncillaryPages_publicUpdatesOG(t *testing.T) {
+func TestAncillaryPages_publicNewsOG(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/updates", nil)
+	req := httptest.NewRequest(http.MethodGet, "/news", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
-		t.Fatalf("GET /updates: status = %d, want 200", rr.Code)
+		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
 	}
 	body := rr.Body.String()
 	for _, want := range []string{"og:title", "og:description", "og:type"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("public updates page missing %q", want)
+			t.Errorf("public news page missing %q", want)
 		}
 	}
 }
