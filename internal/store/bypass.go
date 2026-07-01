@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"fmt"
 	"time"
 )
@@ -49,49 +50,47 @@ func (s *PetitionStore) SetBypassVerification(enabled bool, actor string, now ti
 	return tx.Commit()
 }
 
-// CreateSignatureBypassed creates a confirmed Signature with verification_method='bypassed'
-// and immediately increments the confirmed_count. No tokens or email jobs are created.
+// CreateSignatureBypassed creates a confirmed Signature with verification_method='bypassed',
+// immediately increments the confirmed_count, and writes a sig_bypassed audit entry — all
+// atomically in the same transaction. No tokens or email jobs are created.
 func (s *PetitionStore) CreateSignatureBypassed(input CreateSignatureInput) (sigID int64, err error) {
 	petitionID, versionID, err := s.CurrentPetitionIDs()
 	if err != nil {
 		return 0, err
 	}
 
-	tx, err := s.db.Begin()
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
 	publishConsent := 0
 	if input.PublishConsent {
 		publishConsent = 1
 	}
 
-	res, err := tx.Exec(`
-		INSERT INTO signatures
-		  (petition_id, petition_version_id, name, email, country, profession, comment,
-		   publish_consent, status, verification_method, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', 'bypassed', ?)`,
-		petitionID, versionID,
-		input.Name, input.Email,
-		nullableString(input.Country), nullableString(input.Profession), nullableString(input.Comment),
-		publishConsent,
-		input.CreatedAt,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("insert bypassed signature: %w", err)
-	}
-	sigID, err = res.LastInsertId()
-	if err != nil {
-		return 0, err
-	}
+	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		res, err := tx.Exec(`
+			INSERT INTO signatures
+			  (petition_id, petition_version_id, name, email, country, profession, comment,
+			   publish_consent, status, verification_method, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', 'bypassed', ?)`,
+			petitionID, versionID,
+			input.Name, input.Email,
+			nullableString(input.Country), nullableString(input.Profession), nullableString(input.Comment),
+			publishConsent,
+			input.CreatedAt,
+		)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("insert bypassed signature: %w", err)
+		}
+		sigID, err = res.LastInsertId()
+		if err != nil {
+			return AuditEntry{}, err
+		}
 
-	if _, err := tx.Exec(
-		`UPDATE petitions SET confirmed_count = confirmed_count + 1 WHERE id = ?`, petitionID,
-	); err != nil {
-		return 0, fmt.Errorf("increment confirmed count: %w", err)
-	}
+		if _, err := tx.Exec(
+			`UPDATE petitions SET confirmed_count = confirmed_count + 1 WHERE id = ?`, petitionID,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("increment confirmed count: %w", err)
+		}
 
-	return sigID, tx.Commit()
+		return AuditEntry{Timestamp: input.CreatedAt, Actor: input.Email, Action: "sig_bypassed", TargetID: &sigID}, nil
+	})
+	return sigID, err
 }

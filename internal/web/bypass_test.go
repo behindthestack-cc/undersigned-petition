@@ -203,6 +203,43 @@ func TestBypass_disableRestoresNormalFlow(t *testing.T) {
 	}
 }
 
+func TestBypass_signWritesSigBypassedAuditEntry(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	enableBypass(t, app, cookies)
+
+	csrfToken, signCookies := getCSRFToken(t, app)
+	form := url.Values{
+		"name":       {"Alice"},
+		"email":      {"alice@example.com"},
+		"csrf_token": {csrfToken},
+	}
+	postForm(app, "/sign", form, signCookies)
+
+	// Exactly one sig_bypassed audit entry must exist.
+	var count int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'sig_bypassed'`).Scan(&count) //nolint:errcheck
+	if count != 1 {
+		t.Errorf("sig_bypassed audit entries = %d, want 1", count)
+	}
+
+	// target_id must match the created signature's id.
+	var sigID int64
+	app.DB.QueryRow(`SELECT id FROM signatures WHERE email = 'alice@example.com'`).Scan(&sigID) //nolint:errcheck
+
+	var targetID int64
+	var actor string
+	app.DB.QueryRow(`SELECT target_id, actor FROM audit_log WHERE action = 'sig_bypassed'`).Scan(&targetID, &actor) //nolint:errcheck
+	if targetID != sigID {
+		t.Errorf("sig_bypassed target_id = %d, want %d", targetID, sigID)
+	}
+	if actor == "" {
+		t.Error("sig_bypassed actor must be non-empty")
+	}
+}
+
 func TestBypass_requiresAuth(t *testing.T) {
 	app := testhelper.NewApp(t)
 
