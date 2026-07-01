@@ -38,13 +38,14 @@ type adminUpdateEditData struct {
 }
 
 type publicUpdatesData struct {
-	Updates         []store.Update
-	Total           int
-	Page            int
-	PrevPage        int
-	NextPage        int
-	TotalPages      int
-	BypassActive    bool
+	Updates      []store.Update
+	Total        int
+	Page         int
+	PrevPage     int
+	NextPage     int
+	TotalPages   int
+	SiteURL      string
+	BypassActive bool
 }
 
 type publicUpdateData struct {
@@ -314,6 +315,7 @@ func (h *Handler) publicUpdateIndex(w http.ResponseWriter, r *http.Request) {
 		PrevPage:   prevPage,
 		NextPage:   nextPage,
 		TotalPages: totalPages,
+		SiteURL:    h.siteURL,
 	})
 }
 

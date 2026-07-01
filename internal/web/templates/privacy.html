@@ -1,31 +1,60 @@
 {{define "page_title"}}Privacy Notice{{end}}
+{{define "head_meta"}}
+  <meta name="description" content="Read our privacy notice covering data collection, your right to withdraw, and EU residency of all stored data.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Privacy Notice">
+  <meta property="og:description" content="Read our privacy notice covering data collection, your right to withdraw, and EU residency of all stored data.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Privacy Notice">
+  <meta name="twitter:description" content="Read our privacy notice covering data collection, your right to withdraw, and EU residency of all stored data.">
+{{end}}
 {{define "content"}}
-  <main>
-    <nav><a href="/">← Back to petition</a></nav>
+  <div class="min-h-screen bg-stone-50">
+    <div class="max-w-2xl mx-auto px-4 py-8">
+      <nav class="mb-8">
+        <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+      </nav>
 
-    <article>
-      <h1>Privacy Notice</h1>
+      <article>
+        <h1 class="text-3xl font-bold text-stone-900 mb-8 leading-tight">Privacy Notice</h1>
 
-      <h2>What we collect and why</h2>
-      <p>When you sign this petition we collect your <strong>name</strong> and <strong>email address</strong> (required) and optionally your country, profession, and a short comment. We use your email solely to verify your signature and to send you a withdrawal link — it is <strong>never shown publicly</strong> under any circumstances.</p>
+        <div class="space-y-6">
+          <section>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">What we collect and why</h2>
+            <p class="text-stone-700 leading-relaxed">When you sign this petition we collect your <strong>name</strong> and <strong>email address</strong> (required) and optionally your country, profession, and a short comment. We use your email solely to verify your signature and to send you a withdrawal link — it is <strong>never shown publicly</strong> under any circumstances.</p>
+          </section>
 
-      <h2>How your name may be shown</h2>
-      <p>Your name, country, profession, and comment are shown on the public petition page <strong>only</strong> if you ticked the consent checkbox when signing <em>and</em> the campaign organiser has chosen to publish your entry. If you did not tick the box, or your entry was not published, nothing identifying you appears publicly.</p>
+          <section>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">How your name may be shown</h2>
+            <p class="text-stone-700 leading-relaxed">Your name, country, profession, and comment are shown on the public petition page <strong>only</strong> if you ticked the consent checkbox when signing <em>and</em> the campaign organiser has chosen to publish your entry. If you did not tick the box, or your entry was not published, nothing identifying you appears publicly.</p>
+          </section>
 
-      <h2>Withdrawal and erasure</h2>
-      <p>Every confirmation email contains a durable <strong>withdrawal link</strong>. Clicking it immediately and permanently erases your personal data (name, email, country, profession, comment) and removes you from the signature count. No request to the campaign team is needed. This right to erasure is available at any time for the life of the petition.</p>
+          <section>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">Withdrawal and erasure</h2>
+            <p class="text-stone-700 leading-relaxed">Every confirmation email contains a durable <strong>withdrawal link</strong>. Clicking it immediately and permanently erases your personal data (name, email, country, profession, comment) and removes you from the signature count. No request to the campaign team is needed. This right to erasure is available at any time for the life of the petition.</p>
+          </section>
 
-      <h2>Data location and residency</h2>
-      <p>All data is stored and processed within the <strong>European Union</strong>. The server, database, and email service all reside in EU-based infrastructure. No data is transferred outside the EU.</p>
+          <section>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">Data location and residency</h2>
+            <p class="text-stone-700 leading-relaxed">All data is stored and processed within the <strong>European Union</strong>. The server, database, and email service all reside in EU-based infrastructure. No data is transferred outside the EU.</p>
+          </section>
 
-      <h2>Analytics and cookies</h2>
-      <p>This site uses <strong>no analytics</strong> tools and sets <strong>no tracking cookies</strong>. The only cookie used is a session/CSRF cookie required for the sign form to work securely; it is not used for tracking and expires at the end of your browser session.</p>
+          <section>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">Analytics and cookies</h2>
+            <p class="text-stone-700 leading-relaxed">This site uses <strong>no analytics</strong> tools and sets <strong>no tracking cookies</strong>. The only cookie used is a session/CSRF cookie required for the sign form to work securely; it is not used for tracking and expires at the end of your browser session.</p>
+          </section>
 
-      <h2>Data retention</h2>
-      <p>Signature data is retained until the petition is delivered to its target, after which the campaign organiser will purge personal data. You may withdraw and erase your own data at any time before that using the withdrawal link in your confirmation email.</p>
+          <section>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">Data retention</h2>
+            <p class="text-stone-700 leading-relaxed">Signature data is retained until the petition is delivered to its target, after which the campaign organiser will purge personal data. You may withdraw and erase your own data at any time before that using the withdrawal link in your confirmation email.</p>
+          </section>
 
-      <h2>Contact</h2>
-      <p>If you have questions about your data or need assistance exercising your rights, contact the campaign organiser directly.</p>
-    </article>
-  </main>
+          <section>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">Contact</h2>
+            <p class="text-stone-700 leading-relaxed">If you have questions about your data or need assistance exercising your rights, contact the campaign organiser directly.</p>
+          </section>
+        </div>
+      </article>
+    </div>
+  </div>
 {{end}}
