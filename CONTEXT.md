@@ -105,10 +105,14 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 
 ### Content (CMS)
 
-- **Update** — a blog post tied to the petition topic ("how it's going," related content).
-  WYSIWYG-authored (sanitized on save and render), supports **one image**. Has a **draft /
-  published** state and a **slug**-based URL frozen on publish. Public, reverse-chronological,
-  paginated index. **No public comments.**
+- **Article** — a single published piece tied to the petition topic ("how it's going," related
+  content). WYSIWYG-authored (sanitized on save and render), supports **one image**. Has a
+  **draft / published** state and a **slug**-based URL frozen on publish. **No public comments.**
+  (Named **Article**, not "Update" or "Post" — "update" collides with the software sense of
+  updating a record / an **audited mutation**'s "content edit," and "Post" collides with HTTP
+  POST. Article collides with neither.)
+- **News** — the public, reverse-chronological, paginated **index of Articles** (the `/news`
+  section). "News" is the section; an **Article** is one entry in it.
 
 ### Operations
 
@@ -169,8 +173,8 @@ Tailwind/Alpine AJAX design system · 0009 audited-mutation runner (audit owned 
 
 ## Deferred (decided: later, not unknown)
 
-CAPTCHA · PDF deliverable · RSS feed · scheduled Updates · admin 2FA · SES bounce/complaint
-(SNS) handling · multiple images per Update · admin IP allowlist.
+CAPTCHA · PDF deliverable · RSS feed · scheduled Articles · admin 2FA · SES bounce/complaint
+(SNS) handling · multiple images per Article · admin IP allowlist.
 
 ## Open Questions
 

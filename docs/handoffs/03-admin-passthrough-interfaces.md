@@ -27,8 +27,9 @@ called by `SigningService` (the store resolves IDs internally). Pure interface b
 
 The service is also the test seam (clock is injected there). Deleting it outright would **move** complexity into
 handlers, not concentrate it — the store interfaces already provide a mockable seam. So the win is **narrowing the
-interfaces** and removing pure forwards, letting the store's audited action (Handoff 1) be the honest home of depth
-— not deleting the module. Grill this one hard; it may partly resolve once Handoff 1 lands.
+interfaces** and removing pure forwards, letting the store's audited mutation runner
+([ADR 0009](../adr/0009-audited-mutation-runner.md)) be the honest home of depth — not deleting the module. Grill
+this one hard.
 
 ## Solution direction
 
