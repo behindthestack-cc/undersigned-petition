@@ -104,28 +104,20 @@ func (s *PetitionStore) SetPetitionGoal(goal *int64, actor string, now time.Time
 
 // SetPetitionOpen sets the open flag and writes an audit entry.
 func (s *PetitionStore) SetPetitionOpen(open bool, actor string, now time.Time) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
 	openVal := 0
 	if open {
 		openVal = 1
 	}
-	if _, err := tx.Exec(
-		`UPDATE petitions SET open = ? WHERE id = (SELECT id FROM petitions ORDER BY id LIMIT 1)`, openVal,
-	); err != nil {
-		return fmt.Errorf("set petition open: %w", err)
-	}
-
 	action := "petition_closed"
 	if open {
 		action = "petition_opened"
 	}
-	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: action}); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		if _, err := tx.Exec(
+			`UPDATE petitions SET open = ? WHERE id = (SELECT id FROM petitions ORDER BY id LIMIT 1)`, openVal,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("set petition open: %w", err)
+		}
+		return AuditEntry{Timestamp: now, Actor: actor, Action: action}, nil
+	})
 }

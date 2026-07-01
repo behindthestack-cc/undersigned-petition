@@ -14,15 +14,6 @@ type AdminUser struct {
 	CreatedAt    time.Time
 }
 
-// AuditEntry is a single row in the audit_log.
-type AuditEntry struct {
-	Timestamp time.Time
-	Actor     string
-	Action    string
-	TargetID  *int64
-	Detail    string // JSON string, may be empty
-}
-
 // GetAdminByEmail returns the AdminUser for the given email, or nil if not found.
 func (s *PetitionStore) GetAdminByEmail(email string) (*AdminUser, error) {
 	var u AdminUser
