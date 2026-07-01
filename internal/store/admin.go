@@ -83,59 +83,44 @@ func (s *PetitionStore) RecentFailedLoginInfo(email string, since time.Time) (co
 
 // RecordFailedLoginWithAudit records a failed login attempt and writes an audit entry in one transaction.
 func (s *PetitionStore) RecordFailedLoginWithAudit(email, ip string, now time.Time) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
-	if _, err = tx.Exec(
-		`INSERT INTO login_attempts (email, ip, succeeded, attempted_at) VALUES (?, ?, 0, ?)`,
-		email, ip, now,
-	); err != nil {
-		return fmt.Errorf("record failed login: %w", err)
-	}
-
-	if _, err = tx.Exec(
-		`INSERT INTO audit_log (timestamp, actor, action, target_id, detail) VALUES (?, ?, 'login_failed', NULL, ?)`,
-		now, email, `{"ip":"`+ip+`"}`,
-	); err != nil {
-		return fmt.Errorf("audit failed login: %w", err)
-	}
-
-	return tx.Commit()
+	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		if _, err := tx.Exec(
+			`INSERT INTO login_attempts (email, ip, succeeded, attempted_at) VALUES (?, ?, 0, ?)`,
+			email, ip, now,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("record failed login: %w", err)
+		}
+		return AuditEntry{
+			Timestamp: now,
+			Actor:     email,
+			Action:    "login_failed",
+			Detail:    `{"ip":"` + ip + `"}`,
+		}, nil
+	})
 }
 
 // CreateSessionWithAudit creates a session and records a successful login in the audit log, atomically.
 func (s *PetitionStore) CreateSessionWithAudit(adminID int64, email, ip, tokenHash string, expiresAt, now time.Time) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
-	if _, err = tx.Exec(
-		`INSERT INTO sessions (admin_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)`,
-		adminID, tokenHash, now, expiresAt,
-	); err != nil {
-		return fmt.Errorf("create session: %w", err)
-	}
-
-	if _, err = tx.Exec(
-		`INSERT INTO login_attempts (email, ip, succeeded, attempted_at) VALUES (?, ?, 1, ?)`,
-		email, ip, now,
-	); err != nil {
-		return fmt.Errorf("record successful login: %w", err)
-	}
-
-	if _, err = tx.Exec(
-		`INSERT INTO audit_log (timestamp, actor, action, target_id, detail) VALUES (?, ?, 'login_success', NULL, ?)`,
-		now, email, `{"ip":"`+ip+`"}`,
-	); err != nil {
-		return fmt.Errorf("audit login success: %w", err)
-	}
-
-	return tx.Commit()
+	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		if _, err := tx.Exec(
+			`INSERT INTO sessions (admin_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+			adminID, tokenHash, now, expiresAt,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("create session: %w", err)
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO login_attempts (email, ip, succeeded, attempted_at) VALUES (?, ?, 1, ?)`,
+			email, ip, now,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("record successful login: %w", err)
+		}
+		return AuditEntry{
+			Timestamp: now,
+			Actor:     email,
+			Action:    "login_success",
+			Detail:    `{"ip":"` + ip + `"}`,
+		}, nil
+	})
 }
 
 // ValidateSession returns the admin email for a valid, unexpired session token hash.

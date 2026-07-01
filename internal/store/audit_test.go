@@ -130,3 +130,87 @@ func TestAudited_blankEntry(t *testing.T) {
 		t.Errorf("audit_log rows = %d, want 0", count)
 	}
 }
+
+// TestRecordFailedLoginWithAudit verifies that a failed login writes exactly one
+// login_attempt row and one login_failed audit entry in the same transaction.
+func TestRecordFailedLoginWithAudit(t *testing.T) {
+	s, db := newTestStore(t)
+
+	err := s.RecordFailedLoginWithAudit("user@example.com", "1.2.3.4", testNow)
+	if err != nil {
+		t.Fatalf("RecordFailedLoginWithAudit: %v", err)
+	}
+
+	// One login_attempt row, succeeded = 0.
+	var attempts int
+	db.QueryRow(`SELECT COUNT(*) FROM login_attempts WHERE email = ? AND succeeded = 0`, "user@example.com").Scan(&attempts) //nolint:errcheck
+	if attempts != 1 {
+		t.Errorf("login_attempts rows = %d, want 1", attempts)
+	}
+
+	// Exactly one login_failed audit entry.
+	var action, actor, detail string
+	err = db.QueryRow(
+		`SELECT action, actor, detail FROM audit_log WHERE action = 'login_failed'`,
+	).Scan(&action, &actor, &detail)
+	if err != nil {
+		t.Fatalf("query audit_log: %v", err)
+	}
+	if actor != "user@example.com" {
+		t.Errorf("actor = %q, want %q", actor, "user@example.com")
+	}
+	if detail != `{"ip":"1.2.3.4"}` {
+		t.Errorf("detail = %q, want %q", detail, `{"ip":"1.2.3.4"}`)
+	}
+}
+
+// TestCreateSessionWithAudit verifies that a successful login writes a session row,
+// a login_attempt row (succeeded=1), and exactly one login_success audit entry.
+func TestCreateSessionWithAudit(t *testing.T) {
+	s, db := newTestStore(t)
+
+	// Need a real admin_users row so the sessions FK constraint is satisfied.
+	var adminID int64
+	err := db.QueryRow(
+		`INSERT INTO admin_users (email, password_hash, created_at) VALUES (?, ?, ?) RETURNING id`,
+		"admin@example.com", "hash", testNow,
+	).Scan(&adminID)
+	if err != nil {
+		t.Fatalf("insert admin user: %v", err)
+	}
+
+	expiresAt := testNow.Add(24 * 3600 * 1e9)
+	err = s.CreateSessionWithAudit(adminID, "admin@example.com", "5.6.7.8", "tokenhash", expiresAt, testNow)
+	if err != nil {
+		t.Fatalf("CreateSessionWithAudit: %v", err)
+	}
+
+	// One session row.
+	var sessions int
+	db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE token_hash = ?`, "tokenhash").Scan(&sessions) //nolint:errcheck
+	if sessions != 1 {
+		t.Errorf("sessions rows = %d, want 1", sessions)
+	}
+
+	// One login_attempt row, succeeded = 1.
+	var attempts int
+	db.QueryRow(`SELECT COUNT(*) FROM login_attempts WHERE email = ? AND succeeded = 1`, "admin@example.com").Scan(&attempts) //nolint:errcheck
+	if attempts != 1 {
+		t.Errorf("login_attempts rows = %d, want 1", attempts)
+	}
+
+	// Exactly one login_success audit entry.
+	var action, actor, detail string
+	err = db.QueryRow(
+		`SELECT action, actor, detail FROM audit_log WHERE action = 'login_success'`,
+	).Scan(&action, &actor, &detail)
+	if err != nil {
+		t.Fatalf("query audit_log: %v", err)
+	}
+	if actor != "admin@example.com" {
+		t.Errorf("actor = %q, want %q", actor, "admin@example.com")
+	}
+	if detail != `{"ip":"5.6.7.8"}` {
+		t.Errorf("detail = %q, want %q", detail, `{"ip":"5.6.7.8"}`)
+	}
+}
