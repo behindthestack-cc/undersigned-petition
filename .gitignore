@@ -5,4 +5,7 @@
 
 # Built binary
 /petition
+
+# Uploaded files
+/uploads/
 node_modules
