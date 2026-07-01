@@ -1,40 +1,32 @@
 {{define "page_title"}}Admin Dashboard{{end}}
 {{define "content"}}
-  <header>
-    <nav>
-      <span>Logged in as {{.AdminEmail}}</span>
-      <form method="POST" action="/admin/logout" style="display:inline">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit">Log out</button>
-      </form>
-    </nav>
-  </header>
-  <main>
-    <h1>Admin Dashboard</h1>
-    <nav>
-      <ul>
-        <li><a href="/admin/signatures">Signatures</a></li>
-        <li><a href="/admin/petition">Edit Petition Body</a></li>
-        <li><a href="/admin/updates">Updates</a></li>
-        <li><a href="/admin/purge">Purge PII</a></li>
-      </ul>
-    </nav>
+<div class="admin-main">
+  <h1 class="admin-page-title">Dashboard</h1>
 
-    <section>
-      <h2>Verification Bypass</h2>
-      {{if .BypassActive}}
-        <p>Status: <strong>ON</strong> — new signatures skip email verification</p>
-        <form method="POST" action="/admin/bypass/disable">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit">Turn OFF bypass</button>
-        </form>
-      {{else}}
-        <p>Status: <strong>OFF</strong> (default)</p>
-        <form method="POST" action="/admin/bypass/enable">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit">Turn ON bypass</button>
-        </form>
-      {{end}}
-    </section>
-  </main>
+  <nav>
+    <ul>
+      <li><a href="/admin/signatures">Signatures</a></li>
+      <li><a href="/admin/petition">Edit Petition Body</a></li>
+      <li><a href="/admin/updates">Updates</a></li>
+      <li><a href="/admin/purge">Purge PII</a></li>
+    </ul>
+  </nav>
+
+  <section class="bypass-section" style="margin-top:1.25rem">
+    <h2 class="section-heading" style="margin-top:0">Verification Bypass</h2>
+    {{if .BypassActive}}
+      <p>Status: <span class="bypass-on-badge">ON</span> — new signatures skip email verification</p>
+      <form method="POST" action="/admin/bypass/disable">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit" class="btn">Turn OFF bypass</button>
+      </form>
+    {{else}}
+      <p>Status: <span class="bypass-off-badge">OFF</span> (default)</p>
+      <form method="POST" action="/admin/bypass/enable">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit" class="btn-primary">Turn ON bypass</button>
+      </form>
+    {{end}}
+  </section>
+</div>
 {{end}}

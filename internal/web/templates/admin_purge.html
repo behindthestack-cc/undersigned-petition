@@ -1,28 +1,28 @@
 {{define "page_title"}}Purge PII — Admin{{end}}
 {{define "content"}}
-  <header>
-    <nav><a href="/admin/">← Admin Dashboard</a></nav>
-  </header>
-  <main>
-    <h1>Purge PII</h1>
-    <p><strong>Warning: This action is irreversible.</strong> It permanently deletes all personal information
+<div class="admin-main">
+  <h1 class="admin-page-title">Purge PII</h1>
+
+  <div class="detail-card" style="max-width:560px">
+    <p style="font-size:0.875rem"><strong>Warning: This action is irreversible.</strong> It permanently deletes all personal information
     (name, email, country, profession, comment) from every signature. A Tombstone is kept per signature so
     totals remain accurate. The action is recorded in the Audit Log.</p>
 
     {{if .Error}}
-    <p style="color:red">{{.Error}}</p>
+    <p style="color:#991b1b;background:#fee2e2;border:1px solid #fca5a5;padding:0.5rem 0.75rem;font-size:0.875rem">{{.Error}}</p>
     {{end}}
 
     <form method="POST" action="/admin/purge">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <p>
+      <p style="font-size:0.875rem">
         To confirm, type exactly: <code>{{.ConfirmPhrase}}</code>
       </p>
-      <label for="confirm_phrase">Confirmation phrase:</label><br>
-      <input type="text" id="confirm_phrase" name="confirm_phrase" size="40" autocomplete="off" spellcheck="false">
-      <p>
-        <button type="submit" style="background:#c00;color:#fff;padding:.5em 1em">Purge all PII</button>
-      </p>
+      <div class="form-group">
+        <label for="confirm_phrase">Confirmation phrase:</label>
+        <input type="text" id="confirm_phrase" name="confirm_phrase" size="40" autocomplete="off" spellcheck="false">
+      </div>
+      <button type="submit" class="btn-danger">Purge all PII</button>
     </form>
-  </main>
+  </div>
+</div>
 {{end}}

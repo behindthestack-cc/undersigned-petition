@@ -65,6 +65,7 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 }
 
 type privacyPageData struct {
+	AdminEmail   string
 	BypassActive bool
 }
 

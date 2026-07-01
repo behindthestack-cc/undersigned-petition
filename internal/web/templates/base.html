@@ -8,11 +8,29 @@
   <link rel="stylesheet" href="/static/css/app.css">
   {{block "head_meta" .}}{{end}}
 </head>
-<body>
+<body{{if .AdminEmail}} class="admin-shell"{{end}}>
   {{if .BypassActive}}
-  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
+  <div class="bypass-banner">
     ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
   </div>
+  {{end}}
+  {{if .AdminEmail}}
+  <nav class="admin-topbar" aria-label="Admin navigation">
+    <a href="/admin/" class="admin-topbar-brand">Admin</a>
+    <ul class="admin-topbar-nav">
+      <li><a href="/admin/signatures">Signatures</a></li>
+      <li><a href="/admin/petition">Edit Petition</a></li>
+      <li><a href="/admin/updates">Updates</a></li>
+      <li><a href="/admin/purge">Purge PII</a></li>
+    </ul>
+    <div class="admin-topbar-meta">
+      <span>{{.AdminEmail}}</span>
+      <form method="POST" action="/admin/logout">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit" class="btn-logout">Log out</button>
+      </form>
+    </div>
+  </nav>
   {{end}}
   {{block "content" .}}{{end}}
   <script src="/static/js/alpine-ajax.min.js"></script>

@@ -16,6 +16,7 @@ type adminService interface {
 const sessionCookieName = "session"
 
 type adminLoginData struct {
+	AdminEmail   string
 	CSRFToken    string
 	Error        string
 	BypassActive bool

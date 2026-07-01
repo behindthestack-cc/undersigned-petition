@@ -179,6 +179,7 @@ func (h *Handler) renderTemplate(w http.ResponseWriter, name string, data interf
 }
 
 type publicPageData struct {
+	AdminEmail      string
 	Body            string
 	ConfirmedCount  int
 	Goal            *int64
@@ -356,6 +357,7 @@ func truncateStr(s string, max int) string {
 }
 
 type confirmPageData struct {
+	AdminEmail   string
 	Outcome      string // "success", "already_confirmed", "expired", "resent", "invalid"
 	Token        string // original token (for resend form)
 	CSRFToken    string
