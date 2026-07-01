@@ -18,39 +18,76 @@
         <input type="text" name="website" tabindex="-1" autocomplete="off">
       </div>
 
-      <div>
+      <div class="pub-field">
         <label for="name">Name <span aria-hidden="true">*</span></label>
         <input type="text" id="name" name="name" required autocomplete="name" value="{{.SubmittedName}}">
       </div>
-      <div>
+      <div class="pub-field">
         <label for="email">Email <span aria-hidden="true">*</span></label>
         <input type="email" id="email" name="email" required autocomplete="email" value="{{.SubmittedEmail}}">
       </div>
-      <div>
+      <div class="pub-field">
         <label for="country">Country</label>
         <input type="text" id="country" name="country" autocomplete="country-name" value="{{.SubmittedCountry}}">
       </div>
-      <div>
+      <div class="pub-field">
         <label for="profession">Profession</label>
         <input type="text" id="profession" name="profession" value="{{.SubmittedProfession}}">
       </div>
-      <div>
+      <div class="pub-field">
         <label for="comment">Comment</label>
         <textarea id="comment" name="comment">{{.SubmittedComment}}</textarea>
       </div>
-      <div>
+      <div class="pub-field-check">
         <label>
           <input type="checkbox" name="publish_consent"{{if .SubmittedPublishConsent}} checked{{end}}>
           I agree that my name, country, profession, and comment may be shown publicly
         </label>
       </div>
-      <p><small>By signing you agree to our <a href="/privacy">privacy notice</a>.</small></p>
-      <button type="submit">Sign the petition</button>
+      <p class="pub-privacy-hint"><small>By signing you agree to our <a href="/privacy">privacy notice</a>.</small></p>
+      <button type="submit" class="btn-sign">Sign the petition</button>
     </form>
   </section>
   {{end}}
 </div>
 {{end}}
+
+{{define "confirmed_count"}}
+<div id="confirmed-count" class="count-card">
+  {{if .Goal}}
+  <p class="count-number">{{.ConfirmedCount}} of {{.Goal}} signatures</p>
+  {{else}}
+  <p class="count-number">{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
+  {{end}}
+</div>
+{{end}}
+
+{{define "names_list"}}
+<div id="names-list">
+  {{if and (not .Submitted) .Names}}
+  <section class="supporters">
+    <h2 class="supporters-heading">Supporters</h2>
+    <ul class="supporters-list">
+      {{range .Names}}
+      <li>
+        <strong>{{.Name}}</strong>
+        {{if .Country}} — {{.Country}}{{end}}
+        {{if .Profession}} ({{.Profession}}){{end}}
+        {{if .Comment}}: {{.Comment}}{{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{if gt .NamesTotalPages 1}}
+    <nav class="pagination-nav" aria-label="Supporters pages">
+      {{if gt .NamesPrevPage 0}}<a href="/?names_page={{.NamesPrevPage}}" x-target="names-list">← Previous</a>{{end}}
+      {{if gt .NamesNextPage 0}}<a href="/?names_page={{.NamesNextPage}}" x-target="names-list">Next →</a>{{end}}
+    </nav>
+    {{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}
+
 {{define "page_title"}}Sign the Petition{{end}}
 {{define "head_meta"}}
   <meta name="description" content="{{.MetaDescription}}">
@@ -63,42 +100,19 @@
   <meta name="twitter:description" content="{{.MetaDescription}}">
 {{end}}
 {{define "content"}}
-  <main>
-    <section class="petition-body">
-      <p>{{.Body}}</p>
-    </section>
-    {{if not .Submitted}}
-    <section class="confirmed-count">
-      {{if .Goal}}
-      <p>{{.ConfirmedCount}} of {{.Goal}} signatures</p>
-      {{else}}
-      <p>{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
-      {{end}}
-    </section>
-    {{end}}
+  <div class="public-shell">
+    <div class="public-container">
+      <article class="petition-body">
+        <p>{{.Body}}</p>
+      </article>
 
-    {{if and (not .Submitted) .Names}}
-    <section class="supporters">
-      <h2>Supporters</h2>
-      <ul>
-        {{range .Names}}
-        <li>
-          <strong>{{.Name}}</strong>
-          {{if .Country}} — {{.Country}}{{end}}
-          {{if .Profession}} ({{.Profession}}){{end}}
-          {{if .Comment}}: {{.Comment}}{{end}}
-        </li>
-        {{end}}
-      </ul>
-      {{if gt .NamesTotalPages 1}}
-      <nav>
-        {{if gt .NamesPrevPage 0}}<a href="?names_page={{.NamesPrevPage}}">Previous</a>{{end}}
-        {{if gt .NamesNextPage 0}}<a href="?names_page={{.NamesNextPage}}">Next</a>{{end}}
-      </nav>
+      {{if not .Submitted}}
+      {{template "confirmed_count" .}}
       {{end}}
-    </section>
-    {{end}}
 
-    {{template "sign_fragment" .}}
-  </main>
+      {{template "names_list" .}}
+
+      {{template "sign_fragment" .}}
+    </div>
+  </div>
 {{end}}
