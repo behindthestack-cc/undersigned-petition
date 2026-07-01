@@ -112,10 +112,15 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 
 ### Operations
 
-- **Audit Log** — append-only, tamper-evident record of every state-changing admin action
-  (Reject/Publish, settings incl. Verification Bypass and Goal, open/close, content edits, CSV
-  **Export**, login + failed logins). Written in the same transaction as the action. Admin-only;
+- **Audit Log** — append-only, tamper-evident record of every **Audited Action**. Admin-only;
   never public.
+- **Audited Action** — an admin action that must leave an Audit Log entry. Two kinds:
+  - **audited mutation** — changes state (Reject/Publish, settings incl. Verification Bypass and
+    Goal, open/close, content edits, login + failed logins, bypassed-signature creation). The
+    audit entry is written in the **same transaction** as the change, so a state change without
+    its log entry is not representable.
+  - **audited read** — changes nothing (currently only **Export**). Audited, but with no
+    transaction to be atomic with.
 - **Export** — admin CSV of Signatures (full fields incl. Email). Default scope = `confirmed`,
   not `rejected`, Verification Method `email`. The petition's deliverable. Audited.
 - **Mailer** — the interface all transactional email goes through. Implementation: **Amazon
@@ -159,7 +164,8 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 
 Recorded in `docs/adr/`: 0001 SQLite-not-Postgres · 0002 Go+Alpine-not-SPA · 0003 two-gate
 publication · 0004 Reject (soft-delete) vs Withdrawal (erasure) · 0005 versioned Petition Body ·
-0006 SES-behind-Mailer · 0007 duplicate-feedback-by-email (anti-enumeration).
+0006 SES-behind-Mailer · 0007 duplicate-feedback-by-email (anti-enumeration) · 0008
+Tailwind/Alpine AJAX design system · 0009 audited-mutation runner (audit owned by a seam).
 
 ## Deferred (decided: later, not unknown)
 
