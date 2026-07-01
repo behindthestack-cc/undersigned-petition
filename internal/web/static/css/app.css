@@ -552,3 +552,196 @@ body.admin-shell {
 }
 
 .form-group input:focus { outline: none; box-shadow: var(--focus-ring); }
+
+/* ── PUBLIC PAGE ─────────────────────────────────────────────────────────── */
+.public-shell {
+  background: #fafaf9; /* stone-50 */
+  min-height: 100vh;
+}
+
+.public-container {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.petition-body {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  color: #1c1917; /* stone-900 */
+}
+
+.petition-body p { margin: 0; }
+
+/* Confirmed-count card — border + soft shadow (key element) */
+.count-card {
+  border: var(--border);
+  background: var(--white);
+  padding: 1.25rem 1.5rem;
+  box-shadow: var(--shadow);
+}
+
+.count-number {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+/* Supporters list */
+.supporters { }
+
+.supporters-heading {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #78716c; /* stone-500 */
+  margin: 0 0 0.75rem;
+}
+
+.supporters-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.supporters-list li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e7e5e4; /* stone-200 */
+  font-size: 0.9375rem;
+  color: #1c1917;
+}
+
+.supporters-list li:last-child { border-bottom: none; }
+
+.pagination-nav {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.pagination-nav a {
+  display: inline-block;
+  padding: 0.375rem 0.875rem;
+  border: var(--border);
+  background: var(--white);
+  color: #1c1917;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.1s, transform 0.1s;
+}
+
+.pagination-nav a:hover {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+.pagination-nav a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Sign-form card — border + soft shadow (key element) */
+.sign-form {
+  border: var(--border);
+  background: var(--white);
+  padding: 1.5rem;
+  box-shadow: var(--shadow);
+}
+
+.pub-field { margin-bottom: 1rem; }
+
+.pub-field label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 0.375rem;
+  color: #1c1917;
+}
+
+.pub-field input[type="text"],
+.pub-field input[type="email"],
+.pub-field textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #a8a29e; /* stone-400 */
+  background: var(--white);
+  font-size: 0.9375rem;
+  color: #1c1917;
+  font-family: inherit;
+  outline: none;
+}
+
+.pub-field input:focus,
+.pub-field textarea:focus { box-shadow: var(--focus-ring); border-color: var(--black); }
+
+.pub-field textarea { min-height: 4rem; resize: vertical; }
+
+.pub-field-check {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+  color: #44403c; /* stone-700 */
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.pub-field-check label { display: flex; align-items: flex-start; gap: 0.5rem; }
+.pub-field-check input[type="checkbox"] { margin-top: 0.15rem; accent-color: var(--accent); }
+
+.pub-privacy-hint { font-size: 0.75rem; color: #78716c; margin: 0 0 1rem; }
+.pub-privacy-hint a { color: #1c1917; }
+
+.sign-error {
+  color: #b91c1c;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #b91c1c;
+  background: #fef2f2;
+  margin-bottom: 1rem;
+}
+
+/* Primary sign button — accent fill + soft shadow (key element) */
+.btn-sign {
+  display: block;
+  width: 100%;
+  padding: 0.875rem 1.5rem;
+  background: var(--accent);
+  color: var(--black);
+  font-size: 1rem;
+  font-weight: 700;
+  border: var(--border);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+  transition: box-shadow 0.1s, transform 0.1s;
+}
+
+.btn-sign:hover { box-shadow: none; transform: translate(3px, 3px); }
+.btn-sign:active { box-shadow: none; transform: translate(3px, 3px); }
+.btn-sign:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Sign feedback / closed — styled card */
+.sign-feedback,
+.petition-closed {
+  border: var(--border);
+  background: var(--white);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  color: #44403c;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.sign-feedback p,
+.petition-closed p { margin: 0; }
+
+@media (max-width: 480px) {
+  .public-container { padding: 1.25rem 1rem; gap: 1.5rem; }
+  .count-number { font-size: 1.25rem; }
+}

@@ -141,6 +141,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 	}
 	h.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
 	h.mux.HandleFunc("GET /", h.publicPage)
+	h.mux.HandleFunc("GET /count", h.handleCount)
 	h.mux.HandleFunc("GET /robots.txt", h.handleRobots)
 	h.mux.HandleFunc("GET /sitemap.xml", h.handleSitemap)
 	h.mux.HandleFunc("GET /privacy", h.handlePrivacy)
@@ -260,7 +261,7 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		namesNextPage = 0
 	}
 
-	h.renderTemplate(w, "public.html", publicPageData{
+	data := publicPageData{
 		Body:            view.Body,
 		ConfirmedCount:  view.ConfirmedCount,
 		Goal:            view.Goal,
@@ -274,7 +275,12 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		NamesTotalPages: namesTotalPages,
 		MetaDescription: truncateStr(view.Body, 160),
 		SiteURL:         h.siteURL,
-	})
+	}
+	if isFragmentRequest(r) {
+		h.renderFragment(w, "public.html", "names_list", data)
+		return
+	}
+	h.renderTemplate(w, "public.html", data)
 }
 
 func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
@@ -427,6 +433,20 @@ func (h *Handler) renderClosed(w http.ResponseWriter) {
 		Open:            false,
 		MetaDescription: truncateStr(view.Body, 160),
 		SiteURL:         h.siteURL,
+	})
+}
+
+// handleCount returns the confirmed_count fragment — always a fragment, never a full page.
+// Used by alpine-ajax to refresh the live count without a full reload.
+func (h *Handler) handleCount(w http.ResponseWriter, r *http.Request) {
+	view, err := h.svc.GetPublicView()
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	h.renderFragment(w, "public.html", "confirmed_count", publicPageData{
+		ConfirmedCount: view.ConfirmedCount,
+		Goal:           view.Goal,
 	})
 }
 
