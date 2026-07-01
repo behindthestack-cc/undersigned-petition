@@ -1,8 +1,7 @@
 {{define "page_title"}}Signature #{{.Detail.ID}} — Admin{{end}}
-{{define "content"}}
-<div class="admin-main">
-  <h1 class="admin-page-title">Signature #{{.Detail.ID}}</h1>
 
+{{define "sig_detail_fragment"}}
+<div id="sig-detail-pane">
   <div class="detail-card">
     <table class="detail-table">
       <tr><th>Name</th><td>{{.Detail.Name}}</td></tr>
@@ -70,5 +69,12 @@
   {{else}}
   <p style="font-size:0.8125rem;color:var(--gray-500)">No audit history.</p>
   {{end}}
+</div>
+{{end}}
+
+{{define "content"}}
+<div class="admin-main">
+  <h1 class="admin-page-title">Signature #{{.Detail.ID}}</h1>
+  {{template "sig_detail_fragment" .}}
 </div>
 {{end}}

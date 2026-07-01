@@ -9,6 +9,26 @@ import (
 	"petition/internal/store"
 )
 
+// sigRowFromDetail converts a FullSignatureDetail to a sigRowData for row-fragment rendering.
+func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string) sigRowData {
+	return sigRowData{
+		SignatureRow: store.SignatureRow{
+			ID:                 d.ID,
+			Name:               d.Name,
+			Email:              d.Email,
+			Country:            d.Country,
+			Profession:         d.Profession,
+			Comment:            d.Comment,
+			PublishConsent:     d.PublishConsent,
+			Published:          d.Published,
+			Status:             d.Status,
+			VerificationMethod: d.VerificationMethod,
+			CreatedAt:          d.CreatedAt,
+		},
+		CSRFToken: csrfToken,
+	}
+}
+
 type moderationService interface {
 	Publish(sigID int64, actor string) error
 	Unpublish(sigID int64, actor string) error
@@ -103,6 +123,47 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if isFragmentRequest(r) {
+		csrfToken := h.ensureCSRFCookie(w, r)
+		f2 := store.SignatureFilter{PerPage: 20}
+		rows2, total2, err := h.review.ListSignatures(f2)
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		stats2, err := h.review.GetSignatureStats()
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		sigRows := make([]sigRowData, len(rows2))
+		for i, row := range rows2 {
+			sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken}
+		}
+		totalPages := (total2 + 20 - 1) / 20
+		if totalPages < 1 {
+			totalPages = 1
+		}
+		nextPage := 2
+		if nextPage > totalPages {
+			nextPage = 0
+		}
+		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", signaturesPageData{
+			AdminEmail:   adminEmail,
+			CSRFToken:    csrfToken,
+			BypassActive: h.bypassActive(),
+			Stats:        stats2,
+			Rows:         sigRows,
+			Total:        total2,
+			Page:         1,
+			PrevPage:     0,
+			NextPage:     nextPage,
+			PerPage:      20,
+			TotalPages:   totalPages,
+		})
+		return
+	}
+
 	http.Redirect(w, r, "/admin/signatures", http.StatusSeeOther)
 }
 
@@ -141,6 +202,17 @@ func (h *Handler) adminModerationAction(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		http.Error(w, fmt.Sprintf("internal server error: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	if isFragmentRequest(r) {
+		csrfToken := h.ensureCSRFCookie(w, r)
+		detail, err := h.review.GetSignatureDetail(sigID)
+		if err != nil || detail == nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		h.renderFragment(w, "admin_signatures.html", "sig_row_fragment", sigRowFromDetail(detail, csrfToken))
 		return
 	}
 

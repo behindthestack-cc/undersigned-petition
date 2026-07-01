@@ -16,12 +16,19 @@ type reviewService interface {
 	ExportSignatures(actor string) ([]store.SignatureRow, error)
 }
 
+// sigRowData pairs a SignatureRow with the page's CSRF token so per-row
+// action forms can include it without a separate lookup.
+type sigRowData struct {
+	store.SignatureRow
+	CSRFToken string
+}
+
 type signaturesPageData struct {
 	AdminEmail   string
 	CSRFToken    string
 	BypassActive bool
 	Stats        store.SignatureStats
-	Rows         []store.SignatureRow
+	Rows         []sigRowData
 	Total        int
 	Page         int
 	PrevPage     int
@@ -88,12 +95,16 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_signatures.html", signaturesPageData{
+	sigRows := make([]sigRowData, len(rows))
+	for i, row := range rows {
+		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken}
+	}
+	data := signaturesPageData{
 		AdminEmail:   adminEmail,
 		CSRFToken:    csrfToken,
 		BypassActive: h.bypassActive(),
 		Stats:        stats,
-		Rows:         rows,
+		Rows:         sigRows,
 		Total:        total,
 		Page:         page,
 		PrevPage:     prevPage,
@@ -101,7 +112,12 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 		PerPage:      f.PerPage,
 		TotalPages:   totalPages,
 		Filter:       f,
-	})
+	}
+	if isFragmentRequest(r) {
+		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", data)
+		return
+	}
+	h.renderTemplate(w, "admin_signatures.html", data)
 }
 
 func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
@@ -128,12 +144,17 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_signature_detail.html", signatureDetailData{
+	detailData := signatureDetailData{
 		AdminEmail:   adminEmail,
 		CSRFToken:    csrfToken,
 		BypassActive: h.bypassActive(),
 		Detail:       detail,
-	})
+	}
+	if isFragmentRequest(r) {
+		h.renderFragment(w, "admin_signature_detail.html", "sig_detail_fragment", detailData)
+		return
+	}
+	h.renderTemplate(w, "admin_signature_detail.html", detailData)
 }
 
 func (h *Handler) adminSignatureExport(w http.ResponseWriter, r *http.Request) {

@@ -1,8 +1,7 @@
 {{define "page_title"}}Signatures — Admin{{end}}
-{{define "content"}}
-<div class="admin-main">
-  <h1 class="admin-page-title">Signatures</h1>
 
+{{define "sig_table_fragment"}}
+<div id="sig-table-area">
   <section class="sig-stats">
     Confirmed: {{.Stats.Confirmed}} |
     Pending: {{.Stats.Pending}} |
@@ -11,7 +10,103 @@
     Withdrawn: {{.Stats.Withdrawn}}
   </section>
 
-  <form method="GET" action="/admin/signatures" class="filter-form">
+  <form method="POST" action="/admin/signatures/bulk" x-target="sig-table-area">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+    <div class="bulk-bar">
+      <label for="bulk-action">Bulk action:</label>
+      <select id="bulk-action" name="action">
+        <option value="publish">Publish</option>
+        <option value="unpublish">Unpublish</option>
+        <option value="reject">Reject</option>
+        <option value="unreject">Un-reject</option>
+      </select>
+      <button type="submit" class="btn">Apply to selected</button>
+    </div>
+
+    <div class="sig-table-wrap">
+      <table class="sig-table">
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="select-all" title="Select all"
+                       x-on:change="$el.closest('table').querySelectorAll('[name=sig_ids]').forEach(c => c.checked = $event.target.checked)"></th>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Status</th>
+            <th>Verification</th>
+            <th>Consent</th>
+            <th>Published</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          {{template "sig_row_fragment" .}}
+          {{else}}
+          <tr><td colspan="10" style="text-align:center;padding:1rem;color:var(--gray-500)">No signatures found.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </form>
+
+  <p class="row-count">Showing {{len .Rows}} of {{.Total}} (page {{.Page}} of {{.TotalPages}})</p>
+
+  {{if gt .TotalPages 1}}
+  <nav class="pagination" aria-label="Pagination">
+    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}">← Prev</a>{{end}}
+    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next →</a>{{end}}
+  </nav>
+  {{end}}
+</div>
+{{end}}
+
+{{define "sig_row_fragment"}}
+<tr id="sig-row-{{.ID}}">
+  <td><input type="checkbox" name="sig_ids" value="{{.ID}}"></td>
+  <td><a href="/admin/signatures/{{.ID}}" x-target="sig-detail-pane">{{.ID}}</a></td>
+  <td>{{.Name}}</td>
+  <td>{{.Email}}</td>
+  <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
+  <td>{{if eq .VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.VerificationMethod}}{{end}}</td>
+  <td>{{if .PublishConsent}}yes{{else}}no{{end}}</td>
+  <td>{{if .Published}}yes{{else}}no{{end}}</td>
+  <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+  <td class="row-actions">
+    {{if eq .Status "rejected"}}
+      <form method="POST" action="/admin/signatures/{{.ID}}/unreject" x-target="sig-row-{{.ID}}">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit" class="btn">Un-reject</button>
+      </form>
+    {{else}}
+      {{if .Published}}
+        <form method="POST" action="/admin/signatures/{{.ID}}/unpublish" x-target="sig-row-{{.ID}}">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="btn">Unpublish</button>
+        </form>
+      {{else if .PublishConsent}}
+        <form method="POST" action="/admin/signatures/{{.ID}}/publish" x-target="sig-row-{{.ID}}">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="btn-primary">Publish</button>
+        </form>
+      {{end}}
+      <form method="POST" action="/admin/signatures/{{.ID}}/reject" x-target="sig-row-{{.ID}}">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit" class="btn">Reject</button>
+      </form>
+    {{end}}
+  </td>
+</tr>
+{{end}}
+
+{{define "content"}}
+<div class="admin-main" x-data>
+  <h1 class="admin-page-title">Signatures</h1>
+
+  <form method="GET" action="/admin/signatures" class="filter-form"
+        x-target="sig-table-area">
     <div class="field">
       <span class="field-label">Status</span>
       <select name="status">
@@ -40,69 +135,8 @@
     <button type="submit" class="btn-primary">Filter</button>
   </form>
 
-  <form method="POST" action="/admin/signatures/bulk">
-    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+  {{template "sig_table_fragment" .}}
 
-    <div class="bulk-bar">
-      <label for="bulk-action">Bulk action:</label>
-      <select id="bulk-action" name="action">
-        <option value="publish">Publish</option>
-        <option value="unpublish">Unpublish</option>
-        <option value="reject">Reject</option>
-        <option value="unreject">Un-reject</option>
-      </select>
-      <button type="submit" class="btn">Apply to selected</button>
-    </div>
-
-    <div class="sig-table-wrap">
-      <table class="sig-table">
-        <thead>
-          <tr>
-            <th><input type="checkbox" id="select-all" title="Select all"></th>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Status</th>
-            <th>Verification</th>
-            <th>Consent</th>
-            <th>Published</th>
-            <th>Created</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .Rows}}
-          <tr>
-            <td><input type="checkbox" name="sig_ids" value="{{.ID}}"></td>
-            <td><a href="/admin/signatures/{{.ID}}">{{.ID}}</a></td>
-            <td>{{.Name}}</td>
-            <td>{{.Email}}</td>
-            <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
-            <td>{{if eq .VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.VerificationMethod}}{{end}}</td>
-            <td>{{if .PublishConsent}}yes{{else}}no{{end}}</td>
-            <td>{{if .Published}}yes{{else}}no{{end}}</td>
-            <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-          </tr>
-          {{else}}
-          <tr><td colspan="9" style="text-align:center;padding:1rem;color:var(--gray-500)">No signatures found.</td></tr>
-          {{end}}
-        </tbody>
-      </table>
-    </div>
-  </form>
-
-  <p class="row-count">Showing {{len .Rows}} of {{.Total}} (page {{.Page}} of {{.TotalPages}})</p>
-
-  {{if gt .TotalPages 1}}
-  <nav class="pagination" aria-label="Pagination">
-    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}">← Prev</a>{{end}}
-    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next →</a>{{end}}
-  </nav>
-  {{end}}
+  <div id="sig-detail-pane"></div>
 </div>
-
-<script>
-  document.getElementById('select-all').addEventListener('change', function() {
-    document.querySelectorAll('input[name=sig_ids]').forEach(cb => cb.checked = this.checked);
-  });
-</script>
 {{end}}
