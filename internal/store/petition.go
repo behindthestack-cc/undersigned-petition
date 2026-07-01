@@ -23,35 +23,27 @@ type PublicData struct {
 
 // CreatePetitionVersion inserts a new immutable PetitionVersion row and writes an audit entry.
 // The new version becomes "current" automatically because PublicData picks the latest by created_at.
-func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time) (int64, error) {
+func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time) (versionID int64, err error) {
 	var petitionID int64
 	if err := s.db.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID); err != nil {
 		return 0, fmt.Errorf("get petition id: %w", err)
 	}
 
-	tx, err := s.db.Begin()
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
-	res, err := tx.Exec(
-		`INSERT INTO petition_versions (petition_id, body, created_at) VALUES (?, ?, ?)`,
-		petitionID, body, now,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("insert petition version: %w", err)
-	}
-	versionID, err := res.LastInsertId()
-	if err != nil {
-		return 0, err
-	}
-
-	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: "petition_body_edited"}); err != nil {
-		return 0, err
-	}
-
-	return versionID, tx.Commit()
+	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		res, err := tx.Exec(
+			`INSERT INTO petition_versions (petition_id, body, created_at) VALUES (?, ?, ?)`,
+			petitionID, body, now,
+		)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("insert petition version: %w", err)
+		}
+		versionID, err = res.LastInsertId()
+		if err != nil {
+			return AuditEntry{}, err
+		}
+		return AuditEntry{Timestamp: now, Actor: actor, Action: "petition_body_edited", TargetID: &versionID}, nil
+	})
+	return versionID, err
 }
 
 // PublicData returns the current Petition Body, Confirmed Count, Goal, and Open status.
@@ -82,24 +74,16 @@ func (s *PetitionStore) PublicData() (PublicData, error) {
 
 // SetPetitionGoal sets or clears the optional signature goal and writes an audit entry.
 func (s *PetitionStore) SetPetitionGoal(goal *int64, actor string, now time.Time) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
-	if _, err := tx.Exec(`UPDATE petitions SET goal = ? WHERE id = (SELECT id FROM petitions ORDER BY id LIMIT 1)`, goal); err != nil {
-		return fmt.Errorf("set petition goal: %w", err)
-	}
-
 	action := "goal_set"
 	if goal == nil {
 		action = "goal_cleared"
 	}
-	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: action}); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		if _, err := tx.Exec(`UPDATE petitions SET goal = ? WHERE id = (SELECT id FROM petitions ORDER BY id LIMIT 1)`, goal); err != nil {
+			return AuditEntry{}, fmt.Errorf("set petition goal: %w", err)
+		}
+		return AuditEntry{Timestamp: now, Actor: actor, Action: action}, nil
+	})
 }
 
 // SetPetitionOpen sets the open flag and writes an audit entry.

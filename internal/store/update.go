@@ -19,80 +19,52 @@ type Update struct {
 }
 
 // CreateUpdate inserts a new draft Update and writes an audit entry.
-func (s *PetitionStore) CreateUpdate(title, body, actor string, now time.Time) (int64, error) {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
-	res, err := tx.Exec(
-		`INSERT INTO updates (title, body, status, created_at) VALUES (?, ?, 'draft', ?)`,
-		title, body, now,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("create update: %w", err)
-	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return 0, err
-	}
-
-	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: "update_saved", TargetID: &id}); err != nil {
-		return 0, err
-	}
-
-	return id, tx.Commit()
+func (s *PetitionStore) CreateUpdate(title, body, actor string, now time.Time) (id int64, err error) {
+	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		res, err := tx.Exec(
+			`INSERT INTO updates (title, body, status, created_at) VALUES (?, ?, 'draft', ?)`,
+			title, body, now,
+		)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("create update: %w", err)
+		}
+		id, err = res.LastInsertId()
+		if err != nil {
+			return AuditEntry{}, err
+		}
+		return AuditEntry{Timestamp: now, Actor: actor, Action: "update_saved", TargetID: &id}, nil
+	})
+	return id, err
 }
 
 // UpdateContent edits an existing Update's title and body regardless of status.
 func (s *PetitionStore) UpdateContent(id int64, title, body, actor string, now time.Time) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
-	res, err := tx.Exec(
-		`UPDATE updates SET title = ?, body = ? WHERE id = ?`,
-		title, body, id,
-	)
-	if err != nil {
-		return fmt.Errorf("update content: %w", err)
-	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return ErrUpdateNotFound
-	}
-
-	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: "update_saved", TargetID: &id}); err != nil {
-		return err
-	}
-
-	return tx.Commit()
+	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		res, err := tx.Exec(
+			`UPDATE updates SET title = ?, body = ? WHERE id = ?`,
+			title, body, id,
+		)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("update content: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return AuditEntry{}, ErrUpdateNotFound
+		}
+		return AuditEntry{Timestamp: now, Actor: actor, Action: "update_saved", TargetID: &id}, nil
+	})
 }
 
 // PublishUpdate sets status='published' and freezes the slug on first publish.
 func (s *PetitionStore) PublishUpdate(id int64, slug, actor string, now time.Time) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
-	_, err = tx.Exec(
-		`UPDATE updates SET status = 'published', slug = ?, published_at = ? WHERE id = ?`,
-		slug, now, id,
-	)
-	if err != nil {
-		return fmt.Errorf("publish update: %w", err)
-	}
-
-	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: "update_published", TargetID: &id}); err != nil {
-		return err
-	}
-
-	return tx.Commit()
+	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		if _, err := tx.Exec(
+			`UPDATE updates SET status = 'published', slug = ?, published_at = ? WHERE id = ?`,
+			slug, now, id,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("publish update: %w", err)
+		}
+		return AuditEntry{Timestamp: now, Actor: actor, Action: "update_published", TargetID: &id}, nil
+	})
 }
 
 // GetUpdateByID returns the Update with the given ID, or nil if not found.

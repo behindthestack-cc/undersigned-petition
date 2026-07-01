@@ -37,6 +37,11 @@ func insertAudit(exec sqlExecutor, e AuditEntry) error {
 // errBlankEntry is returned when the entry guard rejects an incomplete AuditEntry.
 var errBlankEntry = errors.New("audit entry must have non-empty Action, non-empty Actor, and non-zero Timestamp")
 
+// errNoOp is returned from an audited closure to signal that the operation was a
+// no-op (idempotent guard, nothing to purge, etc.) — the runner rolls back (safe
+// because no mutations were made) and the caller converts this to nil.
+var errNoOp = errors.New("store: no-op, skip audit")
+
 // audited runs fn inside a transaction, validates the returned AuditEntry, writes
 // it via insertAudit, and commits — all atomically. If fn returns an error, or the
 // entry is incomplete, the transaction is rolled back and no row is written.

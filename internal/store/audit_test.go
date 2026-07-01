@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -212,5 +213,101 @@ func TestCreateSessionWithAudit(t *testing.T) {
 	}
 	if detail != `{"ip":"5.6.7.8"}` {
 		t.Errorf("detail = %q, want %q", detail, `{"ip":"5.6.7.8"}`)
+	}
+}
+
+// TestCreatePetitionVersion_targetID verifies that petition body edit records the
+// new Petition Version id as TargetID in the audit entry.
+func TestCreatePetitionVersion_targetID(t *testing.T) {
+	s, db := newTestStore(t)
+
+	versionID, err := s.CreatePetitionVersion("new body text", "admin@example.com", testNow)
+	if err != nil {
+		t.Fatalf("CreatePetitionVersion: %v", err)
+	}
+	if versionID == 0 {
+		t.Fatal("versionID must be non-zero")
+	}
+
+	var action, actor string
+	var targetID sql.NullInt64
+	err = db.QueryRow(
+		`SELECT action, actor, target_id FROM audit_log WHERE action = 'petition_body_edited'`,
+	).Scan(&action, &actor, &targetID)
+	if err != nil {
+		t.Fatalf("query audit_log: %v", err)
+	}
+	if actor != "admin@example.com" {
+		t.Errorf("actor = %q, want %q", actor, "admin@example.com")
+	}
+	if !targetID.Valid || targetID.Int64 != versionID {
+		t.Errorf("target_id = %v, want %d", targetID, versionID)
+	}
+}
+
+// TestPurgeAllSignatures_writesAuditEntry verifies that PurgeAllSignatures writes
+// a single purge_pii audit entry with the purge count in the detail JSON.
+func TestPurgeAllSignatures_writesAuditEntry(t *testing.T) {
+	s, db := newTestStore(t)
+
+	// Insert a signature with PII so there is something to purge.
+	var petitionID int64
+	db.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID) //nolint:errcheck
+	var versionID int64
+	db.QueryRow(`SELECT id FROM petition_versions WHERE petition_id = ? ORDER BY id LIMIT 1`, petitionID).Scan(&versionID) //nolint:errcheck
+
+	_, err := db.Exec(`
+		INSERT INTO signatures (petition_id, petition_version_id, name, email, country, profession, comment,
+		    publish_consent, status, verification_method, created_at)
+		VALUES (?, ?, 'Alice', 'alice@example.com', NULL, NULL, NULL, 0, 'confirmed', 'email', ?)`,
+		petitionID, versionID, testNow,
+	)
+	if err != nil {
+		t.Fatalf("insert sig: %v", err)
+	}
+	// Seed the confirmed_count so decrement has something to work with.
+	db.Exec(`UPDATE petitions SET confirmed_count = 1 WHERE id = ?`, petitionID) //nolint:errcheck
+
+	purged, err := s.PurgeAllSignatures("admin@example.com", testNow)
+	if err != nil {
+		t.Fatalf("PurgeAllSignatures: %v", err)
+	}
+	if purged != 1 {
+		t.Errorf("purged = %d, want 1", purged)
+	}
+
+	var action, actor, detail string
+	err = db.QueryRow(
+		`SELECT action, actor, detail FROM audit_log WHERE action = 'purge_pii'`,
+	).Scan(&action, &actor, &detail)
+	if err != nil {
+		t.Fatalf("query audit_log: %v", err)
+	}
+	if actor != "admin@example.com" {
+		t.Errorf("actor = %q, want %q", actor, "admin@example.com")
+	}
+	want := fmt.Sprintf(`{"purged":%d}`, purged)
+	if detail != want {
+		t.Errorf("detail = %q, want %q", detail, want)
+	}
+}
+
+// TestPurgeAllSignatures_zeroEligible verifies that PurgeAllSignatures returns (0, nil)
+// and writes no audit entry when there are no signatures with PII.
+func TestPurgeAllSignatures_zeroEligible(t *testing.T) {
+	s, db := newTestStore(t)
+
+	purged, err := s.PurgeAllSignatures("admin@example.com", testNow)
+	if err != nil {
+		t.Fatalf("PurgeAllSignatures: %v", err)
+	}
+	if purged != 0 {
+		t.Errorf("purged = %d, want 0", purged)
+	}
+
+	var count int
+	db.QueryRow(`SELECT COUNT(*) FROM audit_log`).Scan(&count) //nolint:errcheck
+	if count != 0 {
+		t.Errorf("audit_log rows = %d, want 0", count)
 	}
 }
