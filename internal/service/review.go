@@ -12,7 +12,7 @@ type reviewStore interface {
 	GetSignatureStats() (store.SignatureStats, error)
 	GetSignatureDetail(sigID int64) (*store.FullSignatureDetail, error)
 	ExportSignatures() ([]store.SignatureRow, error)
-	WriteAuditLog(entry store.AuditEntry) error
+	RecordReadOnlyAudit(entry store.AuditEntry) error
 }
 
 // ReviewService exposes admin read-only views over signatures.
@@ -44,7 +44,7 @@ func (s *ReviewService) ExportSignatures(actor string) ([]store.SignatureRow, er
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.WriteAuditLog(store.AuditEntry{
+	if err := s.store.RecordReadOnlyAudit(store.AuditEntry{
 		Timestamp: s.clock.Now(),
 		Actor:     actor,
 		Action:    "csv_export",

@@ -151,16 +151,10 @@ func (s *PetitionStore) DeleteSession(tokenHash string) error {
 	return nil
 }
 
-// WriteAuditLog appends a single audit entry (for use outside of login flows).
-func (s *PetitionStore) WriteAuditLog(entry AuditEntry) error {
-	_, err := s.db.Exec(
-		`INSERT INTO audit_log (timestamp, actor, action, target_id, detail) VALUES (?, ?, ?, ?, ?)`,
-		entry.Timestamp, entry.Actor, entry.Action, entry.TargetID, entry.Detail,
-	)
-	if err != nil {
-		return fmt.Errorf("write audit log: %w", err)
-	}
-	return nil
+// RecordReadOnlyAudit appends a single audit entry for read-only paths (e.g. Export)
+// that mutate nothing and have nothing to be atomic with.
+func (s *PetitionStore) RecordReadOnlyAudit(entry AuditEntry) error {
+	return insertAudit(s.db, entry)
 }
 
 // AuditLogsForActor returns all audit log entries for a given actor, newest first.
