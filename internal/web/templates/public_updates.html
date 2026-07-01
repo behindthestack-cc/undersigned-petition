@@ -1,30 +1,47 @@
 {{define "page_title"}}Updates{{end}}
+{{define "head_meta"}}
+  <meta name="description" content="Campaign updates and news.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Updates">
+  <meta property="og:description" content="Campaign updates and news.">
+  {{if .SiteURL}}<meta property="og:url" content="{{.SiteURL}}/updates">{{end}}
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Updates">
+  <meta name="twitter:description" content="Campaign updates and news.">
+{{end}}
 {{define "content"}}
-  <main>
-    <nav><a href="/">← Back to petition</a></nav>
-    <h1>Updates</h1>
+  <div class="min-h-screen bg-stone-50">
+    <div class="max-w-2xl mx-auto px-4 py-8">
+      <nav class="mb-8">
+        <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+      </nav>
 
-    {{if .Updates}}
-    <ul class="updates-list">
-      {{range .Updates}}
-      <li class="update-item">
-        <h2><a href="/updates/{{.Slug}}">{{.Title}}</a></h2>
-        {{if .PublishedAt}}<p><time>{{.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
-        {{if .ImagePath}}<img src="{{.ImagePath}}" alt="" style="max-width:400px">{{end}}
-      </li>
+      <h1 class="text-3xl font-bold text-stone-900 mb-8 leading-tight">Updates</h1>
+
+      {{if .Updates}}
+      <ul class="space-y-6">
+        {{range .Updates}}
+        <li class="border border-stone-800 bg-white p-6 shadow-[0_1px_2px_0_#0000001f]">
+          <h2 class="text-xl font-semibold text-stone-900 mb-2">
+            <a href="/updates/{{.Slug}}" class="underline underline-offset-2 hover:text-stone-600">{{.Title}}</a>
+          </h2>
+          {{if .PublishedAt}}<p class="text-stone-500 text-sm mb-3"><time>{{.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
+          {{if .ImagePath}}<img src="{{.ImagePath}}" alt="" class="max-w-full h-auto mt-2">{{end}}
+        </li>
+        {{end}}
+      </ul>
+
+      {{if gt .TotalPages 1}}
+      <nav class="mt-8 flex items-center gap-4">
+        {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Previous</a>{{end}}
+        <span class="text-stone-500 text-sm">Page {{.Page}} of {{.TotalPages}}</span>
+        {{if gt .NextPage 0}}<a href="?page={{.NextPage}}" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">Next →</a>{{end}}
+      </nav>
       {{end}}
-    </ul>
 
-    {{if gt .TotalPages 1}}
-    <nav class="pagination">
-      {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}">Previous</a>{{end}}
-      <span>Page {{.Page}} of {{.TotalPages}}</span>
-      {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next</a>{{end}}
-    </nav>
-    {{end}}
-
-    {{else}}
-    <p>No updates yet.</p>
-    {{end}}
-  </main>
+      {{else}}
+      <p class="text-stone-700">No updates yet.</p>
+      {{end}}
+    </div>
+  </div>
 {{end}}

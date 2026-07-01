@@ -1,31 +1,59 @@
 {{define "page_title"}}Confirm Signature{{end}}
+{{define "head_meta"}}
+  <meta name="description" content="Confirm your petition signature via the link sent to your email.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Confirm Signature">
+  <meta property="og:description" content="Confirm your petition signature via the link sent to your email.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Confirm Signature">
+  <meta name="twitter:description" content="Confirm your petition signature via the link sent to your email.">
+{{end}}
 {{define "content"}}
-  <main>
-    {{if eq .Outcome "success"}}
-    <section class="confirm-success">
-      <p>Your signature has been confirmed. Thank you for signing!</p>
-    </section>
-    {{else if eq .Outcome "already_confirmed"}}
-    <section class="confirm-already">
-      <p>Your signature has already been confirmed.</p>
-    </section>
-    {{else if eq .Outcome "expired"}}
-    <section class="confirm-expired">
-      <p>This confirmation link has expired or already been used.</p>
-      <form method="POST" action="/confirm/resend">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <input type="hidden" name="token" value="{{.Token}}">
-        <button type="submit">Send a new confirmation email</button>
-      </form>
-    </section>
-    {{else if eq .Outcome "resent"}}
-    <section class="confirm-resent">
-      <p>A new confirmation email has been sent. Please check your inbox.</p>
-    </section>
-    {{else}}
-    <section class="confirm-invalid">
-      <p>This confirmation link is invalid.</p>
-    </section>
-    {{end}}
-  </main>
+  <div class="min-h-screen bg-stone-50 flex items-start justify-center pt-16 px-4">
+    <div class="w-full max-w-md">
+      {{if eq .Outcome "success"}}
+      <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">Signature confirmed</h1>
+        <p class="text-stone-700 leading-relaxed">Your signature has been confirmed. Thank you for signing!</p>
+        <div class="mt-6">
+          <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+        </div>
+      </div>
+      {{else if eq .Outcome "already_confirmed"}}
+      <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">Already confirmed</h1>
+        <p class="text-stone-700 leading-relaxed">Your signature has already been confirmed.</p>
+        <div class="mt-6">
+          <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+        </div>
+      </div>
+      {{else if eq .Outcome "expired"}}
+      <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">Link expired</h1>
+        <p class="text-stone-700 leading-relaxed mb-6">This confirmation link has expired or already been used.</p>
+        <form method="POST" action="/confirm/resend">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <input type="hidden" name="token" value="{{.Token}}">
+          <button type="submit" class="bg-[#BFD7FF] text-stone-900 font-bold border border-stone-800 shadow-[0_1px_2px_0_#0000001f] px-6 py-3 hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BFD7FF]">Send a new confirmation email</button>
+        </form>
+      </div>
+      {{else if eq .Outcome "resent"}}
+      <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">Email sent</h1>
+        <p class="text-stone-700 leading-relaxed">A new confirmation email has been sent. Please check your inbox.</p>
+        <div class="mt-6">
+          <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+        </div>
+      </div>
+      {{else}}
+      <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">Invalid link</h1>
+        <p class="text-stone-700 leading-relaxed">This confirmation link is invalid.</p>
+        <div class="mt-6">
+          <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+        </div>
+      </div>
+      {{end}}
+    </div>
+  </div>
 {{end}}

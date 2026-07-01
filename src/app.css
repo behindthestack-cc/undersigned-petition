@@ -1,2 +1,21 @@
 @import "tailwindcss";
 @source "../internal/web/templates";
+
+@layer base {
+  :root {
+    --color-accent: #BFD7FF;
+  }
+
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: #fafaf9;
+    color: #1c1917;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #BFD7FF;
+    outline-offset: 2px;
+  }
+}
