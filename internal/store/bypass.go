@@ -24,30 +24,19 @@ func (s *PetitionStore) SetBypassVerification(enabled bool, actor string, now ti
 	if enabled {
 		value = "1"
 	}
-
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck
-
-	_, err = tx.Exec(
-		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-		keyBypassVerification, value,
-	)
-	if err != nil {
-		return fmt.Errorf("set bypass: %w", err)
-	}
-
 	action := "bypass_enabled"
 	if !enabled {
 		action = "bypass_disabled"
 	}
-	if err := writeAuditTx(tx, AuditEntry{Timestamp: now, Actor: actor, Action: action}); err != nil {
-		return err
-	}
-
-	return tx.Commit()
+	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		if _, err := tx.Exec(
+			`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+			keyBypassVerification, value,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("set bypass: %w", err)
+		}
+		return AuditEntry{Timestamp: now, Actor: actor, Action: action}, nil
+	})
 }
 
 // CreateSignatureBypassed creates a confirmed Signature with verification_method='bypassed',
