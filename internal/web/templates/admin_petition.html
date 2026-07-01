@@ -1,16 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Edit Petition — Admin</title>
-</head>
-<body>
-  {{if .BypassActive}}
-  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
-    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
-  </div>
-  {{end}}
-
+{{define "page_title"}}Edit Petition — Admin{{end}}
+{{define "content"}}
   <p>Logged in as <strong>{{.AdminEmail}}</strong></p>
   <nav><a href="/admin/">Dashboard</a></nav>
 
@@ -68,5 +57,4 @@
       <button type="submit">Save new version</button>
     </form>
   </section>
-</body>
-</html>
+{{end}}

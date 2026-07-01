@@ -1,7 +1,6 @@
 package web
 
 import (
-	"bytes"
 	"net"
 	"net/http"
 
@@ -17,8 +16,9 @@ type adminService interface {
 const sessionCookieName = "session"
 
 type adminLoginData struct {
-	CSRFToken string
-	Error     string
+	CSRFToken    string
+	Error        string
+	BypassActive bool
 }
 
 type adminDashboardData struct {
@@ -36,7 +36,7 @@ func (h *Handler) registerAdminRoutes() {
 
 func (h *Handler) adminLoginPage(w http.ResponseWriter, r *http.Request) {
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderAdminLogin(w, adminLoginData{CSRFToken: csrfToken})
+	h.renderTemplate(w, "admin_login.html", adminLoginData{CSRFToken: csrfToken})
 }
 
 func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
@@ -61,13 +61,13 @@ func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !h.loginIPLimiter.Allow(ip) {
 		csrfToken := h.ensureCSRFCookie(w, r)
 		w.WriteHeader(http.StatusTooManyRequests)
-		h.renderAdminLogin(w, adminLoginData{CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
 		return
 	}
 	if !h.loginEmailLimiter.Allow(email) {
 		csrfToken := h.ensureCSRFCookie(w, r)
 		w.WriteHeader(http.StatusTooManyRequests)
-		h.renderAdminLogin(w, adminLoginData{CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
 		return
 	}
 
@@ -79,7 +79,7 @@ func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
 			msg = "Too many failed attempts. Please wait before trying again."
 		}
 		w.WriteHeader(http.StatusUnauthorized)
-		h.renderAdminLogin(w, adminLoginData{CSRFToken: csrfToken, Error: msg})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{CSRFToken: csrfToken, Error: msg})
 		return
 	}
 
@@ -124,7 +124,7 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderAdminDashboard(w, adminDashboardData{
+	h.renderTemplate(w, "admin_dashboard.html", adminDashboardData{
 		AdminEmail:   adminEmail,
 		CSRFToken:    csrfToken,
 		BypassActive: h.bypassActive(),
@@ -145,26 +145,6 @@ func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (string, 
 		return "", false
 	}
 	return email, true
-}
-
-func (h *Handler) renderAdminLogin(w http.ResponseWriter, data adminLoginData) {
-	var buf bytes.Buffer
-	if err := h.tmpl.ExecuteTemplate(&buf, "admin_login.html", data); err != nil {
-		http.Error(w, "template error", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes()) //nolint:errcheck
-}
-
-func (h *Handler) renderAdminDashboard(w http.ResponseWriter, data adminDashboardData) {
-	var buf bytes.Buffer
-	if err := h.tmpl.ExecuteTemplate(&buf, "admin_dashboard.html", data); err != nil {
-		http.Error(w, "template error", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes()) //nolint:errcheck
 }
 
 // clientIP extracts the client IP from the request.

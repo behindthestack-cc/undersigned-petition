@@ -64,6 +64,10 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	enc.Encode(urlset) //nolint:errcheck
 }
 
+type privacyPageData struct {
+	BypassActive bool
+}
+
 func (h *Handler) handlePrivacy(w http.ResponseWriter, r *http.Request) {
-	h.renderTemplate(w, "privacy.html", nil)
+	h.renderTemplate(w, "privacy.html", privacyPageData{})
 }

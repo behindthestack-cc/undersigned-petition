@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"html/template"
+	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
@@ -46,6 +47,27 @@ func DefaultRateLimitConfig() RateLimitConfig {
 //go:embed templates/*.html
 var templateFS embed.FS
 
+//go:embed static
+var staticFS embed.FS
+
+// allPageNames lists every page template so per-page sets can be pre-parsed.
+var allPageNames = []string{
+	"public.html",
+	"confirm.html",
+	"withdraw.html",
+	"privacy.html",
+	"public_updates.html",
+	"public_update.html",
+	"admin_login.html",
+	"admin_dashboard.html",
+	"admin_petition.html",
+	"admin_signatures.html",
+	"admin_signature_detail.html",
+	"admin_updates.html",
+	"admin_update_edit.html",
+	"admin_purge.html",
+}
+
 type petitionService interface {
 	GetPublicView() (service.PublicView, error)
 	IsPetitionOpen() (bool, error)
@@ -79,7 +101,7 @@ type Handler struct {
 	purge             purgeService
 	uploadDir         string
 	siteURL           string
-	tmpl              *template.Template
+	tmpls             map[string]*template.Template
 	signIPLimiter     *ratelimit.Limiter
 	signEmailLimiter  *ratelimit.Limiter
 	loginIPLimiter    *ratelimit.Limiter
@@ -87,6 +109,16 @@ type Handler struct {
 }
 
 func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, updates updateService, purge purgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
+	tmpls := make(map[string]*template.Template, len(allPageNames))
+	for _, page := range allPageNames {
+		tmpls[page] = template.Must(template.ParseFS(templateFS, "templates/base.html", "templates/"+page))
+	}
+
+	staticSub, err := fs.Sub(staticFS, "static")
+	if err != nil {
+		panic("static embed sub-FS: " + err.Error())
+	}
+
 	h := &Handler{
 		mux:               http.NewServeMux(),
 		svc:               svc,
@@ -101,12 +133,13 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 		purge:             purge,
 		uploadDir:         "./uploads",
 		siteURL:           siteURL,
-		tmpl:              template.Must(template.ParseFS(templateFS, "templates/*.html")),
+		tmpls:             tmpls,
 		signIPLimiter:     ratelimit.New(clock, rlConfig.SignIPWindow, rlConfig.SignIPLimit),
 		signEmailLimiter:  ratelimit.New(clock, rlConfig.SignEmailWindow, rlConfig.SignEmailLimit),
 		loginIPLimiter:    ratelimit.New(clock, rlConfig.LoginIPWindow, rlConfig.LoginIPLimit),
 		loginEmailLimiter: ratelimit.New(clock, rlConfig.LoginEmailWindow, rlConfig.LoginEmailLimit),
 	}
+	h.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
 	h.mux.HandleFunc("GET /", h.publicPage)
 	h.mux.HandleFunc("GET /robots.txt", h.handleRobots)
 	h.mux.HandleFunc("GET /sitemap.xml", h.handleSitemap)
@@ -129,6 +162,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mux.ServeHTTP(w, r)
 }
 
+// renderTemplate executes the named page template (parsed as base + page) and writes the response.
+func (h *Handler) renderTemplate(w http.ResponseWriter, name string, data interface{}) {
+	t, ok := h.tmpls[name]
+	if !ok {
+		http.Error(w, "template not found: "+name, http.StatusInternalServerError)
+		return
+	}
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, "base", data); err != nil {
+		http.Error(w, "template error: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(buf.Bytes()) //nolint:errcheck
+}
+
 type publicPageData struct {
 	Body            string
 	ConfirmedCount  int
@@ -144,6 +193,7 @@ type publicPageData struct {
 	NamesTotalPages int
 	MetaDescription string
 	SiteURL         string
+	BypassActive    bool
 }
 
 func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
@@ -176,7 +226,7 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		namesNextPage = 0
 	}
 
-	h.renderPublicPage(w, publicPageData{
+	h.renderTemplate(w, "public.html", publicPageData{
 		Body:            view.Body,
 		ConfirmedCount:  view.ConfirmedCount,
 		Goal:            view.Goal,
@@ -269,7 +319,7 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	h.renderPublicPage(w, publicPageData{
+	h.renderTemplate(w, "public.html", publicPageData{
 		Body:            view.Body,
 		Goal:            view.Goal,
 		Open:            view.Open,
@@ -286,7 +336,7 @@ func (h *Handler) renderClosed(w http.ResponseWriter) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	h.renderPublicPage(w, publicPageData{
+	h.renderTemplate(w, "public.html", publicPageData{
 		Body:            view.Body,
 		Goal:            view.Goal,
 		Open:            false,
@@ -305,20 +355,11 @@ func truncateStr(s string, max int) string {
 	return string(runes[:max]) + "…"
 }
 
-func (h *Handler) renderPublicPage(w http.ResponseWriter, data publicPageData) {
-	var buf bytes.Buffer
-	if err := h.tmpl.ExecuteTemplate(&buf, "public.html", data); err != nil {
-		http.Error(w, "template error", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes()) //nolint:errcheck
-}
-
 type confirmPageData struct {
-	Outcome   string // "success", "already_confirmed", "expired", "resent", "invalid"
-	Token     string // original token (for resend form)
-	CSRFToken string
+	Outcome      string // "success", "already_confirmed", "expired", "resent", "invalid"
+	Token        string // original token (for resend form)
+	CSRFToken    string
+	BypassActive bool
 }
 
 func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
@@ -326,7 +367,7 @@ func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
 	csrfToken := h.ensureCSRFCookie(w, r)
 
 	if token == "" {
-		h.renderConfirmPage(w, confirmPageData{Outcome: "invalid", CSRFToken: csrfToken})
+		h.renderTemplate(w, "confirm.html", confirmPageData{Outcome: "invalid", CSRFToken: csrfToken})
 		return
 	}
 
@@ -348,7 +389,7 @@ func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
 		outcomeStr = "invalid"
 	}
 
-	h.renderConfirmPage(w, confirmPageData{Outcome: outcomeStr, Token: token, CSRFToken: csrfToken})
+	h.renderTemplate(w, "confirm.html", confirmPageData{Outcome: outcomeStr, Token: token, CSRFToken: csrfToken})
 }
 
 func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
@@ -373,17 +414,7 @@ func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderConfirmPage(w, confirmPageData{Outcome: "resent", CSRFToken: csrfToken})
-}
-
-func (h *Handler) renderConfirmPage(w http.ResponseWriter, data confirmPageData) {
-	var buf bytes.Buffer
-	if err := h.tmpl.ExecuteTemplate(&buf, "confirm.html", data); err != nil {
-		http.Error(w, "template error", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes()) //nolint:errcheck
+	h.renderTemplate(w, "confirm.html", confirmPageData{Outcome: "resent", CSRFToken: csrfToken})
 }
 
 // ensureCSRFCookie returns the existing CSRF token from the cookie or generates and sets a new one.

@@ -1,15 +1,6 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Updates — Admin</title>
-</head>
-<body>
+{{define "page_title"}}Updates — Admin{{end}}
+{{define "content"}}
   {{if .BypassActive}}
-  <div style="background:#ff0;color:#000;padding:1em;font-weight:bold;text-align:center">
-    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
-  </div>
   {{end}}
 
   <header>
@@ -50,5 +41,4 @@
     <p>No updates yet.</p>
     {{end}}
   </main>
-</body>
-</html>
+{{end}}

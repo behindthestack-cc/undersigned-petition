@@ -1,11 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Confirm Signature</title>
-</head>
-<body>
+{{define "page_title"}}Confirm Signature{{end}}
+{{define "content"}}
   <main>
     {{if eq .Outcome "success"}}
     <section class="confirm-success">
@@ -34,5 +28,4 @@
     </section>
     {{end}}
   </main>
-</body>
-</html>
+{{end}}

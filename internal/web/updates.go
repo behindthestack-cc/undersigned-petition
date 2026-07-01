@@ -44,6 +44,7 @@ type publicUpdatesData struct {
 	PrevPage        int
 	NextPage        int
 	TotalPages      int
+	BypassActive    bool
 }
 
 type publicUpdateData struct {
@@ -51,6 +52,7 @@ type publicUpdateData struct {
 	Body            template.HTML
 	SiteURL         string
 	MetaDescription string
+	BypassActive    bool
 }
 
 func (h *Handler) registerUpdateRoutes() {

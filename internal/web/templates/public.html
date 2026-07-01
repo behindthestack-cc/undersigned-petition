@@ -1,9 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign the Petition</title>
+{{define "page_title"}}Sign the Petition{{end}}
+{{define "head_meta"}}
   <meta name="description" content="{{.MetaDescription}}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Sign the Petition">
@@ -12,8 +8,8 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Sign the Petition">
   <meta name="twitter:description" content="{{.MetaDescription}}">
-</head>
-<body>
+{{end}}
+{{define "content"}}
   <main>
     <section class="petition-body">
       <p>{{.Body}}</p>
@@ -99,5 +95,4 @@
     </section>
     {{end}}
   </main>
-</body>
-</html>
+{{end}}

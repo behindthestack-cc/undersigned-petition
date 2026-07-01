@@ -1,9 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{.Update.Title}}</title>
+{{define "page_title"}}{{.Update.Title}}{{end}}
+{{define "head_meta"}}
   <meta name="description" content="{{.MetaDescription}}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="{{.Update.Title}}">
@@ -14,8 +10,8 @@
   <meta name="twitter:title" content="{{.Update.Title}}">
   <meta name="twitter:description" content="{{.MetaDescription}}">
   {{if .Update.ImagePath}}<meta name="twitter:image" content="{{.SiteURL}}{{.Update.ImagePath}}">{{end}}
-</head>
-<body>
+{{end}}
+{{define "content"}}
   <main>
     <nav><a href="/updates">← All updates</a></nav>
 
@@ -26,5 +22,4 @@
       <div class="update-body">{{.Body}}</div>
     </article>
   </main>
-</body>
-</html>
+{{end}}

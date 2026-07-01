@@ -1,7 +1,6 @@
 package web
 
 import (
-	"bytes"
 	"errors"
 	"net/http"
 
@@ -16,6 +15,7 @@ type purgePageData struct {
 	CSRFToken     string
 	ConfirmPhrase string
 	Error         string
+	BypassActive  bool
 }
 
 func (h *Handler) registerPurgeRoutes() {
@@ -29,7 +29,7 @@ func (h *Handler) adminPurgePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderPurgePage(w, purgePageData{CSRFToken: csrfToken, ConfirmPhrase: service.PurgeConfirmPhrase})
+	h.renderTemplate(w, "admin_purge.html", purgePageData{CSRFToken: csrfToken, ConfirmPhrase: service.PurgeConfirmPhrase})
 }
 
 func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +54,7 @@ func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(purgeErr, service.ErrWrongConfirmPhrase) {
 			csrfToken := h.ensureCSRFCookie(w, r)
 			w.WriteHeader(http.StatusUnprocessableEntity)
-			h.renderPurgePage(w, purgePageData{
+			h.renderTemplate(w, "admin_purge.html", purgePageData{
 				CSRFToken:     csrfToken,
 				ConfirmPhrase: service.PurgeConfirmPhrase,
 				Error:         "Confirmation phrase does not match. No data was deleted.",
@@ -66,14 +66,4 @@ func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/admin/", http.StatusSeeOther)
-}
-
-func (h *Handler) renderPurgePage(w http.ResponseWriter, data purgePageData) {
-	var buf bytes.Buffer
-	if err := h.tmpl.ExecuteTemplate(&buf, "admin_purge.html", data); err != nil {
-		http.Error(w, "template error", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes()) //nolint:errcheck
 }

@@ -1,7 +1,6 @@
 package web
 
 import (
-	"bytes"
 	"encoding/csv"
 	"fmt"
 	"net/http"
@@ -187,12 +186,3 @@ func (h *Handler) adminSignatureExport(w http.ResponseWriter, r *http.Request) {
 	cw.Flush()
 }
 
-func (h *Handler) renderTemplate(w http.ResponseWriter, name string, data interface{}) {
-	var buf bytes.Buffer
-	if err := h.tmpl.ExecuteTemplate(&buf, name, data); err != nil {
-		http.Error(w, fmt.Sprintf("template error: %v", err), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes()) //nolint:errcheck
-}

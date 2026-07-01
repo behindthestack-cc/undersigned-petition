@@ -1,7 +1,6 @@
 package web
 
 import (
-	"bytes"
 	"net/http"
 
 	"petition/internal/service"
@@ -12,9 +11,10 @@ type withdrawalService interface {
 }
 
 type withdrawPageData struct {
-	Outcome   string // "confirm", "success", "already", "invalid"
-	Token     string
-	CSRFToken string
+	Outcome      string // "confirm", "success", "already", "invalid"
+	Token        string
+	CSRFToken    string
+	BypassActive bool
 }
 
 func (h *Handler) registerWithdrawRoutes() {
@@ -26,10 +26,10 @@ func (h *Handler) withdrawPage(w http.ResponseWriter, r *http.Request) {
 	token := r.URL.Query().Get("token")
 	csrfToken := h.ensureCSRFCookie(w, r)
 	if token == "" {
-		h.renderWithdrawPage(w, withdrawPageData{Outcome: "invalid", CSRFToken: csrfToken})
+		h.renderTemplate(w, "withdraw.html", withdrawPageData{Outcome: "invalid", CSRFToken: csrfToken})
 		return
 	}
-	h.renderWithdrawPage(w, withdrawPageData{Outcome: "confirm", Token: token, CSRFToken: csrfToken})
+	h.renderTemplate(w, "withdraw.html", withdrawPageData{Outcome: "confirm", Token: token, CSRFToken: csrfToken})
 }
 
 func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
@@ -63,15 +63,5 @@ func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	default:
 		outcomeStr = "invalid"
 	}
-	h.renderWithdrawPage(w, withdrawPageData{Outcome: outcomeStr, CSRFToken: csrfToken})
-}
-
-func (h *Handler) renderWithdrawPage(w http.ResponseWriter, data withdrawPageData) {
-	var buf bytes.Buffer
-	if err := h.tmpl.ExecuteTemplate(&buf, "withdraw.html", data); err != nil {
-		http.Error(w, "template error", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes()) //nolint:errcheck
+	h.renderTemplate(w, "withdraw.html", withdrawPageData{Outcome: outcomeStr, CSRFToken: csrfToken})
 }
