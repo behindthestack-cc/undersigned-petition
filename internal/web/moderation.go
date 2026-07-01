@@ -140,14 +140,7 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request) {
 		for i, row := range rows2 {
 			sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken}
 		}
-		totalPages := (total2 + 20 - 1) / 20
-		if totalPages < 1 {
-			totalPages = 1
-		}
-		nextPage := 2
-		if nextPage > totalPages {
-			nextPage = 0
-		}
+		pg := paginate(total2, 1, 20)
 		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", signaturesPageData{
 			AdminEmail:   adminEmail,
 			CSRFToken:    csrfToken,
@@ -155,11 +148,11 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request) {
 			Stats:        stats2,
 			Rows:         sigRows,
 			Total:        total2,
-			Page:         1,
-			PrevPage:     0,
-			NextPage:     nextPage,
-			PerPage:      20,
-			TotalPages:   totalPages,
+			Page:         pg.Page,
+			PrevPage:     pg.PrevPage,
+			NextPage:     pg.NextPage,
+			PerPage:      pg.PerPage,
+			TotalPages:   pg.TotalPages,
 		})
 		return
 	}

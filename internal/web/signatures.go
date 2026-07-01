@@ -79,20 +79,7 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	totalPages := (total + f.PerPage - 1) / f.PerPage
-	if totalPages < 1 {
-		totalPages = 1
-	}
-	page := f.Page
-	if page < 1 {
-		page = 1
-	}
-
-	prevPage := page - 1
-	nextPage := page + 1
-	if nextPage > totalPages {
-		nextPage = 0
-	}
+	pg := paginate(total, f.Page, f.PerPage)
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	sigRows := make([]sigRowData, len(rows))
@@ -106,11 +93,11 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 		Stats:        stats,
 		Rows:         sigRows,
 		Total:        total,
-		Page:         page,
-		PrevPage:     prevPage,
-		NextPage:     nextPage,
-		PerPage:      f.PerPage,
-		TotalPages:   totalPages,
+		Page:         pg.Page,
+		PrevPage:     pg.PrevPage,
+		NextPage:     pg.NextPage,
+		PerPage:      pg.PerPage,
+		TotalPages:   pg.TotalPages,
 		Filter:       f,
 	}
 	if isFragmentRequest(r) {

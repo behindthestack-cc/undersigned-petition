@@ -301,22 +301,14 @@ func (h *Handler) publicUpdateIndex(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	totalPages := (total + perPage - 1) / perPage
-	if totalPages < 1 {
-		totalPages = 1
-	}
-	prevPage := page - 1
-	nextPage := page + 1
-	if nextPage > totalPages {
-		nextPage = 0
-	}
+	pg := paginate(total, page, perPage)
 	h.renderTemplate(w, "public_updates.html", publicUpdatesData{
 		Updates:    updates,
 		Total:      total,
-		Page:       page,
-		PrevPage:   prevPage,
-		NextPage:   nextPage,
-		TotalPages: totalPages,
+		Page:       pg.Page,
+		PrevPage:   pg.PrevPage,
+		NextPage:   pg.NextPage,
+		TotalPages: pg.TotalPages,
 		SiteURL:    h.siteURL,
 	})
 }

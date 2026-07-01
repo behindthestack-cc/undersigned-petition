@@ -250,16 +250,7 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	namesTotalPages := (namesTotal + namesPerPage - 1) / namesPerPage
-	if namesTotalPages < 1 {
-		namesTotalPages = 1
-	}
-
-	namesPrevPage := namesPage - 1
-	namesNextPage := namesPage + 1
-	if namesNextPage > namesTotalPages {
-		namesNextPage = 0
-	}
+	namesPg := paginate(namesTotal, namesPage, namesPerPage)
 
 	data := publicPageData{
 		Body:            view.Body,
@@ -269,10 +260,10 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		CSRFToken:       csrfToken,
 		Names:           names,
 		NamesTotal:      namesTotal,
-		NamesPage:       namesPage,
-		NamesPrevPage:   namesPrevPage,
-		NamesNextPage:   namesNextPage,
-		NamesTotalPages: namesTotalPages,
+		NamesPage:       namesPg.Page,
+		NamesPrevPage:   namesPg.PrevPage,
+		NamesNextPage:   namesPg.NextPage,
+		NamesTotalPages: namesPg.TotalPages,
 		MetaDescription: truncateStr(view.Body, 160),
 		SiteURL:         h.siteURL,
 	}
@@ -349,20 +340,13 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
-		namesTotalPages := (namesTotal + 20 - 1) / 20
-		if namesTotalPages < 1 {
-			namesTotalPages = 1
-		}
-		namesNextPage := 2
-		if namesNextPage > namesTotalPages {
-			namesNextPage = 0
-		}
+		namesPg := paginate(namesTotal, 1, 20)
 		errData.Names = names
 		errData.NamesTotal = namesTotal
-		errData.NamesPage = 1
-		errData.NamesPrevPage = 0
-		errData.NamesNextPage = namesNextPage
-		errData.NamesTotalPages = namesTotalPages
+		errData.NamesPage = namesPg.Page
+		errData.NamesPrevPage = namesPg.PrevPage
+		errData.NamesNextPage = namesPg.NextPage
+		errData.NamesTotalPages = namesPg.TotalPages
 		h.renderTemplate(w, "public.html", errData)
 		return
 	}
