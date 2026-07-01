@@ -125,35 +125,24 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request) {
 
 	if isFragmentRequest(r) {
 		csrfToken := h.ensureCSRFCookie(w, r)
-		f2 := store.SignatureFilter{PerPage: 20}
-		rows2, total2, err := h.review.ListSignatures(f2)
+		f := store.SignatureFilter{
+			Status:             r.FormValue("status"),
+			VerificationMethod: r.FormValue("verification_method"),
+			Search:             r.FormValue("q"),
+			PublishQueue:       r.FormValue("publish_queue") == "1",
+			PerPage:            20,
+		}
+		if p, err := strconv.Atoi(r.FormValue("page")); err == nil && p > 0 {
+			f.Page = p
+		}
+		data, err := h.assembleSignaturesPage(f, csrfToken)
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
-		stats2, err := h.review.GetSignatureStats()
-		if err != nil {
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		sigRows := make([]sigRowData, len(rows2))
-		for i, row := range rows2 {
-			sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken}
-		}
-		pg := paginate(total2, 1, 20)
-		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", signaturesPageData{
-			AdminEmail:   adminEmail,
-			CSRFToken:    csrfToken,
-			BypassActive: h.bypassActive(),
-			Stats:        stats2,
-			Rows:         sigRows,
-			Total:        total2,
-			Page:         pg.Page,
-			PrevPage:     pg.PrevPage,
-			NextPage:     pg.NextPage,
-			PerPage:      pg.PerPage,
-			TotalPages:   pg.TotalPages,
-		})
+		data.AdminEmail = adminEmail
+		data.BypassActive = h.bypassActive()
+		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", data)
 		return
 	}
 

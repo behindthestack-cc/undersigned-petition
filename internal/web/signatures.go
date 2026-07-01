@@ -51,6 +51,36 @@ func (h *Handler) registerSignatureRoutes() {
 	h.mux.HandleFunc("GET /admin/signatures/{id}", h.adminSignatureDetail)
 }
 
+// assembleSignaturesPage builds signaturesPageData from a filter and CSRF token.
+// Handler-owned fields (AdminEmail, BypassActive) must be overlaid by the caller.
+func (h *Handler) assembleSignaturesPage(f store.SignatureFilter, csrfToken string) (signaturesPageData, error) {
+	rows, total, err := h.review.ListSignatures(f)
+	if err != nil {
+		return signaturesPageData{}, err
+	}
+	stats, err := h.review.GetSignatureStats()
+	if err != nil {
+		return signaturesPageData{}, err
+	}
+	pg := paginate(total, f.Page, f.PerPage)
+	sigRows := make([]sigRowData, len(rows))
+	for i, row := range rows {
+		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken}
+	}
+	return signaturesPageData{
+		CSRFToken:  csrfToken,
+		Stats:      stats,
+		Rows:       sigRows,
+		Total:      total,
+		Page:       pg.Page,
+		PrevPage:   pg.PrevPage,
+		NextPage:   pg.NextPage,
+		PerPage:    pg.PerPage,
+		TotalPages: pg.TotalPages,
+		Filter:     f,
+	}, nil
+}
+
 func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
@@ -68,38 +98,15 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 		f.Page = p
 	}
 
-	rows, total, err := h.review.ListSignatures(f)
-	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	stats, err := h.review.GetSignatureStats()
-	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	pg := paginate(total, f.Page, f.PerPage)
-
 	csrfToken := h.ensureCSRFCookie(w, r)
-	sigRows := make([]sigRowData, len(rows))
-	for i, row := range rows {
-		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken}
+	data, err := h.assembleSignaturesPage(f, csrfToken)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
 	}
-	data := signaturesPageData{
-		AdminEmail:   adminEmail,
-		CSRFToken:    csrfToken,
-		BypassActive: h.bypassActive(),
-		Stats:        stats,
-		Rows:         sigRows,
-		Total:        total,
-		Page:         pg.Page,
-		PrevPage:     pg.PrevPage,
-		NextPage:     pg.NextPage,
-		PerPage:      pg.PerPage,
-		TotalPages:   pg.TotalPages,
-		Filter:       f,
-	}
+	data.AdminEmail = adminEmail
+	data.BypassActive = h.bypassActive()
+
 	if isFragmentRequest(r) {
 		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", data)
 		return

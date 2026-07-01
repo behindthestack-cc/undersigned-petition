@@ -199,6 +199,41 @@ func TestBulk_emptySelection_redirects(t *testing.T) {
 	}
 }
 
+// TestBulk_fragment_respectsFilter asserts that a bulk action requested as a
+// fragment returns a Signatures table reflecting the filter passed on the request,
+// not a hardcoded page-1 unfiltered result.
+func TestBulk_fragment_respectsFilter(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	// Alice: confirmed (will be rejected by the action)
+	aliceID := seedConfirmedSig(t, app, "Alice", "alice@example.com")
+	// Bob: pending (matches the status=pending filter)
+	_ = seedPendingSig(t, app, "Bob", "bob@example.com")
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	form := url.Values{
+		"csrf_token": {csrfToken},
+		"action":     {"reject"},
+		"status":     {"pending"},
+	}
+	form.Add("sig_ids", fmt.Sprintf("%d", aliceID))
+
+	rr := postFormWithHeader(app, "/admin/signatures/bulk", form, allCookies, "X-Alpine-Request", "true")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("bulk fragment: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	// With status=pending filter, Bob (pending) should appear, Alice (now rejected) should not.
+	if !strings.Contains(body, "bob@example.com") {
+		t.Errorf("fragment with status=pending should show Bob\ngot: %s", body)
+	}
+	if strings.Contains(body, "alice@example.com") {
+		t.Errorf("fragment with status=pending must not show Alice (rejected)\ngot: %s", body)
+	}
+}
+
 func TestBulk_signaturesListShowsCheckboxes(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
