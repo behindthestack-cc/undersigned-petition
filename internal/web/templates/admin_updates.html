@@ -1,21 +1,12 @@
 {{define "page_title"}}Updates — Admin{{end}}
 {{define "content"}}
-  {{if .BypassActive}}
-  {{end}}
+<div class="admin-main">
+  <h1 class="admin-page-title">Updates</h1>
+  <p style="margin-bottom:0.75rem"><a href="/admin/updates/new" class="btn-primary">New Update</a></p>
 
-  <header>
-    <nav>
-      <span>Logged in as {{.AdminEmail}}</span>
-    </nav>
-  </header>
-
-  <main>
-    <nav><a href="/admin/">Dashboard</a></nav>
-    <h1>Updates</h1>
-    <p><a href="/admin/updates/new">New Update</a></p>
-
-    {{if .Updates}}
-    <table>
+  {{if .Updates}}
+  <div class="sig-table-wrap">
+    <table class="sig-table">
       <thead>
         <tr>
           <th>Title</th>
@@ -29,16 +20,17 @@
         {{range .Updates}}
         <tr>
           <td>{{.Title}}</td>
-          <td>{{.Status}}</td>
-          <td>{{if .Slug}}<a href="/updates/{{.Slug}}">{{.Slug}}</a>{{else}}—{{end}}</td>
+          <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
+          <td>{{if .Slug}}<a href="/updates/{{.Slug}}">{{.Slug}}</a>{{else}}<span style="color:var(--gray-500)">—</span>{{end}}</td>
           <td>{{.CreatedAt.Format "2006-01-02"}}</td>
           <td><a href="/admin/updates/{{.ID}}/edit">Edit</a></td>
         </tr>
         {{end}}
       </tbody>
     </table>
-    {{else}}
-    <p>No updates yet.</p>
-    {{end}}
-  </main>
+  </div>
+  {{else}}
+  <p style="color:var(--gray-500);font-size:0.875rem">No updates yet.</p>
+  {{end}}
+</div>
 {{end}}

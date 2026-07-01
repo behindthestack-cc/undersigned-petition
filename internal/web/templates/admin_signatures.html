@@ -1,12 +1,9 @@
 {{define "page_title"}}Signatures — Admin{{end}}
 {{define "content"}}
-  <p>Logged in as <strong>{{.AdminEmail}}</strong></p>
-  <nav><a href="/admin/">Dashboard</a></nav>
+<div class="admin-main">
+  <h1 class="admin-page-title">Signatures</h1>
 
-  <h1>Signatures</h1>
-
-  <section>
-    <strong>Stats:</strong>
+  <section class="sig-stats">
     Confirmed: {{.Stats.Confirmed}} |
     Pending: {{.Stats.Pending}} |
     Rejected: {{.Stats.Rejected}} |
@@ -14,84 +11,98 @@
     Withdrawn: {{.Stats.Withdrawn}}
   </section>
 
-  <form method="GET" action="/admin/signatures">
-    <label>Status:
+  <form method="GET" action="/admin/signatures" class="filter-form">
+    <div class="field">
+      <span class="field-label">Status</span>
       <select name="status">
         <option value="">All</option>
         <option value="pending"   {{if eq .Filter.Status "pending"}}selected{{end}}>Pending</option>
         <option value="confirmed" {{if eq .Filter.Status "confirmed"}}selected{{end}}>Confirmed</option>
         <option value="rejected"  {{if eq .Filter.Status "rejected"}}selected{{end}}>Rejected</option>
       </select>
-    </label>
-    <label>Verification:
+    </div>
+    <div class="field">
+      <span class="field-label">Verification</span>
       <select name="verification_method">
         <option value="">All</option>
         <option value="email"    {{if eq .Filter.VerificationMethod "email"}}selected{{end}}>Email</option>
         <option value="bypassed" {{if eq .Filter.VerificationMethod "bypassed"}}selected{{end}}>Bypassed</option>
       </select>
-    </label>
-    <label>
+    </div>
+    <label class="checkbox-row">
       <input type="checkbox" name="publish_queue" value="1" {{if .Filter.PublishQueue}}checked{{end}}>
-      Publish queue (consented + confirmed + not yet published)
+      Publish queue
     </label>
-    <label>Search: <input type="text" name="q" value="{{.Filter.Search}}"></label>
-    <button type="submit">Filter</button>
+    <div class="field">
+      <span class="field-label">Search</span>
+      <input type="text" name="q" value="{{.Filter.Search}}" placeholder="name / email…">
+    </div>
+    <button type="submit" class="btn-primary">Filter</button>
   </form>
-
-  <p>Showing {{len .Rows}} of {{.Total}} signatures (page {{.Page}} of {{.TotalPages}})</p>
 
   <form method="POST" action="/admin/signatures/bulk">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-    <div>
-      <label>Bulk action:
-        <select name="action">
-          <option value="publish">Publish</option>
-          <option value="unpublish">Unpublish</option>
-          <option value="reject">Reject</option>
-          <option value="unreject">Un-reject</option>
-        </select>
-      </label>
-      <button type="submit">Apply to selected</button>
+
+    <div class="bulk-bar">
+      <label for="bulk-action">Bulk action:</label>
+      <select id="bulk-action" name="action">
+        <option value="publish">Publish</option>
+        <option value="unpublish">Unpublish</option>
+        <option value="reject">Reject</option>
+        <option value="unreject">Un-reject</option>
+      </select>
+      <button type="submit" class="btn">Apply to selected</button>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th><input type="checkbox" id="select-all" title="Select all"></th>
-          <th>ID</th><th>Name</th><th>Email</th><th>Status</th><th>Verification</th>
-          <th>Consent</th><th>Published</th><th>Created</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range .Rows}}
-        <tr>
-          <td><input type="checkbox" name="sig_ids" value="{{.ID}}"></td>
-          <td><a href="/admin/signatures/{{.ID}}">{{.ID}}</a></td>
-          <td>{{.Name}}</td>
-          <td>{{.Email}}</td>
-          <td>{{.Status}}</td>
-          <td>{{.VerificationMethod}}</td>
-          <td>{{if .PublishConsent}}yes{{else}}no{{end}}</td>
-          <td>{{if .Published}}yes{{else}}no{{end}}</td>
-          <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-        </tr>
-        {{else}}
-        <tr><td colspan="9">No signatures found.</td></tr>
-        {{end}}
-      </tbody>
-    </table>
+    <div class="sig-table-wrap">
+      <table class="sig-table">
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="select-all" title="Select all"></th>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Status</th>
+            <th>Verification</th>
+            <th>Consent</th>
+            <th>Published</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr>
+            <td><input type="checkbox" name="sig_ids" value="{{.ID}}"></td>
+            <td><a href="/admin/signatures/{{.ID}}">{{.ID}}</a></td>
+            <td>{{.Name}}</td>
+            <td>{{.Email}}</td>
+            <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
+            <td>{{if eq .VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.VerificationMethod}}{{end}}</td>
+            <td>{{if .PublishConsent}}yes{{else}}no{{end}}</td>
+            <td>{{if .Published}}yes{{else}}no{{end}}</td>
+            <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+          </tr>
+          {{else}}
+          <tr><td colspan="9" style="text-align:center;padding:1rem;color:var(--gray-500)">No signatures found.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
   </form>
 
+  <p class="row-count">Showing {{len .Rows}} of {{.Total}} (page {{.Page}} of {{.TotalPages}})</p>
+
   {{if gt .TotalPages 1}}
-  <nav>
-    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}">Previous</a>{{end}}
-    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next</a>{{end}}
+  <nav class="pagination" aria-label="Pagination">
+    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}">← Prev</a>{{end}}
+    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next →</a>{{end}}
   </nav>
   {{end}}
+</div>
 
-  <script>
-    document.getElementById('select-all').addEventListener('change', function() {
-      document.querySelectorAll('input[name=sig_ids]').forEach(cb => cb.checked = this.checked);
-    });
-  </script>
+<script>
+  document.getElementById('select-all').addEventListener('change', function() {
+    document.querySelectorAll('input[name=sig_ids]').forEach(cb => cb.checked = this.checked);
+  });
+</script>
 {{end}}

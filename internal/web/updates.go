@@ -38,6 +38,7 @@ type adminUpdateEditData struct {
 }
 
 type publicUpdatesData struct {
+	AdminEmail   string
 	Updates      []store.Update
 	Total        int
 	Page         int
@@ -49,6 +50,7 @@ type publicUpdatesData struct {
 }
 
 type publicUpdateData struct {
+	AdminEmail      string
 	Update          *store.Update
 	Body            template.HTML
 	SiteURL         string

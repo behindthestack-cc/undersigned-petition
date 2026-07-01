@@ -12,6 +12,7 @@ type purgeService interface {
 }
 
 type purgePageData struct {
+	AdminEmail    string
 	CSRFToken     string
 	ConfirmPhrase string
 	Error         string
@@ -24,12 +25,12 @@ func (h *Handler) registerPurgeRoutes() {
 }
 
 func (h *Handler) adminPurgePage(w http.ResponseWriter, r *http.Request) {
-	_, ok := h.requireAdmin(w, r)
+	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_purge.html", purgePageData{CSRFToken: csrfToken, ConfirmPhrase: service.PurgeConfirmPhrase})
+	h.renderTemplate(w, "admin_purge.html", purgePageData{AdminEmail: adminEmail, CSRFToken: csrfToken, ConfirmPhrase: service.PurgeConfirmPhrase})
 }
 
 func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +56,7 @@ func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request) {
 			csrfToken := h.ensureCSRFCookie(w, r)
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			h.renderTemplate(w, "admin_purge.html", purgePageData{
+				AdminEmail:    adminEmail,
 				CSRFToken:     csrfToken,
 				ConfirmPhrase: service.PurgeConfirmPhrase,
 				Error:         "Confirmation phrase does not match. No data was deleted.",

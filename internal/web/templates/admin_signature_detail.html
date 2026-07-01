@@ -1,56 +1,58 @@
 {{define "page_title"}}Signature #{{.Detail.ID}} — Admin{{end}}
 {{define "content"}}
-  <p>Logged in as <strong>{{.AdminEmail}}</strong></p>
-  <nav><a href="/admin/">Dashboard</a> | <a href="/admin/signatures">Signatures</a></nav>
+<div class="admin-main">
+  <h1 class="admin-page-title">Signature #{{.Detail.ID}}</h1>
 
-  <h1>Signature #{{.Detail.ID}}</h1>
+  <div class="detail-card">
+    <table class="detail-table">
+      <tr><th>Name</th><td>{{.Detail.Name}}</td></tr>
+      <tr><th>Email</th><td>{{.Detail.Email}}</td></tr>
+      <tr><th>Country</th><td>{{.Detail.Country}}</td></tr>
+      <tr><th>Profession</th><td>{{.Detail.Profession}}</td></tr>
+      <tr><th>Comment</th><td>{{.Detail.Comment}}</td></tr>
+      <tr><th>Status</th><td><span class="badge badge-{{.Detail.Status}}">{{.Detail.Status}}</span></td></tr>
+      <tr><th>Verification</th><td>{{if eq .Detail.VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.Detail.VerificationMethod}}{{end}}</td></tr>
+      <tr><th>Publish Consent</th><td>{{if .Detail.PublishConsent}}yes{{else}}no{{end}}</td></tr>
+      <tr><th>Published</th><td>{{if .Detail.Published}}yes{{else}}no{{end}}</td></tr>
+      <tr><th>Created</th><td>{{.Detail.CreatedAt.Format "2006-01-02 15:04:05"}}</td></tr>
+    </table>
+  </div>
 
-  <table>
-    <tr><th>Name</th><td>{{.Detail.Name}}</td></tr>
-    <tr><th>Email</th><td>{{.Detail.Email}}</td></tr>
-    <tr><th>Country</th><td>{{.Detail.Country}}</td></tr>
-    <tr><th>Profession</th><td>{{.Detail.Profession}}</td></tr>
-    <tr><th>Comment</th><td>{{.Detail.Comment}}</td></tr>
-    <tr><th>Status</th><td>{{.Detail.Status}}</td></tr>
-    <tr><th>Verification</th><td>{{.Detail.VerificationMethod}}</td></tr>
-    <tr><th>Publish Consent</th><td>{{if .Detail.PublishConsent}}yes{{else}}no{{end}}</td></tr>
-    <tr><th>Published</th><td>{{if .Detail.Published}}yes{{else}}no{{end}}</td></tr>
-    <tr><th>Created</th><td>{{.Detail.CreatedAt.Format "2006-01-02 15:04:05"}}</td></tr>
-  </table>
-
-  <h2>Actions</h2>
-  {{if eq .Detail.Status "rejected"}}
-    <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unreject">
-      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <button type="submit">Un-reject</button>
-    </form>
-  {{else}}
-    <form method="POST" action="/admin/signatures/{{.Detail.ID}}/reject">
-      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <button type="submit">Reject</button>
-    </form>
-    {{if .Detail.Published}}
-      <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unpublish">
+  <h2 class="section-heading">Actions</h2>
+  <div class="action-group">
+    {{if eq .Detail.Status "rejected"}}
+      <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unreject">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit">Unpublish</button>
-      </form>
-    {{else if .Detail.PublishConsent}}
-      <form method="POST" action="/admin/signatures/{{.Detail.ID}}/publish">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit">Publish</button>
+        <button type="submit" class="btn">Un-reject</button>
       </form>
     {{else}}
-      <p>(No publish consent — cannot publish)</p>
+      <form method="POST" action="/admin/signatures/{{.Detail.ID}}/reject">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit" class="btn">Reject</button>
+      </form>
+      {{if .Detail.Published}}
+        <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unpublish">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="btn">Unpublish</button>
+        </form>
+      {{else if .Detail.PublishConsent}}
+        <form method="POST" action="/admin/signatures/{{.Detail.ID}}/publish">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="btn-primary">Publish</button>
+        </form>
+      {{else}}
+        <p style="font-size:0.8125rem;color:var(--gray-500)">(No publish consent — cannot publish)</p>
+      {{end}}
     {{end}}
-  {{end}}
+  </div>
 
-  <h2>Petition Version</h2>
-  <p>Version ID: {{.Detail.PetitionVersionID}}</p>
-  <pre>{{.Detail.PetitionVersionBody}}</pre>
+  <h2 class="section-heading">Petition Version</h2>
+  <p style="font-size:0.8125rem;margin:0 0 0.375rem">Version ID: {{.Detail.PetitionVersionID}}</p>
+  <pre class="petition-pre">{{.Detail.PetitionVersionBody}}</pre>
 
-  <h2>Audit History</h2>
+  <h2 class="section-heading">Audit History</h2>
   {{if .Detail.AuditHistory}}
-  <table>
+  <table class="audit-table">
     <thead>
       <tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Detail</th></tr>
     </thead>
@@ -66,6 +68,7 @@
     </tbody>
   </table>
   {{else}}
-  <p>No audit history.</p>
+  <p style="font-size:0.8125rem;color:var(--gray-500)">No audit history.</p>
   {{end}}
+</div>
 {{end}}
