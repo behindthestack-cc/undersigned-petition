@@ -178,6 +178,31 @@ func (h *Handler) renderTemplate(w http.ResponseWriter, name string, data interf
 	w.Write(buf.Bytes()) //nolint:errcheck
 }
 
+// renderFragment executes a named {{define}} block from the named page template and writes it directly,
+// without the base HTML shell. Used for alpine-ajax fragment swap responses.
+func (h *Handler) renderFragment(w http.ResponseWriter, tmplName, blockName string, data interface{}) {
+	t, ok := h.tmpls[tmplName]
+	if !ok {
+		http.Error(w, "template not found: "+tmplName, http.StatusInternalServerError)
+		return
+	}
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, blockName, data); err != nil {
+		http.Error(w, "template error: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(buf.Bytes()) //nolint:errcheck
+}
+
+// alpineAjaxHeader is the request header set by the alpine-ajax library for AJAX swaps.
+const alpineAjaxHeader = "X-Alpine-Request"
+
+// isFragmentRequest reports whether r was made by alpine-ajax (fragment swap, not full navigation).
+func isFragmentRequest(r *http.Request) bool {
+	return r.Header.Get(alpineAjaxHeader) != ""
+}
+
 type publicPageData struct {
 	Body            string
 	ConfirmedCount  int
@@ -194,6 +219,14 @@ type publicPageData struct {
 	MetaDescription string
 	SiteURL         string
 	BypassActive    bool
+	// Sign-form fragment fields
+	SignError               string
+	SubmittedName           string
+	SubmittedEmail          string
+	SubmittedCountry        string
+	SubmittedProfession     string
+	SubmittedComment        string
+	SubmittedPublishConsent bool
 }
 
 func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
@@ -262,7 +295,7 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 
 	// Honeypot check — runs before CSRF so bots always get the same 200 response.
 	if r.FormValue("website") != "" {
-		h.renderSubmitted(w)
+		h.renderSubmitted(w, r)
 		return
 	}
 
@@ -274,11 +307,56 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Basic validation
+	// Basic validation — on failure render the form back with the error and preserved input.
 	name := r.FormValue("name")
 	email := r.FormValue("email")
 	if name == "" || email == "" {
-		http.Error(w, "name and email are required", http.StatusUnprocessableEntity)
+		csrfToken := h.ensureCSRFCookie(w, r)
+		errData := publicPageData{
+			Open:                    true,
+			SignError:               "Name and email are required",
+			SubmittedName:           name,
+			SubmittedEmail:          email,
+			SubmittedCountry:        r.FormValue("country"),
+			SubmittedProfession:     r.FormValue("profession"),
+			SubmittedComment:        r.FormValue("comment"),
+			SubmittedPublishConsent: r.FormValue("publish_consent") == "on",
+			CSRFToken:               csrfToken,
+		}
+		if isFragmentRequest(r) {
+			h.renderFragment(w, "public.html", "sign_fragment", errData)
+			return
+		}
+		view, err := h.svc.GetPublicView()
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		errData.Body = view.Body
+		errData.ConfirmedCount = view.ConfirmedCount
+		errData.Goal = view.Goal
+		errData.MetaDescription = truncateStr(view.Body, 160)
+		errData.SiteURL = h.siteURL
+		names, namesTotal, err := h.moderation.ListPublishedNames(1, 20)
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		namesTotalPages := (namesTotal + 20 - 1) / 20
+		if namesTotalPages < 1 {
+			namesTotalPages = 1
+		}
+		namesNextPage := 2
+		if namesNextPage > namesTotalPages {
+			namesNextPage = 0
+		}
+		errData.Names = names
+		errData.NamesTotal = namesTotal
+		errData.NamesPage = 1
+		errData.NamesPrevPage = 0
+		errData.NamesNextPage = namesNextPage
+		errData.NamesTotalPages = namesTotalPages
+		h.renderTemplate(w, "public.html", errData)
 		return
 	}
 
@@ -286,11 +364,11 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	// outcome (real sign vs. throttle) is not observable by the submitter.
 	ip := clientIP(r)
 	if !h.signIPLimiter.Allow(ip) {
-		h.renderSubmitted(w)
+		h.renderSubmitted(w, r)
 		return
 	}
 	if !h.signEmailLimiter.Allow(email) {
-		h.renderSubmitted(w)
+		h.renderSubmitted(w, r)
 		return
 	}
 
@@ -309,24 +387,30 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.renderSubmitted(w)
+	h.renderSubmitted(w, r)
 }
 
-// renderSubmitted renders the post-submission confirmation page including the petition body.
-func (h *Handler) renderSubmitted(w http.ResponseWriter) {
+// renderSubmitted renders the post-submission confirmation. Fragment requests get only
+// the sign_fragment block; full navigations get the complete page.
+func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request) {
 	view, err := h.svc.GetPublicView()
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	h.renderTemplate(w, "public.html", publicPageData{
+	data := publicPageData{
 		Body:            view.Body,
 		Goal:            view.Goal,
 		Open:            view.Open,
 		Submitted:       true,
 		MetaDescription: truncateStr(view.Body, 160),
 		SiteURL:         h.siteURL,
-	})
+	}
+	if isFragmentRequest(r) {
+		h.renderFragment(w, "public.html", "sign_fragment", data)
+		return
+	}
+	h.renderTemplate(w, "public.html", data)
 }
 
 // renderClosed renders the closed-petition page.

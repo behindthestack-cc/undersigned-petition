@@ -1,3 +1,56 @@
+{{define "sign_fragment"}}
+<div id="sign-area">
+  {{if not .Open}}
+  <section class="petition-closed">
+    <p>This petition is now closed. Thank you to everyone who signed.</p>
+  </section>
+  {{else if .Submitted}}
+  <section class="sign-feedback">
+    <p>Thank you! Please check your email to confirm your signature.</p>
+  </section>
+  {{else}}
+  <section class="sign-form">
+    {{if .SignError}}<p role="alert" class="sign-error">{{.SignError}}</p>{{end}}
+    <form method="POST" action="/sign">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <!-- honeypot: real users leave this empty -->
+      <div style="display:none" aria-hidden="true">
+        <input type="text" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div>
+        <label for="name">Name <span aria-hidden="true">*</span></label>
+        <input type="text" id="name" name="name" required autocomplete="name" value="{{.SubmittedName}}">
+      </div>
+      <div>
+        <label for="email">Email <span aria-hidden="true">*</span></label>
+        <input type="email" id="email" name="email" required autocomplete="email" value="{{.SubmittedEmail}}">
+      </div>
+      <div>
+        <label for="country">Country</label>
+        <input type="text" id="country" name="country" autocomplete="country-name" value="{{.SubmittedCountry}}">
+      </div>
+      <div>
+        <label for="profession">Profession</label>
+        <input type="text" id="profession" name="profession" value="{{.SubmittedProfession}}">
+      </div>
+      <div>
+        <label for="comment">Comment</label>
+        <textarea id="comment" name="comment">{{.SubmittedComment}}</textarea>
+      </div>
+      <div>
+        <label>
+          <input type="checkbox" name="publish_consent"{{if .SubmittedPublishConsent}} checked{{end}}>
+          I agree that my name, country, profession, and comment may be shown publicly
+        </label>
+      </div>
+      <p><small>By signing you agree to our <a href="/privacy">privacy notice</a>.</small></p>
+      <button type="submit">Sign the petition</button>
+    </form>
+  </section>
+  {{end}}
+</div>
+{{end}}
 {{define "page_title"}}Sign the Petition{{end}}
 {{define "head_meta"}}
   <meta name="description" content="{{.MetaDescription}}">
@@ -46,53 +99,6 @@
     </section>
     {{end}}
 
-    {{if not .Open}}
-    <section class="petition-closed">
-      <p>This petition is now closed. Thank you to everyone who signed.</p>
-    </section>
-    {{else if .Submitted}}
-    <section class="sign-feedback">
-      <p>Thank you! Please check your email to confirm your signature.</p>
-    </section>
-    {{else}}
-    <section class="sign-form">
-      <form method="POST" action="/sign">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <!-- honeypot: real users leave this empty -->
-        <div style="display:none" aria-hidden="true">
-          <input type="text" name="website" tabindex="-1" autocomplete="off">
-        </div>
-
-        <div>
-          <label for="name">Name <span aria-hidden="true">*</span></label>
-          <input type="text" id="name" name="name" required autocomplete="name">
-        </div>
-        <div>
-          <label for="email">Email <span aria-hidden="true">*</span></label>
-          <input type="email" id="email" name="email" required autocomplete="email">
-        </div>
-        <div>
-          <label for="country">Country</label>
-          <input type="text" id="country" name="country" autocomplete="country-name">
-        </div>
-        <div>
-          <label for="profession">Profession</label>
-          <input type="text" id="profession" name="profession">
-        </div>
-        <div>
-          <label for="comment">Comment</label>
-          <textarea id="comment" name="comment"></textarea>
-        </div>
-        <div>
-          <label>
-            <input type="checkbox" name="publish_consent">
-            I agree that my name, country, profession, and comment may be shown publicly
-          </label>
-        </div>
-        <p><small>By signing you agree to our <a href="/privacy">privacy notice</a>.</small></p>
-        <button type="submit">Sign the petition</button>
-      </form>
-    </section>
-    {{end}}
+    {{template "sign_fragment" .}}
   </main>
 {{end}}
