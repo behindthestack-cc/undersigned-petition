@@ -231,28 +231,20 @@ type publicPageData struct {
 	SubmittedPublishConsent bool
 }
 
-func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
-	csrfToken := h.ensureCSRFCookie(w, r)
-
+// assemblePublicPage builds the full public page data from a names page and CSRF token.
+// It fetches the public view (body/count/goal/open), the published names page, and pagination.
+func (h *Handler) assemblePublicPage(namesPage int, csrfToken string) (publicPageData, error) {
 	view, err := h.svc.GetPublicView()
 	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	namesPage := 1
-	if p, err := strconv.Atoi(r.URL.Query().Get("names_page")); err == nil && p > 0 {
-		namesPage = p
+		return publicPageData{}, err
 	}
 	const namesPerPage = 20
 	names, namesTotal, err := h.moderation.ListPublishedNames(namesPage, namesPerPage)
 	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
+		return publicPageData{}, err
 	}
 	namesPg := paginate(namesTotal, namesPage, namesPerPage)
-
-	data := publicPageData{
+	return publicPageData{
 		Body:            view.Body,
 		ConfirmedCount:  view.ConfirmedCount,
 		Goal:            view.Goal,
@@ -266,6 +258,19 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 		NamesTotalPages: namesPg.TotalPages,
 		MetaDescription: truncateStr(view.Body, 160),
 		SiteURL:         h.siteURL,
+	}, nil
+}
+
+func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
+	csrfToken := h.ensureCSRFCookie(w, r)
+	namesPage := 1
+	if p, err := strconv.Atoi(r.URL.Query().Get("names_page")); err == nil && p > 0 {
+		namesPage = p
+	}
+	data, err := h.assemblePublicPage(namesPage, csrfToken)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
 	}
 	if isFragmentRequest(r) {
 		h.renderFragment(w, "public.html", "names_list", data)
@@ -310,44 +315,35 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	email := r.FormValue("email")
 	if name == "" || email == "" {
 		csrfToken := h.ensureCSRFCookie(w, r)
-		errData := publicPageData{
-			Open:                    true,
-			SignError:               "Name and email are required",
-			SubmittedName:           name,
-			SubmittedEmail:          email,
-			SubmittedCountry:        r.FormValue("country"),
-			SubmittedProfession:     r.FormValue("profession"),
-			SubmittedComment:        r.FormValue("comment"),
-			SubmittedPublishConsent: r.FormValue("publish_consent") == "on",
-			CSRFToken:               csrfToken,
-		}
 		if isFragmentRequest(r) {
-			h.renderFragment(w, "public.html", "sign_fragment", errData)
+			// Fragment: render only the sign form fields; do not call the assembler.
+			h.renderFragment(w, "public.html", "sign_fragment", publicPageData{
+				Open:                    true,
+				SignError:               "Name and email are required",
+				SubmittedName:           name,
+				SubmittedEmail:          email,
+				SubmittedCountry:        r.FormValue("country"),
+				SubmittedProfession:     r.FormValue("profession"),
+				SubmittedComment:        r.FormValue("comment"),
+				SubmittedPublishConsent: r.FormValue("publish_consent") == "on",
+				CSRFToken:               csrfToken,
+			})
 			return
 		}
-		view, err := h.svc.GetPublicView()
+		// Full-page: assemble then overlay sign-error and submitted-input fields.
+		data, err := h.assemblePublicPage(1, csrfToken)
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
-		errData.Body = view.Body
-		errData.ConfirmedCount = view.ConfirmedCount
-		errData.Goal = view.Goal
-		errData.MetaDescription = truncateStr(view.Body, 160)
-		errData.SiteURL = h.siteURL
-		names, namesTotal, err := h.moderation.ListPublishedNames(1, 20)
-		if err != nil {
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		namesPg := paginate(namesTotal, 1, 20)
-		errData.Names = names
-		errData.NamesTotal = namesTotal
-		errData.NamesPage = namesPg.Page
-		errData.NamesPrevPage = namesPg.PrevPage
-		errData.NamesNextPage = namesPg.NextPage
-		errData.NamesTotalPages = namesPg.TotalPages
-		h.renderTemplate(w, "public.html", errData)
+		data.SignError = "Name and email are required"
+		data.SubmittedName = name
+		data.SubmittedEmail = email
+		data.SubmittedCountry = r.FormValue("country")
+		data.SubmittedProfession = r.FormValue("profession")
+		data.SubmittedComment = r.FormValue("comment")
+		data.SubmittedPublishConsent = r.FormValue("publish_consent") == "on"
+		h.renderTemplate(w, "public.html", data)
 		return
 	}
 
@@ -382,25 +378,29 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 }
 
 // renderSubmitted renders the post-submission confirmation. Fragment requests get only
-// the sign_fragment block; full navigations get the complete page.
+// the sign_fragment block; full navigations get the complete page via the assembler.
 func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request) {
-	view, err := h.svc.GetPublicView()
+	if isFragmentRequest(r) {
+		view, err := h.svc.GetPublicView()
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		h.renderFragment(w, "public.html", "sign_fragment", publicPageData{
+			Body:      view.Body,
+			Goal:      view.Goal,
+			Open:      view.Open,
+			Submitted: true,
+		})
+		return
+	}
+	csrfToken := h.ensureCSRFCookie(w, r)
+	data, err := h.assemblePublicPage(1, csrfToken)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	data := publicPageData{
-		Body:            view.Body,
-		Goal:            view.Goal,
-		Open:            view.Open,
-		Submitted:       true,
-		MetaDescription: truncateStr(view.Body, 160),
-		SiteURL:         h.siteURL,
-	}
-	if isFragmentRequest(r) {
-		h.renderFragment(w, "public.html", "sign_fragment", data)
-		return
-	}
+	data.Submitted = true
 	h.renderTemplate(w, "public.html", data)
 }
 
