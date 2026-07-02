@@ -56,6 +56,7 @@ var allPageNames = []string{
 	"confirm.html",
 	"withdraw.html",
 	"privacy.html",
+	"contact.html",
 	"public_news.html",
 	"public_article.html",
 	"admin_login.html",
@@ -145,6 +146,7 @@ func NewHandler(svc petitionService, signing signingService, confirmation confir
 	h.mux.HandleFunc("GET /robots.txt", h.handleRobots)
 	h.mux.HandleFunc("GET /sitemap.xml", h.handleSitemap)
 	h.mux.HandleFunc("GET /privacy", h.handlePrivacy)
+	h.mux.HandleFunc("GET /contact", h.handleContact)
 	h.mux.HandleFunc("POST /sign", h.handleSign)
 	h.mux.HandleFunc("GET /confirm", h.handleConfirm)
 	h.mux.HandleFunc("POST /confirm/resend", h.handleResend)

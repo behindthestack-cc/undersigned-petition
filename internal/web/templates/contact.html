@@ -1,0 +1,21 @@
+{{define "page_title"}}Contact{{end}}
+{{define "head_meta"}}
+  <meta name="description" content="Get in touch with the campaign. A contact form is coming soon.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Contact">
+  <meta property="og:description" content="Get in touch with the campaign. A contact form is coming soon.">
+  {{if .SiteURL}}<meta property="og:url" content="{{.SiteURL}}/contact">{{end}}
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Contact">
+  <meta name="twitter:description" content="Get in touch with the campaign. A contact form is coming soon.">
+{{end}}
+{{define "content"}}
+  <div class="public-shell">
+    <div class="public-container">
+      <h1 class="count-number">Contact</h1>
+      <section class="sign-feedback">
+        <p>A contact form is coming soon. In the meantime, thanks for your patience.</p>
+      </section>
+    </div>
+  </div>
+{{end}}
