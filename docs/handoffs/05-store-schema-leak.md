@@ -35,7 +35,7 @@ errors map to outcomes at the service boundary rather than in HTTP handlers.
 
 Grilling questions:
 - One view type per page, or a shared DTO? Where does the schema→view mapping live?
-- Does the assembler from Handoff 2 consume these view types?
+- Do the existing page assemblers consume these view types?
 - Two adapters worth the seam? (prod SQLite store vs in-memory test store — the seam becomes real once web no
   longer names `store.*`.)
 
