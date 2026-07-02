@@ -39,6 +39,8 @@ type adminArticleEditData struct {
 
 type publicNewsData struct {
 	AdminEmail   string
+	AdminPage    bool
+	ActiveNav    string
 	Articles     []store.Article
 	Total        int
 	Page         int
@@ -51,6 +53,8 @@ type publicNewsData struct {
 
 type publicArticleData struct {
 	AdminEmail      string
+	AdminPage       bool
+	ActiveNav       string
 	Article         *store.Article
 	Body            template.HTML
 	SiteURL         string
@@ -303,6 +307,7 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	pg := paginate(total, page, perPage)
 	h.renderTemplate(w, "public_news.html", publicNewsData{
+		ActiveNav:  "news",
 		Articles:   articles,
 		Total:      total,
 		Page:       pg.Page,
@@ -329,6 +334,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.renderTemplate(w, "public_article.html", publicArticleData{
+		ActiveNav:       "news",
 		Article:         a,
 		Body:            template.HTML(a.Body), // safe: sanitized on save
 		SiteURL:         h.siteURL,

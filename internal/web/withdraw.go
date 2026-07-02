@@ -12,6 +12,8 @@ type withdrawalService interface {
 
 type withdrawPageData struct {
 	AdminEmail   string
+	AdminPage    bool
+	ActiveNav    string
 	Outcome      string // "confirm", "success", "already", "invalid"
 	Token        string
 	CSRFToken    string

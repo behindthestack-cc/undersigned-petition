@@ -206,6 +206,8 @@ func isFragmentRequest(r *http.Request) bool {
 
 type publicPageData struct {
 	AdminEmail      string
+	AdminPage       bool
+	ActiveNav       string
 	Body            string
 	ConfirmedCount  int
 	Goal            *int64
@@ -245,6 +247,7 @@ func (h *Handler) assemblePublicPage(namesPage int, csrfToken string) (publicPag
 	}
 	namesPg := paginate(namesTotal, namesPage, namesPerPage)
 	return publicPageData{
+		ActiveNav:       "petition",
 		Body:            view.Body,
 		ConfirmedCount:  view.ConfirmedCount,
 		Goal:            view.Goal,
@@ -412,6 +415,7 @@ func (h *Handler) renderClosed(w http.ResponseWriter) {
 		return
 	}
 	h.renderTemplate(w, "public.html", publicPageData{
+		ActiveNav:       "petition",
 		Body:            view.Body,
 		Goal:            view.Goal,
 		Open:            false,
@@ -446,6 +450,8 @@ func truncateStr(s string, max int) string {
 
 type confirmPageData struct {
 	AdminEmail   string
+	AdminPage    bool
+	ActiveNav    string
 	Outcome      string // "success", "already_confirmed", "expired", "resent", "invalid"
 	Token        string // original token (for resend form)
 	CSRFToken    string

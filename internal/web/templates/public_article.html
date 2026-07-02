@@ -14,10 +14,6 @@
 {{define "content"}}
   <div class="min-h-screen bg-stone-50">
     <div class="max-w-2xl mx-auto px-4 py-8">
-      <nav class="mb-8">
-        <a href="/news" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← All articles</a>
-      </nav>
-
       <article>
         <h1 class="text-3xl font-bold text-stone-900 mb-4 leading-tight">{{.Article.Title}}</h1>
         {{if .Article.PublishedAt}}<p class="text-stone-500 text-sm mb-6"><time>{{.Article.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}

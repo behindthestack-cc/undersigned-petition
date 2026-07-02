@@ -31,6 +31,16 @@
       </form>
     </div>
   </nav>
+  {{else if not .AdminPage}}
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary navigation">
+      <a href="/" class="site-brand"{{if eq .ActiveNav "petition"}} aria-current="page"{{end}}>Petition</a>
+      <ul class="site-nav-links">
+        <li><a href="/news"{{if eq .ActiveNav "news"}} aria-current="page"{{end}}>News</a></li>
+        <li><a href="/contact"{{if eq .ActiveNav "contact"}} aria-current="page"{{end}}>Contact</a></li>
+      </ul>
+    </nav>
+  </header>
   {{end}}
   {{block "content" .}}{{end}}
   <script src="/static/js/alpine-ajax.min.js"></script>

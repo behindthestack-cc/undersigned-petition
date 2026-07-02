@@ -17,6 +17,7 @@ const sessionCookieName = "session"
 
 type adminLoginData struct {
 	AdminEmail   string
+	AdminPage    bool
 	CSRFToken    string
 	Error        string
 	BypassActive bool
@@ -37,7 +38,7 @@ func (h *Handler) registerAdminRoutes() {
 
 func (h *Handler) adminLoginPage(w http.ResponseWriter, r *http.Request) {
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_login.html", adminLoginData{CSRFToken: csrfToken})
+	h.renderTemplate(w, "admin_login.html", adminLoginData{AdminPage: true, CSRFToken: csrfToken})
 }
 
 func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
@@ -62,13 +63,13 @@ func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !h.loginIPLimiter.Allow(ip) {
 		csrfToken := h.ensureCSRFCookie(w, r)
 		w.WriteHeader(http.StatusTooManyRequests)
-		h.renderTemplate(w, "admin_login.html", adminLoginData{CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{AdminPage: true, CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
 		return
 	}
 	if !h.loginEmailLimiter.Allow(email) {
 		csrfToken := h.ensureCSRFCookie(w, r)
 		w.WriteHeader(http.StatusTooManyRequests)
-		h.renderTemplate(w, "admin_login.html", adminLoginData{CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{AdminPage: true, CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
 		return
 	}
 
@@ -80,7 +81,7 @@ func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
 			msg = "Too many failed attempts. Please wait before trying again."
 		}
 		w.WriteHeader(http.StatusUnauthorized)
-		h.renderTemplate(w, "admin_login.html", adminLoginData{CSRFToken: csrfToken, Error: msg})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{AdminPage: true, CSRFToken: csrfToken, Error: msg})
 		return
 	}
 
