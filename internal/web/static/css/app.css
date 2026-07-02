@@ -808,7 +808,86 @@ body.admin-shell {
 .sign-feedback p,
 .petition-closed p { margin: 0; }
 
+/* News index */
+.news-heading {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #1c1917;
+  margin: 0;
+}
+
+.news-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* News card — border + soft shadow (key element), collapses on hover */
+.news-card {
+  border: var(--border);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.1s, transform 0.1s;
+}
+
+.news-card:hover { box-shadow: none; transform: translate(2px, 2px); }
+
+.news-card-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-bottom: var(--border);
+}
+
+.news-card-body { padding: 1.25rem 1.5rem; }
+
+.news-card-title {
+  margin: 0 0 0.375rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.news-card-title a {
+  color: #1c1917;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.news-card-title a:hover { color: #57534e; }
+
+.news-card-date {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  color: #78716c;
+}
+
+.news-card-excerpt {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: #44403c;
+}
+
+/* News empty state */
+.news-empty {
+  border: var(--border);
+  background: var(--white);
+  padding: 2rem 1.5rem;
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.news-empty p {
+  margin: 0;
+  color: #78716c;
+  font-size: 1rem;
+}
+
 @media (max-width: 480px) {
   .public-container { padding: 1.25rem 1rem; gap: 1.5rem; }
   .count-number { font-size: 1.25rem; }
+  .news-card-body { padding: 1rem 1.25rem; }
 }
