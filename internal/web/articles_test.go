@@ -266,6 +266,42 @@ func TestArticles_publicDetail(t *testing.T) {
 	}
 }
 
+func TestArticles_publicDetail_articleBodyTypography(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Typography Test"},
+		"body":       {"<p>Article body text</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Typography Test'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+	}, allCookies)
+
+	var slug string
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+
+	rr := adminGetPage(t, app, "/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /news/%s: status = %d, want 200\nbody: %s", slug, rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "article-body") {
+		t.Errorf("article detail page missing article-body class\ngot: %s", body)
+	}
+	if strings.Contains(body, "prose") {
+		t.Errorf("article detail page still emits prose/prose-stone markup\ngot: %s", body)
+	}
+}
+
 func TestArticles_sanitizationStripsScript(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
