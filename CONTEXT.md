@@ -113,6 +113,15 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   POST. Article collides with neither.)
 - **News** — the public, reverse-chronological, paginated **index of Articles** (the `/news`
   section). "News" is the section; an **Article** is one entry in it.
+- **Site Header** — the single global public navigation bar in `base.html`, shown on every
+  **non-admin** page (never alongside the admin topbar). Contents: a **"Petition"** wordmark linking
+  home (`/`) plus links to **News** and **Contact**. The current section is marked from a
+  server-set **ActiveNav** value. See ADR-0010.
+- **ActiveNav** — a per-page string (`petition` / `news` / `contact`) set by the handler and
+  rendered into the **Site Header** so the current section shows as active (`aria-current="page"` +
+  accent underline). Server-side only, no JS. An Article page reports `news`.
+- **Contact** — the `/contact` section. Currently a styled **placeholder** page ("coming soon"); a
+  contact form is planned to drop into it later. Present as a real navigable URL, not a dead link.
 
 ### Operations
 
@@ -169,7 +178,8 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 Recorded in `docs/adr/`: 0001 SQLite-not-Postgres · 0002 Go+Alpine-not-SPA · 0003 two-gate
 publication · 0004 Reject (soft-delete) vs Withdrawal (erasure) · 0005 versioned Petition Body ·
 0006 SES-behind-Mailer · 0007 duplicate-feedback-by-email (anti-enumeration) · 0008
-Tailwind/Alpine AJAX design system · 0009 audited-mutation runner (audit owned by a seam).
+Tailwind/Alpine AJAX design system · 0009 audited-mutation runner (audit owned by a seam) · 0010
+public site navigation (global header + server-set ActiveNav).
 
 ## Deferred (decided: later, not unknown)
 
