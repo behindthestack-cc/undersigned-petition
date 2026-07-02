@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"petition/internal/store"
@@ -89,10 +90,12 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	f := bulkActionFilter(r)
+
 	action := r.FormValue("action")
 	rawIDs := r.Form["sig_ids"]
 	if len(rawIDs) == 0 {
-		http.Redirect(w, r, "/admin/signatures", http.StatusSeeOther)
+		http.Redirect(w, r, "/admin/signatures"+filterRedirectQuery(f), http.StatusSeeOther)
 		return
 	}
 
@@ -125,16 +128,6 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request) {
 
 	if isFragmentRequest(r) {
 		csrfToken := h.ensureCSRFCookie(w, r)
-		f := store.SignatureFilter{
-			Status:             r.FormValue("status"),
-			VerificationMethod: r.FormValue("verification_method"),
-			Search:             r.FormValue("q"),
-			PublishQueue:       r.FormValue("publish_queue") == "1",
-			PerPage:            20,
-		}
-		if p, err := strconv.Atoi(r.FormValue("page")); err == nil && p > 0 {
-			f.Page = p
-		}
 		data, err := h.assembleSignaturesPage(f, csrfToken)
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -146,7 +139,49 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/admin/signatures", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/signatures"+filterRedirectQuery(f), http.StatusSeeOther)
+}
+
+// bulkActionFilter reads the signature filter/page fields carried on a bulk-action
+// POST body (sourced from the hidden inputs in sig_table_fragment's bulk form).
+func bulkActionFilter(r *http.Request) store.SignatureFilter {
+	f := store.SignatureFilter{
+		Status:             r.FormValue("status"),
+		VerificationMethod: r.FormValue("verification_method"),
+		Search:             r.FormValue("q"),
+		PublishQueue:       r.FormValue("publish_queue") == "1",
+		PerPage:            20,
+	}
+	if p, err := strconv.Atoi(r.FormValue("page")); err == nil && p > 0 {
+		f.Page = p
+	}
+	return f
+}
+
+// filterRedirectQuery renders f as a "?..." query string for redirecting back to
+// /admin/signatures, or "" if the filter is empty. Keeps the JS-off redirect path
+// in sync with the fragment path's filter/page.
+func filterRedirectQuery(f store.SignatureFilter) string {
+	q := url.Values{}
+	if f.Status != "" {
+		q.Set("status", f.Status)
+	}
+	if f.VerificationMethod != "" {
+		q.Set("verification_method", f.VerificationMethod)
+	}
+	if f.Search != "" {
+		q.Set("q", f.Search)
+	}
+	if f.PublishQueue {
+		q.Set("publish_queue", "1")
+	}
+	if f.Page > 0 {
+		q.Set("page", strconv.Itoa(f.Page))
+	}
+	if len(q) == 0 {
+		return ""
+	}
+	return "?" + q.Encode()
 }
 
 // adminModerationAction is the shared body for all single-signature moderation POSTs.

@@ -12,6 +12,11 @@
 
   <form method="POST" action="/admin/signatures/bulk" x-target="sig-table-area">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <input type="hidden" name="status" value="{{.Filter.Status}}">
+    <input type="hidden" name="verification_method" value="{{.Filter.VerificationMethod}}">
+    <input type="hidden" name="q" value="{{.Filter.Search}}">
+    <input type="hidden" name="publish_queue" value="{{if .Filter.PublishQueue}}1{{end}}">
+    <input type="hidden" name="page" value="{{.Page}}">
 
     <div class="bulk-bar">
       <label for="bulk-action">Bulk action:</label>
@@ -56,8 +61,8 @@
 
   {{if gt .TotalPages 1}}
   <nav class="pagination" aria-label="Pagination">
-    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}">← Prev</a>{{end}}
-    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next →</a>{{end}}
+    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}&status={{.Filter.Status}}&verification_method={{.Filter.VerificationMethod}}&q={{.Filter.Search}}&publish_queue={{if .Filter.PublishQueue}}1{{end}}">← Prev</a>{{end}}
+    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}&status={{.Filter.Status}}&verification_method={{.Filter.VerificationMethod}}&q={{.Filter.Search}}&publish_queue={{if .Filter.PublishQueue}}1{{end}}">Next →</a>{{end}}
   </nav>
   {{end}}
 </div>
