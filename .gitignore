@@ -9,3 +9,7 @@
 # Uploaded files
 /uploads/
 node_modules
+
+# Local tool settings
+/.claude/
+/.idea/
