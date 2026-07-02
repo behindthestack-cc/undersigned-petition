@@ -37,11 +37,16 @@ type adminArticleEditData struct {
 	Saved        bool
 }
 
+type newsArticleView struct {
+	store.Article
+	Excerpt string
+}
+
 type publicNewsData struct {
 	AdminEmail   string
 	AdminPage    bool
 	ActiveNav    string
-	Articles     []store.Article
+	Articles     []newsArticleView
 	Total        int
 	Page         int
 	PrevPage     int
@@ -306,9 +311,16 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pg := paginate(total, page, perPage)
+	views := make([]newsArticleView, len(articles))
+	for i, a := range articles {
+		views[i] = newsArticleView{
+			Article: a,
+			Excerpt: truncateStr(stripHTMLTags(a.Body), 160),
+		}
+	}
 	h.renderTemplate(w, "public_news.html", publicNewsData{
 		ActiveNav:  "news",
-		Articles:   articles,
+		Articles:   views,
 		Total:      total,
 		Page:       pg.Page,
 		PrevPage:   pg.PrevPage,

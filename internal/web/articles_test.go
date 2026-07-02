@@ -180,6 +180,56 @@ func TestArticles_publicIndexShowsPublished(t *testing.T) {
 	}
 }
 
+func TestArticles_publicIndexShowsExcerpt(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	longBody := "<p>" + strings.Repeat("word ", 60) + "</p>"
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Excerpt Test"},
+		"body":       {longBody},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Excerpt Test'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+	}, allCookies)
+
+	rr := adminGetPage(t, app, "/news", nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+	if strings.Contains(body, "<p>word word") {
+		t.Errorf("public news page rendered raw HTML tags instead of a stripped excerpt\ngot: %s", body)
+	}
+	wantExcerpt := strings.TrimSpace(strings.Repeat("word ", 32))
+	if !strings.Contains(body, wantExcerpt) {
+		t.Errorf("public news page missing derived excerpt %q\ngot: %s", wantExcerpt, body)
+	}
+	if !strings.Contains(body, "…") {
+		t.Errorf("public news page excerpt missing truncation ellipsis\ngot: %s", body)
+	}
+}
+
+func TestArticles_publicIndexEmptyState(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := adminGetPage(t, app, "/news", nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
+	}
+	if !strings.Contains(rr.Body.String(), "No articles yet.") {
+		t.Errorf("public news page missing empty-state message\ngot: %s", rr.Body.String())
+	}
+}
+
 func TestArticles_publicDetail(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
