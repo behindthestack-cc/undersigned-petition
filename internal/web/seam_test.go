@@ -80,9 +80,10 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 	}
 }
 
-// TestSeam_exclusions CSRF enforces CSRF on the three handlers deliberately
-// excluded from the decorator pattern (ADR-0012). Each handler still uses the
-// shared checkCSRF primitive.
+// TestSeam_exclusions verifies CSRF enforcement on the three handlers deliberately
+// excluded from the adminPost decorator pattern (ADR-0012). Two use the shared
+// checkCSRF primitive; the third uses an equivalent inline check because it
+// calls ParseMultipartForm instead of ParseForm.
 //
 // The three exclusions are:
 //   1. POST /sign           — honeypot must run before CSRF (Uniform Sign Response, ADR-0007)
