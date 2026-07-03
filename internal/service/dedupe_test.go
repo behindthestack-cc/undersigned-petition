@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"petition/internal/domain"
 	"petition/internal/service"
 	"petition/internal/testhelper"
 )
@@ -42,7 +43,7 @@ func TestSign_dedupeConfirmed_sendsAlreadySignedNotice(t *testing.T) {
 	if err := app.Worker.Step(context.Background()); err != nil {
 		t.Fatalf("worker step 2: %v", err)
 	}
-	notices := app.Mailer.CallsOfKindTo("already_signed", "alice@example.com")
+	notices := app.Mailer.CallsOfKindTo(domain.EmailAlreadySigned, "alice@example.com")
 	if len(notices) != 1 {
 		t.Errorf("already_signed notices = %d, want 1", len(notices))
 	}
@@ -99,7 +100,7 @@ func TestSign_dedupePending_resendsConfirmation(t *testing.T) {
 	if err := app.Worker.Step(context.Background()); err != nil {
 		t.Fatalf("worker step 2: %v", err)
 	}
-	calls := app.Mailer.CallsOfKindTo("confirmation", "alice@example.com")
+	calls := app.Mailer.CallsOfKindTo(domain.EmailConfirmation, "alice@example.com")
 	if len(calls) != 2 {
 		t.Errorf("confirmation emails = %d, want 2 (original + resend)", len(calls))
 	}
@@ -144,7 +145,7 @@ func TestSign_dedupeRejected_sendsAlreadyOnFileNotice(t *testing.T) {
 	if err := app.Worker.Step(context.Background()); err != nil {
 		t.Fatalf("worker: %v", err)
 	}
-	notices := app.Mailer.CallsOfKindTo("already_on_file", "alice@example.com")
+	notices := app.Mailer.CallsOfKindTo(domain.EmailAlreadyOnFile, "alice@example.com")
 	if len(notices) != 1 {
 		t.Errorf("already_on_file notices = %d, want 1", len(notices))
 	}
@@ -178,7 +179,7 @@ func TestSign_noticeSuppressionCooldown(t *testing.T) {
 		app.Worker.Step(context.Background()) //nolint:errcheck
 	}
 
-	notices := app.Mailer.CallsOfKindTo("already_signed", "alice@example.com")
+	notices := app.Mailer.CallsOfKindTo(domain.EmailAlreadySigned, "alice@example.com")
 	if len(notices) != 1 {
 		t.Errorf("already_signed notices = %d, want 1 (suppressed)", len(notices))
 	}
@@ -191,7 +192,7 @@ func TestSign_noticeSuppressionCooldown(t *testing.T) {
 	if err := app.Worker.Step(context.Background()); err != nil {
 		t.Fatalf("worker after cooldown: %v", err)
 	}
-	notices2 := app.Mailer.CallsOfKindTo("already_signed", "alice@example.com")
+	notices2 := app.Mailer.CallsOfKindTo(domain.EmailAlreadySigned, "alice@example.com")
 	if len(notices2) != 2 {
 		t.Errorf("already_signed notices after cooldown = %d, want 2", len(notices2))
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"petition/internal/domain"
 	"petition/internal/service"
 	"petition/internal/testhelper"
 )
@@ -134,7 +135,7 @@ func TestEmailWorker_sendsConfirmationEmail(t *testing.T) {
 	if len(calls) != 1 {
 		t.Fatalf("mailer calls = %d, want 1", len(calls))
 	}
-	if calls[0].Kind != "confirmation" {
+	if calls[0].Kind != domain.EmailConfirmation {
 		t.Errorf("call kind = %q, want confirmation", calls[0].Kind)
 	}
 	if calls[0].Token == "" {

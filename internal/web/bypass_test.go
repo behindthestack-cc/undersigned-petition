@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"petition/internal/domain"
 	"petition/internal/testhelper"
 )
 
@@ -198,7 +199,7 @@ func TestBypass_disableRestoresNormalFlow(t *testing.T) {
 		t.Fatalf("worker step: %v", err)
 	}
 	calls := app.Mailer.CallsTo("alice@example.com")
-	if len(calls) == 0 || calls[0].Kind != "confirmation" {
+	if len(calls) == 0 || calls[0].Kind != domain.EmailConfirmation {
 		t.Error("after bypass disabled: expected confirmation email")
 	}
 }

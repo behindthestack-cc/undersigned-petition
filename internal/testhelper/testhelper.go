@@ -141,7 +141,7 @@ type MailerSpy struct {
 }
 
 type MailCall struct {
-	Kind            string
+	Kind            domain.EmailKind
 	Address         string
 	Token           string
 	WithdrawalToken string
@@ -154,21 +154,21 @@ func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken stri
 		m.FailNext = false
 		return errors.New("mailer spy: simulated send failure")
 	}
-	m.Calls = append(m.Calls, MailCall{Kind: "confirmation", Address: address, Token: confirmToken, WithdrawalToken: withdrawalToken})
+	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailConfirmation, Address: address, Token: confirmToken, WithdrawalToken: withdrawalToken})
 	return nil
 }
 
 func (m *MailerSpy) SendAlreadySigned(address string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.Calls = append(m.Calls, MailCall{Kind: "already_signed", Address: address})
+	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadySigned, Address: address})
 	return nil
 }
 
 func (m *MailerSpy) SendAlreadyOnFile(address string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.Calls = append(m.Calls, MailCall{Kind: "already_on_file", Address: address})
+	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadyOnFile, Address: address})
 	return nil
 }
 
@@ -186,7 +186,7 @@ func (m *MailerSpy) CallsTo(address string) []MailCall {
 }
 
 // CallsOfKindTo returns all recorded calls of a given kind to a given address.
-func (m *MailerSpy) CallsOfKindTo(kind, address string) []MailCall {
+func (m *MailerSpy) CallsOfKindTo(kind domain.EmailKind, address string) []MailCall {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []MailCall

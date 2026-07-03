@@ -30,6 +30,19 @@ const (
 	MethodBypassed VerificationMethod = "bypassed"
 )
 
+type EmailKind string
+
+const (
+	EmailConfirmation  EmailKind = "confirmation"
+	EmailAlreadySigned EmailKind = "already_signed"
+	EmailAlreadyOnFile EmailKind = "already_on_file"
+)
+
+type ConfirmationPayload struct {
+	Token           string `json:"token"`
+	WithdrawalToken string `json:"withdrawal_token"`
+}
+
 type Signature struct {
 	ID                 int64
 	PetitionID         int64

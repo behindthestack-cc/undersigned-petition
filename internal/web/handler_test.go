@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"petition/internal/domain"
 	"petition/internal/testhelper"
 )
 
@@ -98,7 +99,7 @@ func TestSign_happyPath(t *testing.T) {
 	if len(calls) == 0 {
 		t.Fatal("Mailer spy: no calls to alice@example.com")
 	}
-	if calls[0].Kind != "confirmation" {
+	if calls[0].Kind != domain.EmailConfirmation {
 		t.Errorf("email kind = %q, want confirmation", calls[0].Kind)
 	}
 }

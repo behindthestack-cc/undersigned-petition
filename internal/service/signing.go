@@ -16,7 +16,7 @@ type signingStore interface {
 	CreateSignatureBypassed(input store.CreateSignatureInput) (sigID int64, err error)
 	FindSignatureByEmail(email string) (*store.SignatureSummary, error)
 	ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error)
-	EnqueueNoticeSuppressed(email, kind string, cooldownSince, now time.Time) (bool, error)
+	EnqueueNoticeSuppressed(email string, kind domain.EmailKind, cooldownSince, now time.Time) (bool, error)
 	GetBypassVerification() (bool, error)
 }
 
@@ -126,12 +126,12 @@ func (s *SigningService) handleDuplicate(existing *store.SignatureSummary, now t
 		}
 
 	case string(domain.StatusConfirmed):
-		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, "already_signed", cooldownSince, now); err != nil {
+		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadySigned, cooldownSince, now); err != nil {
 			return fmt.Errorf("sign: enqueue already-signed: %w", err)
 		}
 
 	case string(domain.StatusRejected):
-		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, "already_on_file", cooldownSince, now); err != nil {
+		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadyOnFile, cooldownSince, now); err != nil {
 			return fmt.Errorf("sign: enqueue already-on-file: %w", err)
 		}
 	}
