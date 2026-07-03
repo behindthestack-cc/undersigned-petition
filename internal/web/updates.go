@@ -11,17 +11,6 @@ import (
 	"petition/internal/store"
 )
 
-type articleService interface {
-	Create(title, body, actor string) (int64, error)
-	Edit(id int64, title, body, actor string) error
-	Publish(id int64, actor string) error
-	GetBySlug(slug string) (*store.Article, error)
-	GetByID(id int64) (*store.Article, error)
-	ListPublic(page, perPage int) ([]store.Article, int, error)
-	ListAll() ([]store.Article, error)
-	SetImagePath(id int64, imagePath string) error
-}
-
 type adminArticlesData struct {
 	AdminEmail   string
 	CSRFToken    string

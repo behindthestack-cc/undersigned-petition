@@ -7,12 +7,6 @@ import (
 	"petition/internal/service"
 )
 
-type adminService interface {
-	Login(email, password, ip string) (string, error)
-	ValidateSession(token string) (string, error)
-	Logout(token string) error
-}
-
 const sessionCookieName = "session"
 
 type adminLoginData struct {

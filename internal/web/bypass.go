@@ -4,12 +4,6 @@ import (
 	"net/http"
 )
 
-type bypassService interface {
-	GetBypassVerification() (bool, error)
-	Enable(actor string) error
-	Disable(actor string) error
-}
-
 func (h *Handler) registerBypassRoutes() {
 	h.mux.HandleFunc("POST /admin/bypass/enable", h.adminBypassEnable)
 	h.mux.HandleFunc("POST /admin/bypass/disable", h.adminBypassDisable)

@@ -7,10 +7,6 @@ import (
 	"petition/internal/service"
 )
 
-type purgeService interface {
-	Purge(actor, confirmPhrase string) (int, error)
-}
-
 type purgePageData struct {
 	AdminEmail    string
 	CSRFToken     string

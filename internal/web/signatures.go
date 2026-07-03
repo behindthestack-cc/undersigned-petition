@@ -9,13 +9,6 @@ import (
 	"petition/internal/store"
 )
 
-type reviewService interface {
-	ListSignatures(f store.SignatureFilter) ([]store.SignatureRow, int, error)
-	GetSignatureStats() (store.SignatureStats, error)
-	GetSignatureDetail(sigID int64) (*store.FullSignatureDetail, error)
-	ExportSignatures(actor string) ([]store.SignatureRow, error)
-}
-
 // sigRowData pairs a SignatureRow with the page's CSRF token so per-row
 // action forms can include it without a separate lookup.
 type sigRowData struct {

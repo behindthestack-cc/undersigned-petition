@@ -6,10 +6,6 @@ import (
 	"petition/internal/service"
 )
 
-type withdrawalService interface {
-	Withdraw(plainToken string) (service.WithdrawOutcome, error)
-}
-
 type withdrawPageData struct {
 	AdminEmail   string
 	AdminPage    bool

@@ -69,27 +69,18 @@ var allPageNames = []string{
 	"admin_purge.html",
 }
 
-type signingService interface {
-	Sign(cmd service.SignCommand) error
-}
-
-type confirmationService interface {
-	Confirm(plainToken string) (service.ConfirmOutcome, error)
-	Resend(plainToken string) error
-}
-
 type Handler struct {
 	mux               *http.ServeMux
 	svc               *service.PetitionService
-	signing           signingService
-	confirmation      confirmationService
-	admin             adminService
-	withdrawal        withdrawalService
-	review            reviewService
+	signing           *service.SigningService
+	confirmation      *service.ConfirmationService
+	admin             *service.AdminService
+	withdrawal        *service.WithdrawalService
+	review            *service.ReviewService
 	moderation        *service.ModerationService
-	bypass            bypassService
-	articles          articleService
-	purge             purgeService
+	bypass            *service.BypassService
+	articles          *service.ArticleService
+	purge             *service.PurgeService
 	uploadDir         string
 	siteURL           string
 	tmpls             map[string]*template.Template
@@ -99,7 +90,7 @@ type Handler struct {
 	loginEmailLimiter *ratelimit.Limiter
 }
 
-func NewHandler(svc *service.PetitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation *service.ModerationService, bypass bypassService, articles articleService, purge purgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
+func NewHandler(svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
 	tmpls := make(map[string]*template.Template, len(allPageNames))
 	for _, page := range allPageNames {
 		tmpls[page] = template.Must(template.ParseFS(templateFS, "templates/base.html", "templates/"+page))
