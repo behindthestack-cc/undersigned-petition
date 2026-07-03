@@ -13,9 +13,8 @@ import (
 	"petition/internal/testhelper"
 )
 
-// TestSeam_adminPost_authAndCSRF asserts that every admin POST route
-// protected by adminPost enforces auth (no session → 303) and CSRF (bad
-// token → 403).
+// TestSeam_adminPost_authAndCSRF asserts that every adminPost-decorated POST route
+// enforces auth (no session → 303) and CSRF (bad token → 403).
 func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
@@ -114,63 +113,6 @@ func seedDraftArticle(t *testing.T, app *testhelper.App, cookies []*http.Cookie)
 	return id
 }
 
-// TestSeam_adminArticleImage_multipartCSRF asserts that the article image
-// upload enforces auth (no session → 303) and CSRF (bad token → 403) even
-// though it uses ParseMultipartForm rather than ParseForm.
-func TestSeam_adminArticleImage_multipartCSRF(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-	_, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	articleID := seedDraftArticle(t, app, cookies)
-
-	t.Run("no_session", func(t *testing.T) {
-		rr := httptest.NewRecorder()
-		req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", articleID), nil)
-		app.Handler.ServeHTTP(rr, req)
-		if rr.Code != http.StatusSeeOther {
-			t.Errorf("no session: status = %d, want 303", rr.Code)
-		}
-	})
-
-	t.Run("bad_csrf", func(t *testing.T) {
-		var buf bytes.Buffer
-		w := multipart.NewWriter(&buf)
-		w.WriteField("csrf_token", "wrong-token") //nolint:errcheck
-		w.Close()
-
-		rr := httptest.NewRecorder()
-		req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", articleID), &buf)
-		req.Header.Set("Content-Type", w.FormDataContentType())
-		for _, c := range allCookies {
-			req.AddCookie(c)
-		}
-		app.Handler.ServeHTTP(rr, req)
-		if rr.Code != http.StatusForbidden {
-			t.Errorf("bad CSRF: status = %d, want 403\nbody: %s", rr.Code, rr.Body.String())
-		}
-	})
-
-	t.Run("missing_csrf", func(t *testing.T) {
-		var buf bytes.Buffer
-		w := multipart.NewWriter(&buf)
-		// no csrf_token field — only a dummy field to produce a valid multipart body
-		w.WriteField("dummy", "value") //nolint:errcheck
-		w.Close()
-
-		rr := httptest.NewRecorder()
-		req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", articleID), &buf)
-		req.Header.Set("Content-Type", w.FormDataContentType())
-		for _, c := range allCookies {
-			req.AddCookie(c)
-		}
-		app.Handler.ServeHTTP(rr, req)
-		if rr.Code != http.StatusForbidden {
-			t.Errorf("missing CSRF: status = %d, want 403\nbody: %s", rr.Code, rr.Body.String())
-		}
-	})
-}
-
 // TestSeam_csrfPost_CSRF asserts that public POST routes protected by
 // csrfPost enforce CSRF: bad or missing token → 403.
 func TestSeam_csrfPost_CSRF(t *testing.T) {
@@ -221,4 +163,131 @@ func TestSeam_csrfPost_CSRF(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSeam_exclusions verifies CSRF enforcement on the three handlers deliberately
+// excluded from the adminPost decorator pattern (ADR-0012). Two use the shared
+// checkCSRF primitive; the third uses an equivalent inline check because it
+// calls ParseMultipartForm instead of ParseForm.
+//
+// The three exclusions are:
+//   1. POST /sign           — honeypot must run before CSRF (Uniform Sign Response, ADR-0007)
+//   2. POST /admin/login    — the authentication step; cannot require an existing session
+//   3. POST /admin/articles/{id}/image — uses ParseMultipartForm, not ParseForm
+func TestSeam_exclusions(t *testing.T) {
+	t.Run("sign", func(t *testing.T) {
+		app := testhelper.NewApp(t)
+
+		t.Run("bad_csrf", func(t *testing.T) {
+			_, cookies := getCSRFToken(t, app)
+			form := url.Values{
+				"name":       {"Alice"},
+				"email":      {"alice@example.com"},
+				"csrf_token": {"wrong-token"},
+			}
+			rr := postForm(app, "/sign", form, cookies)
+			if rr.Code != http.StatusForbidden {
+				t.Errorf("bad CSRF: status = %d, want 403", rr.Code)
+			}
+		})
+
+		t.Run("missing_csrf", func(t *testing.T) {
+			_, cookies := getCSRFToken(t, app)
+			form := url.Values{
+				"name":  {"Alice"},
+				"email": {"alice@example.com"},
+			}
+			rr := postForm(app, "/sign", form, cookies)
+			if rr.Code != http.StatusForbidden {
+				t.Errorf("missing CSRF: status = %d, want 403", rr.Code)
+			}
+		})
+	})
+
+	t.Run("adminLogin", func(t *testing.T) {
+		app := testhelper.NewApp(t)
+		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+
+		t.Run("bad_csrf", func(t *testing.T) {
+			_, cookies := getCSRFToken(t, app)
+			form := url.Values{
+				"email":      {testhelper.TestAdminEmail},
+				"password":   {testhelper.TestAdminPassword},
+				"csrf_token": {"wrong-token"},
+			}
+			rr := postForm(app, "/admin/login", form, cookies)
+			if rr.Code != http.StatusForbidden {
+				t.Errorf("bad CSRF: status = %d, want 403", rr.Code)
+			}
+		})
+
+		t.Run("missing_csrf", func(t *testing.T) {
+			_, cookies := getCSRFToken(t, app)
+			form := url.Values{
+				"email":    {testhelper.TestAdminEmail},
+				"password": {testhelper.TestAdminPassword},
+			}
+			rr := postForm(app, "/admin/login", form, cookies)
+			if rr.Code != http.StatusForbidden {
+				t.Errorf("missing CSRF: status = %d, want 403", rr.Code)
+			}
+		})
+	})
+
+	t.Run("adminArticleImage", func(t *testing.T) {
+		app := testhelper.NewApp(t)
+		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+		cookies := adminLogin(t, app)
+
+		t.Run("no_session", func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", "/admin/articles/1/image", nil)
+			app.Handler.ServeHTTP(rr, req)
+			if rr.Code != http.StatusSeeOther {
+				t.Errorf("no session: status = %d, want 303", rr.Code)
+			}
+		})
+
+		t.Run("bad_csrf", func(t *testing.T) {
+			_, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+			body, contentType := multipartForm("csrf_token", "wrong-token")
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", "/admin/articles/1/image", body)
+			req.Header.Set("Content-Type", contentType)
+			for _, c := range allCookies {
+				req.AddCookie(c)
+			}
+			app.Handler.ServeHTTP(rr, req)
+			if rr.Code != http.StatusForbidden {
+				t.Errorf("bad CSRF: status = %d, want 403\nbody: %s", rr.Code, rr.Body.String())
+			}
+		})
+
+		t.Run("missing_csrf", func(t *testing.T) {
+			_, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+			body, contentType := multipartForm("", "")
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", "/admin/articles/1/image", body)
+			req.Header.Set("Content-Type", contentType)
+			for _, c := range allCookies {
+				req.AddCookie(c)
+			}
+			app.Handler.ServeHTTP(rr, req)
+			if rr.Code != http.StatusForbidden {
+				t.Errorf("missing CSRF: status = %d, want 403", rr.Code)
+			}
+		})
+	})
+}
+
+// multipartForm creates a multipart/form-data body with a form field and
+// returns the body reader and content-type header.
+func multipartForm(field, value string) (*bytes.Buffer, string) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	if field != "" {
+		w.WriteField(field, value)
+	}
+	w.Close()
+	return &buf, w.FormDataContentType()
 }

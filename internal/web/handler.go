@@ -288,10 +288,7 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// CSRF validation
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+	if !checkCSRF(w, r) {
 		return
 	}
 
@@ -471,6 +468,14 @@ func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
+if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	if !checkCSRF(w, r) {
+		return
+	}
 	oldToken := r.FormValue("token")
 	if oldToken != "" {
 		if err := h.confirmation.Resend(oldToken); err != nil {
