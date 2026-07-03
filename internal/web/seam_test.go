@@ -3,6 +3,7 @@ package web_test
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -290,4 +291,70 @@ func multipartForm(field, value string) (*bytes.Buffer, string) {
 	}
 	w.Close()
 	return &buf, w.FormDataContentType()
+}
+
+// multipartFileUpload creates a multipart/form-data body with a file in the
+// given field name, plus optional form fields. Returns body, content-type, and
+// the written file bytes (a copy for assertion).
+func multipartFileUpload(fileField, fileName string, fileContent []byte, formFields url.Values) (*bytes.Buffer, string, []byte) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	if fileField != "" {
+		part, err := w.CreateFormFile(fileField, fileName)
+		if err != nil {
+			panic(err)
+		}
+		part.Write(fileContent)
+	}
+	for key, values := range formFields {
+		for _, v := range values {
+			w.WriteField(key, v)
+		}
+	}
+	w.Close()
+	return &buf, w.FormDataContentType(), fileContent
+}
+
+// TestSeam_uploadedFileServed asserts that after uploading an image via
+// POST /admin/articles/{id}/image, GET /uploads/{file} returns 200 with the
+// file bytes.
+func TestSeam_uploadedFileServed(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	articleID := seedDraftArticle(t, app, cookies)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+
+	imgContent := []byte("fake-png-bytes")
+
+	body, contentType, _ := multipartFileUpload("image", "photo.png", imgContent, url.Values{
+		"csrf_token": {csrfToken},
+	})
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", articleID), body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("image upload: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	uploadReq := httptest.NewRequest("GET", fmt.Sprintf("/uploads/%d.png", articleID), nil)
+	uploadRR := httptest.NewRecorder()
+	app.Handler.ServeHTTP(uploadRR, uploadReq)
+	if uploadRR.Code != http.StatusOK {
+		t.Fatalf("GET /uploads/%d.png: status = %d, want 200", articleID, uploadRR.Code)
+	}
+
+	got, err := io.ReadAll(uploadRR.Body)
+	if err != nil {
+		t.Fatalf("reading uploaded file response: %v", err)
+	}
+	if !bytes.Equal(got, imgContent) {
+		t.Errorf("uploaded file bytes mismatch: got %q, want %q", got, imgContent)
+	}
 }
