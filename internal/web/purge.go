@@ -17,7 +17,7 @@ type purgePageData struct {
 
 func (h *Handler) registerPurgeRoutes() {
 	h.mux.HandleFunc("GET /admin/purge", h.adminPurgePage)
-	h.mux.HandleFunc("POST /admin/purge", h.adminPurgeSubmit)
+	h.mux.HandleFunc("POST /admin/purge", h.adminPost(h.adminPurgeSubmit))
 }
 
 func (h *Handler) adminPurgePage(w http.ResponseWriter, r *http.Request) {
@@ -29,22 +29,7 @@ func (h *Handler) adminPurgePage(w http.ResponseWriter, r *http.Request) {
 	h.renderTemplate(w, "admin_purge.html", purgePageData{AdminEmail: adminEmail, CSRFToken: csrfToken, ConfirmPhrase: service.PurgeConfirmPhrase})
 }
 
-func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
+func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	phrase := r.FormValue("confirm_phrase")
 	_, purgeErr := h.purge.Purge(adminEmail, phrase)
 	if purgeErr != nil {

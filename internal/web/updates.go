@@ -60,10 +60,10 @@ func (h *Handler) registerArticleRoutes() {
 	// Admin routes
 	h.mux.HandleFunc("GET /admin/articles", h.adminArticleList)
 	h.mux.HandleFunc("GET /admin/articles/new", h.adminArticleNew)
-	h.mux.HandleFunc("POST /admin/articles", h.adminArticleCreate)
+	h.mux.HandleFunc("POST /admin/articles", h.adminPost(h.adminArticleCreate))
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
-	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminArticleSave)
-	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminArticlePublish)
+	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
+	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
 	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminArticleImage)
 	// Public routes
 	h.mux.HandleFunc("GET /news", h.publicNewsIndex)
@@ -104,19 +104,7 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if !h.checkCSRF(w, r) {
-		return
-	}
-
+func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	title := r.FormValue("title")
 	body := r.FormValue("body")
 	if title == "" {
@@ -161,18 +149,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if !h.checkCSRF(w, r) {
-		return
-	}
+func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
@@ -201,18 +178,7 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if !h.checkCSRF(w, r) {
-		return
-	}
+func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
@@ -234,10 +200,7 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+	if !checkCSRF(w, r) {
 		return
 	}
 
@@ -353,15 +316,4 @@ func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		return 0, false
 	}
 	return id, true
-}
-
-// checkCSRF validates the CSRF token from the form against the cookie.
-func (h *Handler) checkCSRF(w http.ResponseWriter, r *http.Request) bool {
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return false
-	}
-	return true
 }
