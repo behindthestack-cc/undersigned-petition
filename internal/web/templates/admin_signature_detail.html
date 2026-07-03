@@ -4,20 +4,20 @@
 <div id="sig-detail-pane">
   <div class="bg-white border border-black shadow-card p-5 max-w-[680px] mb-5">
     <table class="w-full border-collapse text-[0.8125rem]">
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Name</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{.Detail.Name}}</td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Email</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{.Detail.Email}}</td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Country</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{.Detail.Country}}</td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Profession</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{.Detail.Profession}}</td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Comment</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{.Detail.Comment}}</td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Status</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0"><span class="badge badge-{{.Detail.Status}}">{{.Detail.Status}}</span></td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Verification</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{if eq .Detail.VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.Detail.VerificationMethod}}{{end}}</td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Publish Consent</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{if .Detail.PublishConsent}}yes{{else}}no{{end}}</td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Published</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{if .Detail.Published}}yes{{else}}no{{end}}</td></tr>
-      <tr><th class="text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap">Created</th><td class="py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words last:border-b-0">{{.Detail.CreatedAt.Format "2006-01-02 15:04:05"}}</td></tr>
+      <tr><th class="detail-th">Name</th><td class="detail-td">{{.Detail.Name}}</td></tr>
+      <tr><th class="detail-th">Email</th><td class="detail-td">{{.Detail.Email}}</td></tr>
+      <tr><th class="detail-th">Country</th><td class="detail-td">{{.Detail.Country}}</td></tr>
+      <tr><th class="detail-th">Profession</th><td class="detail-td">{{.Detail.Profession}}</td></tr>
+      <tr><th class="detail-th">Comment</th><td class="detail-td">{{.Detail.Comment}}</td></tr>
+      <tr><th class="detail-th">Status</th><td class="detail-td"><span class="badge badge-{{.Detail.Status}}">{{.Detail.Status}}</span></td></tr>
+      <tr><th class="detail-th">Verification</th><td class="detail-td">{{if eq .Detail.VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.Detail.VerificationMethod}}{{end}}</td></tr>
+      <tr><th class="detail-th">Publish Consent</th><td class="detail-td">{{if .Detail.PublishConsent}}yes{{else}}no{{end}}</td></tr>
+      <tr><th class="detail-th">Published</th><td class="detail-td">{{if .Detail.Published}}yes{{else}}no{{end}}</td></tr>
+      <tr><th class="detail-th">Created</th><td class="detail-td">{{.Detail.CreatedAt.Format "2006-01-02 15:04:05"}}</td></tr>
     </table>
   </div>
 
-  <h2 class="text-[0.8125rem] font-bold uppercase tracking-[0.06em] text-gray-700 mt-5 mb-2 pb-1 border-b border-gray-200">Actions</h2>
+  <h2 class="section-heading">Actions</h2>
   <div class="flex gap-2 items-center flex-wrap">
     {{if eq .Detail.Status "rejected"}}
       <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unreject">
@@ -45,23 +45,23 @@
     {{end}}
   </div>
 
-  <h2 class="text-[0.8125rem] font-bold uppercase tracking-[0.06em] text-gray-700 mt-5 mb-2 pb-1 border-b border-gray-200">Petition Version</h2>
+  <h2 class="section-heading">Petition Version</h2>
   <p class="text-[0.8125rem] m-0 mb-[0.375rem]">Version ID: {{.Detail.PetitionVersionID}}</p>
   <pre class="bg-gray-100 border border-gray-200 p-2.5 text-[0.8125rem] whitespace-pre-wrap break-words max-h-[200px] overflow-y-auto m-0">{{.Detail.PetitionVersionBody}}</pre>
 
-  <h2 class="text-[0.8125rem] font-bold uppercase tracking-[0.06em] text-gray-700 mt-5 mb-2 pb-1 border-b border-gray-200">Audit History</h2>
+  <h2 class="section-heading">Audit History</h2>
   {{if .Detail.AuditHistory}}
   <table class="w-full border-collapse text-[0.8125rem]">
     <thead>
-      <tr><th class="text-left py-1 px-2 bg-gray-100 border border-gray-200 text-[0.6875rem] font-bold uppercase tracking-[0.04em]">Timestamp</th><th class="text-left py-1 px-2 bg-gray-100 border border-gray-200 text-[0.6875rem] font-bold uppercase tracking-[0.04em]">Actor</th><th class="text-left py-1 px-2 bg-gray-100 border border-gray-200 text-[0.6875rem] font-bold uppercase tracking-[0.04em]">Action</th><th class="text-left py-1 px-2 bg-gray-100 border border-gray-200 text-[0.6875rem] font-bold uppercase tracking-[0.04em]">Detail</th></tr>
+      <tr><th class="audit-th">Timestamp</th><th class="audit-th">Actor</th><th class="audit-th">Action</th><th class="audit-th">Detail</th></tr>
     </thead>
     <tbody>
       {{range .Detail.AuditHistory}}
       <tr>
-        <td class="py-1 px-2 border border-gray-200 text-gray-700">{{.Timestamp.Format "2006-01-02 15:04:05"}}</td>
-        <td class="py-1 px-2 border border-gray-200 text-gray-700">{{.Actor}}</td>
-        <td class="py-1 px-2 border border-gray-200 text-gray-700">{{.Action}}</td>
-        <td class="py-1 px-2 border border-gray-200 text-gray-700">{{.Detail}}</td>
+        <td class="audit-td">{{.Timestamp.Format "2006-01-02 15:04:05"}}</td>
+        <td class="audit-td">{{.Actor}}</td>
+        <td class="audit-td">{{.Action}}</td>
+        <td class="audit-td">{{.Detail}}</td>
       </tr>
       {{end}}
     </tbody>

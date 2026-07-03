@@ -8,12 +8,12 @@
     {{end}}
     <form method="POST" action="/admin/login">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <div class="mb-[0.875rem]">
-        <label class="block text-xs font-bold mb-1 text-gray-700 uppercase tracking-[0.04em]" for="email">Email</label>
+      <div class="form-field">
+        <label class="form-label" for="email">Email</label>
         <input type="email" id="email" name="email" required autocomplete="email" class="w-full border border-[#aaa] py-2 px-2.5 text-sm font-[inherit] focus:outline-none focus:shadow-focus">
       </div>
-      <div class="mb-[0.875rem]">
-        <label class="block text-xs font-bold mb-1 text-gray-700 uppercase tracking-[0.04em]" for="password">Password</label>
+      <div class="form-field">
+        <label class="form-label" for="password">Password</label>
         <input type="password" id="password" name="password" required autocomplete="current-password" class="w-full border border-[#aaa] py-2 px-2.5 text-sm font-[inherit] focus:outline-none focus:shadow-focus">
       </div>
       <button type="submit" class="btn-primary w-full">Log in</button>

@@ -353,6 +353,39 @@
     padding: 0.3125rem 0;
   }
 
+  /* ── ADMIN SHARED ─────────────────────────────────────────────────────────── */
+  .section-heading {
+    @apply text-[0.8125rem] font-bold uppercase tracking-[0.06em] text-gray-700 mt-0 mb-2 pb-1 border-b border-gray-200;
+  }
+
+  .form-label {
+    @apply block text-xs font-bold mb-1 text-gray-700 uppercase tracking-[0.04em];
+  }
+
+  .form-field {
+    @apply mb-[0.875rem];
+  }
+
+  /* ── SIGNATURE DETAIL TABLE ───────────────────────────────────────────────── */
+  .detail-th {
+    @apply text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap;
+  }
+
+  .detail-td {
+    @apply py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words;
+  }
+
+  .detail-td:last-child { @apply border-b-0; }
+
+  /* ── AUDIT HISTORY TABLE ──────────────────────────────────────────────────── */
+  .audit-th {
+    @apply text-left py-1 px-2 bg-gray-100 border border-gray-200 text-[0.6875rem] font-bold uppercase tracking-[0.04em];
+  }
+
+  .audit-td {
+    @apply py-1 px-2 border border-gray-200 text-gray-700;
+  }
+
   /* ── SITE HEADER (public, non-admin pages) ───────────────────────────────── */
   .site-header {
     background: var(--white);
