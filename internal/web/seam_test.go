@@ -295,7 +295,7 @@ func multipartForm(field, value string) (*bytes.Buffer, string) {
 
 // multipartFileUpload creates a multipart/form-data body with a file in the
 // given field name, plus optional form fields. Returns body, content-type, and
-// the written file bytes (a copy for assertion).
+// the written file bytes.
 func multipartFileUpload(fileField, fileName string, fileContent []byte, formFields url.Values) (*bytes.Buffer, string, []byte) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
@@ -340,7 +340,7 @@ func TestSeam_uploadedFileServed(t *testing.T) {
 	}
 	app.Handler.ServeHTTP(rr, req)
 	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("image upload: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+		t.Fatalf("image upload: status = %d, want 303", rr.Code)
 	}
 
 	uploadReq := httptest.NewRequest("GET", fmt.Sprintf("/uploads/%d.png", articleID), nil)
