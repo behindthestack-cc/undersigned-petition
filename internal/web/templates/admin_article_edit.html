@@ -38,8 +38,8 @@
         <textarea id="body" name="body" class="hidden">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
       </div>
       {{if not .Article}}
-      <div class="form-group">
-        <label for="image">Featured image (optional):</label>
+      <div class="form-field">
+        <label class="form-label" for="image">Featured image (optional):</label>
         <input type="file" id="image" name="image" accept="image/*">
       </div>
       {{end}}
