@@ -17,9 +17,9 @@ type adminPetitionData struct {
 
 func (h *Handler) registerPetitionAdminRoutes() {
 	h.mux.HandleFunc("GET /admin/petition", h.adminPetitionPage)
-	h.mux.HandleFunc("POST /admin/petition", h.adminPetitionSubmit)
-	h.mux.HandleFunc("POST /admin/petition/goal", h.adminPetitionGoal)
-	h.mux.HandleFunc("POST /admin/petition/open", h.adminPetitionOpen)
+	h.mux.HandleFunc("POST /admin/petition", h.adminPost(h.adminPetitionSubmit))
+	h.mux.HandleFunc("POST /admin/petition/goal", h.adminPost(h.adminPetitionGoal))
+	h.mux.HandleFunc("POST /admin/petition/open", h.adminPost(h.adminPetitionOpen))
 }
 
 func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
@@ -45,23 +45,7 @@ func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) adminPetitionSubmit(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
+func (h *Handler) adminPetitionSubmit(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	body := r.FormValue("body")
 	if body == "" {
 		http.Error(w, "body is required", http.StatusUnprocessableEntity)
@@ -86,22 +70,7 @@ func (h *Handler) adminPetitionSubmit(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) adminPetitionGoal(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
+func (h *Handler) adminPetitionGoal(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	goalStr := r.FormValue("goal")
 	if goalStr == "" {
 		if err := h.svc.ClearGoal(adminEmail); err != nil {
@@ -122,22 +91,7 @@ func (h *Handler) adminPetitionGoal(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin/petition", http.StatusSeeOther)
 }
 
-func (h *Handler) adminPetitionOpen(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
+func (h *Handler) adminPetitionOpen(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	action := r.FormValue("action")
 	switch action {
 	case "close":
