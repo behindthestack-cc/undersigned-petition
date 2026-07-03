@@ -18,7 +18,7 @@ type withdrawPageData struct {
 
 func (h *Handler) registerWithdrawRoutes() {
 	h.mux.HandleFunc("GET /withdraw", h.withdrawPage)
-	h.mux.HandleFunc("POST /withdraw", h.withdrawSubmit)
+	h.mux.HandleFunc("POST /withdraw", h.csrfPost(h.withdrawSubmit))
 }
 
 func (h *Handler) withdrawPage(w http.ResponseWriter, r *http.Request) {
@@ -32,18 +32,6 @@ func (h *Handler) withdrawPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
 	plainToken := r.FormValue("token")
 	csrfToken := h.ensureCSRFCookie(w, r)
 

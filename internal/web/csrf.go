@@ -34,3 +34,18 @@ func (h *Handler) adminPost(next func(w http.ResponseWriter, r *http.Request, ad
 		next(w, r, adminEmail)
 	}
 }
+
+// csrfPost wraps a public POST handler with ParseForm → checkCSRF.
+// The handler receives (w, r) with the form already parsed and CSRF verified.
+func (h *Handler) csrfPost(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if !checkCSRF(w, r) {
+			return
+		}
+		next(w, r)
+	}
+}
