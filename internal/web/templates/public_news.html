@@ -10,34 +10,34 @@
   <meta name="twitter:description" content="Campaign news and articles.">
 {{end}}
 {{define "content"}}
-  <div class="public-shell">
-    <div class="public-container">
-      <h1 class="news-heading">News</h1>
+  <div class="bg-stone-50 min-h-screen">
+    <div class="max-w-[var(--content-width)] mx-auto py-10 px-5 max-[480px]:py-5 max-[480px]:px-4 flex flex-col gap-8 max-[480px]:gap-6">
+      <h1 class="text-[1.75rem] font-bold text-stone-900 m-0">News</h1>
 
       {{if .Articles}}
-      <ul class="news-list">
+      <ul class="list-none m-0 p-0 flex flex-col gap-5">
         {{range .Articles}}
-        <li class="news-card">
-          {{if .ImagePath}}<img src="{{.ImagePath}}" alt="" class="news-card-image">{{end}}
-          <div class="news-card-body">
-            <h2 class="news-card-title"><a href="/news/{{.Slug}}">{{.Title}}</a></h2>
-            {{if .PublishedAt}}<p class="news-card-date"><time>{{.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
-            {{if .Excerpt}}<p class="news-card-excerpt">{{.Excerpt}}</p>{{end}}
+        <li class="border border-black bg-white shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-[box-shadow,transform] duration-100">
+          {{if .ImagePath}}<img src="{{.ImagePath}}" alt="" class="block w-full h-auto border-b border-black">{{end}}
+          <div class="p-[1.25rem_1.5rem] max-[480px]:p-[1rem_1.25rem]">
+            <h2 class="mb-1.5 text-xl font-bold m-0"><a href="/news/{{.Slug}}" class="text-stone-900 underline underline-offset-[2px] hover:text-stone-600">{{.Title}}</a></h2>
+            {{if .PublishedAt}}<p class="mb-2 text-[0.8125rem] text-stone-500 m-0"><time>{{.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
+            {{if .Excerpt}}<p class="text-[0.9375rem] leading-relaxed text-stone-700 m-0">{{.Excerpt}}</p>{{end}}
           </div>
         </li>
         {{end}}
       </ul>
 
       {{if gt .TotalPages 1}}
-      <nav class="pagination-nav" aria-label="News pages">
-        {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}">← Previous</a>{{end}}
-        {{if gt .NextPage 0}}<a href="?page={{.NextPage}}">Next →</a>{{end}}
+      <nav class="flex gap-3 mt-4" aria-label="News pages">
+        {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}" class="inline-block py-1.5 px-3.5 border border-black bg-white text-stone-900 no-underline text-sm font-medium shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus transition-[box-shadow,transform] duration-100">← Previous</a>{{end}}
+        {{if gt .NextPage 0}}<a href="?page={{.NextPage}}" class="inline-block py-1.5 px-3.5 border border-black bg-white text-stone-900 no-underline text-sm font-medium shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus transition-[box-shadow,transform] duration-100">Next →</a>{{end}}
       </nav>
       {{end}}
 
       {{else}}
-      <div class="news-empty">
-        <p>No articles yet.</p>
+      <div class="border border-black bg-white py-8 px-6 shadow-card-sm text-center">
+        <p class="text-stone-500 text-base m-0">No articles yet.</p>
       </div>
       {{end}}
     </div>

@@ -12,12 +12,12 @@
   {{if .Article.ImagePath}}<meta name="twitter:image" content="{{.SiteURL}}{{.Article.ImagePath}}">{{end}}
 {{end}}
 {{define "content"}}
-  <div class="public-shell">
-    <div class="public-container">
-      <article class="article-detail">
-        <h1 class="article-title">{{.Article.Title}}</h1>
-        {{if .Article.PublishedAt}}<p class="article-meta"><time>{{.Article.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
-        {{if .Article.ImagePath}}<img src="{{.Article.ImagePath}}" alt="" class="article-image">{{end}}
+  <div class="bg-stone-50 min-h-screen">
+    <div class="max-w-[var(--content-width)] mx-auto py-10 px-5 max-[480px]:py-5 max-[480px]:px-4 flex flex-col gap-8 max-[480px]:gap-6">
+      <article class="flex flex-col gap-4">
+        <h1 class="text-[1.875rem] font-bold leading-tight text-stone-900 m-0">{{.Article.Title}}</h1>
+        {{if .Article.PublishedAt}}<p class="text-sm text-stone-500 m-0"><time>{{.Article.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
+        {{if .Article.ImagePath}}<img src="{{.Article.ImagePath}}" alt="" class="block max-w-full h-auto border border-stone-200">{{end}}
         <div class="article-body">{{.Body}}</div>
       </article>
     </div>

@@ -1,16 +1,16 @@
 {{define "sign_fragment"}}
 <div id="sign-area">
   {{if not .Open}}
-  <section class="petition-closed">
+  <section class="petition-closed border border-black bg-white p-6 shadow-card-sm text-stone-700 text-base leading-relaxed">
     <p>This petition is now closed. Thank you to everyone who signed.</p>
   </section>
   {{else if .Submitted}}
-  <section class="sign-feedback">
+  <section class="border border-black bg-white p-6 shadow-card-sm text-stone-700 text-base leading-relaxed">
     <p>Thank you! Please check your email to confirm your signature.</p>
   </section>
   {{else}}
-  <section class="sign-form">
-    {{if .SignError}}<p role="alert" class="sign-error">{{.SignError}}</p>{{end}}
+  <section class="sign-form border border-black bg-white p-6 shadow-card">
+    {{if .SignError}}<p role="alert" class="text-red-700 text-sm font-semibold py-2 px-3 border border-red-700 bg-red-50 mb-4">{{.SignError}}</p>{{end}}
     <form method="POST" action="/sign">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <!-- honeypot: real users leave this empty -->
@@ -18,33 +18,33 @@
         <input type="text" name="website" tabindex="-1" autocomplete="off">
       </div>
 
-      <div class="pub-field">
-        <label for="name">Name <span aria-hidden="true">*</span></label>
-        <input type="text" id="name" name="name" required autocomplete="name" value="{{.SubmittedName}}">
+      <div class="mb-4">
+        <label for="name" class="block text-sm font-semibold mb-1.5 text-stone-900">Name <span aria-hidden="true">*</span></label>
+        <input type="text" id="name" name="name" required autocomplete="name" value="{{.SubmittedName}}" class="w-full px-3 py-2 border border-stone-400 bg-white text-[0.9375rem] text-stone-900 font-[inherit] outline-none focus:shadow-focus focus:border-black">
       </div>
-      <div class="pub-field">
-        <label for="email">Email <span aria-hidden="true">*</span></label>
-        <input type="email" id="email" name="email" required autocomplete="email" value="{{.SubmittedEmail}}">
+      <div class="mb-4">
+        <label for="email" class="block text-sm font-semibold mb-1.5 text-stone-900">Email <span aria-hidden="true">*</span></label>
+        <input type="email" id="email" name="email" required autocomplete="email" value="{{.SubmittedEmail}}" class="w-full px-3 py-2 border border-stone-400 bg-white text-[0.9375rem] text-stone-900 font-[inherit] outline-none focus:shadow-focus focus:border-black">
       </div>
-      <div class="pub-field">
-        <label for="country">Country</label>
-        <input type="text" id="country" name="country" autocomplete="country-name" value="{{.SubmittedCountry}}">
+      <div class="mb-4">
+        <label for="country" class="block text-sm font-semibold mb-1.5 text-stone-900">Country</label>
+        <input type="text" id="country" name="country" autocomplete="country-name" value="{{.SubmittedCountry}}" class="w-full px-3 py-2 border border-stone-400 bg-white text-[0.9375rem] text-stone-900 font-[inherit] outline-none focus:shadow-focus focus:border-black">
       </div>
-      <div class="pub-field">
-        <label for="profession">Profession</label>
-        <input type="text" id="profession" name="profession" value="{{.SubmittedProfession}}">
+      <div class="mb-4">
+        <label for="profession" class="block text-sm font-semibold mb-1.5 text-stone-900">Profession</label>
+        <input type="text" id="profession" name="profession" value="{{.SubmittedProfession}}" class="w-full px-3 py-2 border border-stone-400 bg-white text-[0.9375rem] text-stone-900 font-[inherit] outline-none focus:shadow-focus focus:border-black">
       </div>
-      <div class="pub-field">
-        <label for="comment">Comment</label>
-        <textarea id="comment" name="comment">{{.SubmittedComment}}</textarea>
+      <div class="mb-4">
+        <label for="comment" class="block text-sm font-semibold mb-1.5 text-stone-900">Comment</label>
+        <textarea id="comment" name="comment" class="w-full px-3 py-2 border border-stone-400 bg-white text-[0.9375rem] text-stone-900 font-[inherit] outline-none focus:shadow-focus focus:border-black min-h-16 resize-y">{{.SubmittedComment}}</textarea>
       </div>
-      <div class="pub-field-check">
-        <label>
-          <input type="checkbox" name="publish_consent"{{if .SubmittedPublishConsent}} checked{{end}}>
+      <div class="mb-3 text-sm text-stone-700 flex items-start gap-2">
+        <label class="flex items-start gap-2">
+          <input type="checkbox" name="publish_consent"{{if .SubmittedPublishConsent}} checked{{end}} class="mt-0.5 accent-accent">
           I agree that my name, country, profession, and comment may be shown publicly
         </label>
       </div>
-      <p class="pub-privacy-hint"><small>By signing you agree to our <a href="/privacy">privacy notice</a>.</small></p>
+      <p class="text-xs text-stone-500 mb-4"><small>By signing you agree to our <a href="/privacy" class="text-stone-900">privacy notice</a>.</small></p>
       <button type="submit" class="btn-sign">Sign the petition</button>
     </form>
   </section>
@@ -53,11 +53,11 @@
 {{end}}
 
 {{define "confirmed_count"}}
-<div id="confirmed-count" class="count-card">
+<div id="confirmed-count" class="border border-black bg-white p-[1.25rem_1.5rem] shadow-card">
   {{if .Goal}}
-  <p class="count-number">{{.ConfirmedCount}} of {{.Goal}} signatures</p>
+  <p class="text-2xl max-[480px]:text-xl font-bold text-stone-900 m-0">{{.ConfirmedCount}} of {{.Goal}} signatures</p>
   {{else}}
-  <p class="count-number">{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
+  <p class="text-2xl max-[480px]:text-xl font-bold text-stone-900 m-0">{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
   {{end}}
 </div>
 {{end}}
@@ -65,11 +65,11 @@
 {{define "names_list"}}
 <div id="names-list">
   {{if and (not .Submitted) .Names}}
-  <section class="supporters">
-    <h2 class="supporters-heading">Supporters</h2>
-    <ul class="supporters-list">
+  <section>
+    <h2 class="text-xs font-bold uppercase tracking-[0.08em] text-stone-500 mb-3">Supporters</h2>
+    <ul class="list-none m-0 p-0">
       {{range .Names}}
-      <li>
+      <li class="py-2 border-b border-stone-200 text-[0.9375rem] text-stone-900 last:border-b-0">
         <strong>{{.Name}}</strong>
         {{if .Country}} — {{.Country}}{{end}}
         {{if .Profession}} ({{.Profession}}){{end}}
@@ -78,9 +78,9 @@
       {{end}}
     </ul>
     {{if gt .NamesTotalPages 1}}
-    <nav class="pagination-nav" aria-label="Supporters pages">
-      {{if gt .NamesPrevPage 0}}<a href="/?names_page={{.NamesPrevPage}}" x-target="names-list">← Previous</a>{{end}}
-      {{if gt .NamesNextPage 0}}<a href="/?names_page={{.NamesNextPage}}" x-target="names-list">Next →</a>{{end}}
+    <nav class="flex gap-3 mt-4" aria-label="Supporters pages">
+      {{if gt .NamesPrevPage 0}}<a href="/?names_page={{.NamesPrevPage}}" x-target="names-list" class="inline-block py-1.5 px-3.5 border border-black bg-white text-stone-900 no-underline text-sm font-medium shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus transition-[box-shadow,transform] duration-100">← Previous</a>{{end}}
+      {{if gt .NamesNextPage 0}}<a href="/?names_page={{.NamesNextPage}}" x-target="names-list" class="inline-block py-1.5 px-3.5 border border-black bg-white text-stone-900 no-underline text-sm font-medium shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus transition-[box-shadow,transform] duration-100">Next →</a>{{end}}
     </nav>
     {{end}}
   </section>
@@ -100,9 +100,9 @@
   <meta name="twitter:description" content="{{.MetaDescription}}">
 {{end}}
 {{define "content"}}
-  <div class="public-shell">
-    <div class="public-container">
-      <article class="petition-body">
+  <div class="bg-stone-50 min-h-screen">
+    <div class="max-w-[var(--content-width)] mx-auto py-10 px-5 max-[480px]:py-5 max-[480px]:px-4 flex flex-col gap-8 max-[480px]:gap-6">
+      <article class="text-[1.0625rem] leading-[1.75] text-stone-900 [&_p]:m-0">
         <p>{{.Body}}</p>
       </article>
 

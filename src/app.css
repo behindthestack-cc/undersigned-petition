@@ -444,6 +444,75 @@
 
   .form-group input:focus { outline: none; box-shadow: var(--focus-ring); }
 
+  /* ── SITE HEADER (public, non-admin pages) ───────────────────────────────── */
+  .site-header {
+    background: var(--white);
+    border-bottom: var(--border);
+  }
+
+  .site-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    padding: 0 1.25rem;
+    max-width: var(--content-width);
+    margin: 0 auto;
+  }
+
+  .site-brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    font-size: 1.0625rem;
+    color: #1c1917; /* stone-900 */
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+  }
+
+  .site-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .site-nav-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: #1c1917; /* stone-900 */
+    text-decoration: none;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    border-bottom: 3px solid transparent;
+  }
+
+  .site-brand:hover,
+  .site-nav-links a:hover { color: var(--gray-700); }
+
+  .site-brand:focus-visible,
+  .site-nav-links a:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .site-brand[aria-current="page"],
+  .site-nav-links a[aria-current="page"] {
+    border-bottom-color: var(--accent);
+    color: var(--off-black);
+    font-weight: 700;
+  }
+
+  @media (max-width: 480px) {
+    .site-nav { padding: 0 1rem; gap: 0.25rem 1rem; }
+    .site-nav-links { gap: 1rem; }
+  }
+
   /* ── PUBLIC PAGE ─────────────────────────────────────────────────────────── */
   .public-shell {
     background: #fafaf9; /* stone-50 */
@@ -606,133 +675,7 @@
   .btn-sign:active { @apply shadow-none translate-x-[3px] translate-y-[3px]; }
   .btn-sign:focus-visible { @apply outline-none shadow-focus; }
 
-  /* Sign feedback / closed — styled card */
-  .sign-feedback,
-  .petition-closed {
-    border: var(--border);
-    background: var(--white);
-    padding: 1.5rem;
-    box-shadow: var(--shadow-sm);
-    color: #44403c;
-    font-size: 1rem;
-    line-height: 1.6;
-  }
-
-  .sign-feedback p,
-  .petition-closed p { margin: 0; }
-
-  /* News index */
-  .news-heading {
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: #1c1917;
-    margin: 0;
-  }
-
-  .news-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
-  /* News card — border + soft shadow (key element), collapses on hover */
-  .news-card {
-    border: var(--border);
-    background: var(--white);
-    box-shadow: var(--shadow-sm);
-    transition: box-shadow 0.1s, transform 0.1s;
-  }
-
-  .news-card:hover { box-shadow: none; transform: translate(2px, 2px); }
-
-  .news-card-image {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-bottom: var(--border);
-  }
-
-  .news-card-body { padding: 1.25rem 1.5rem; }
-
-  .news-card-title {
-    margin: 0 0 0.375rem;
-    font-size: 1.25rem;
-    font-weight: 700;
-  }
-
-  .news-card-title a {
-    color: #1c1917;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .news-card-title a:hover { color: #57534e; }
-
-  .news-card-date {
-    margin: 0 0 0.5rem;
-    font-size: 0.8125rem;
-    color: #78716c;
-  }
-
-  .news-card-excerpt {
-    margin: 0;
-    font-size: 0.9375rem;
-    line-height: 1.6;
-    color: #44403c;
-  }
-
-  /* News empty state */
-  .news-empty {
-    border: var(--border);
-    background: var(--white);
-    padding: 2rem 1.5rem;
-    box-shadow: var(--shadow-sm);
-    text-align: center;
-  }
-
-  .news-empty p {
-    margin: 0;
-    color: #78716c;
-    font-size: 1rem;
-  }
-
-  @media (max-width: 480px) {
-    .public-container { padding: 1.25rem 1rem; gap: 1.5rem; }
-    .count-number { font-size: 1.25rem; }
-    .news-card-body { padding: 1rem 1.25rem; }
-  }
-
-  /* ── ARTICLE DETAIL ───────────────────────────────────────────────────────── */
-  .article-detail {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .article-title {
-    font-size: 1.875rem;
-    font-weight: 700;
-    line-height: 1.25;
-    color: #1c1917; /* stone-900 */
-    margin: 0;
-  }
-
-  .article-meta {
-    font-size: 0.875rem;
-    color: #78716c; /* stone-500 */
-    margin: 0;
-  }
-
-  .article-image {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    border: 1px solid #e7e5e4; /* stone-200 */
-  }
-
+  /* ── ARTICLE BODY PROSE (DB-injected HTML, must stay as descendant CSS) ──── */
   .article-body {
     max-width: 65ch;
     font-size: 1.0625rem;
