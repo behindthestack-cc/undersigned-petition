@@ -16,7 +16,7 @@
 
   <div class="detail-card" style="max-width:680px;margin-bottom:1.25rem">
     <!-- Save form -->
-    <form method="POST" action="{{if .Article}}/admin/articles/{{.Article.ID}}{{else}}/admin/articles{{end}}">
+    <form method="POST" action="{{if .Article}}/admin/articles/{{.Article.ID}}{{else}}/admin/articles{{end}}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-group">
         <label for="title">Title</label>
@@ -37,6 +37,12 @@
         </div>
         <textarea id="body" name="body" style="display:none">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
       </div>
+      {{if not .Article}}
+      <div class="form-group">
+        <label for="image">Featured image (optional):</label>
+        <input type="file" id="image" name="image" accept="image/*">
+      </div>
+      {{end}}
       <button type="submit" class="btn">Save draft</button>
     </form>
   </div>

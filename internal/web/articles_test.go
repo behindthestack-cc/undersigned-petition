@@ -1,7 +1,11 @@
 package web_test
 
 import (
+	"bytes"
+	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -509,5 +513,113 @@ func TestArticles_scriptOnlyBodyIsEmpty(t *testing.T) {
 	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'Script Only Test'`).Scan(&count) //nolint:errcheck
 	if count != 0 {
 		t.Errorf("script-only body create wrote %d rows, want 0", count)
+	}
+}
+
+func TestArticles_createWithImage(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	imgContent := []byte("fake-jpeg-bytes")
+
+	body, contentType, _ := multipartFileUpload("image", "photo.jpg", imgContent, url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Article With Image"},
+		"body":       {"<p>This has a featured image</p>"},
+	})
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/admin/articles", body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("POST /admin/articles (multipart with image): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	var id int64
+	var storedBody, imagePath string
+	app.DB.QueryRow(`SELECT id, body, COALESCE(image_path,'') FROM articles WHERE title = 'Article With Image'`).Scan(&id, &storedBody, &imagePath) //nolint:errcheck
+	if id == 0 {
+		t.Fatal("article not created")
+	}
+	if storedBody != "<p>This has a featured image</p>" {
+		t.Errorf("stored body = %q, want %q", storedBody, "<p>This has a featured image</p>")
+	}
+	if imagePath != fmt.Sprintf("/uploads/%d.jpg", id) {
+		t.Errorf("image_path = %q, want %q", imagePath, fmt.Sprintf("/uploads/%d.jpg", id))
+	}
+
+	// Verify the uploaded file is served
+	uploadReq := httptest.NewRequest("GET", imagePath, nil)
+	uploadRR := httptest.NewRecorder()
+	app.Handler.ServeHTTP(uploadRR, uploadReq)
+	if uploadRR.Code != http.StatusOK {
+		t.Fatalf("GET %s: status = %d, want 200", imagePath, uploadRR.Code)
+	}
+	got, _ := io.ReadAll(uploadRR.Body)
+	if !bytes.Equal(got, imgContent) {
+		t.Errorf("uploaded file bytes mismatch: got %q, want %q", got, imgContent)
+	}
+}
+
+func TestArticles_createWithoutImage(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+
+	body, contentType, _ := multipartFileUpload("", "", nil, url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Text Only Article"},
+		"body":       {"<p>No image here</p>"},
+	})
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/admin/articles", body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("POST /admin/articles (multipart no image): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	var storedBody, imagePath string
+	app.DB.QueryRow(`SELECT body, COALESCE(image_path,'') FROM articles WHERE title = 'Text Only Article'`).Scan(&storedBody, &imagePath) //nolint:errcheck
+	if storedBody != "<p>No image here</p>" {
+		t.Errorf("stored body = %q, want %q", storedBody, "<p>No image here</p>")
+	}
+	if imagePath != "" {
+		t.Errorf("image_path = %q, want empty", imagePath)
+	}
+}
+
+func TestArticles_createUrlEncodedBackwardsCompat(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	form := url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"URL Encoded Create"},
+		"body":       {"<p>Still works</p>"},
+	}
+	rr := postForm(app, "/admin/articles", form, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("POST /admin/articles (url-encoded): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	var count int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'URL Encoded Create' AND status = 'draft'`).Scan(&count) //nolint:errcheck
+	if count != 1 {
+		t.Errorf("articles draft count = %d, want 1", count)
 	}
 }

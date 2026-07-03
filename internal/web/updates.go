@@ -3,10 +3,12 @@ package web
 import (
 	"html/template"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"petition/internal/domain"
 	"petition/internal/store"
@@ -61,7 +63,7 @@ func (h *Handler) registerArticleRoutes() {
 	// Admin routes
 	h.mux.HandleFunc("GET /admin/articles", h.adminArticleList)
 	h.mux.HandleFunc("GET /admin/articles/new", h.adminArticleNew)
-	h.mux.HandleFunc("POST /admin/articles", h.adminPost(h.adminArticleCreate))
+	h.mux.HandleFunc("POST /admin/articles", h.adminArticleCreate)
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
 	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
 	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
@@ -105,7 +107,27 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adminEmail string) {
+func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request) {
+	adminEmail, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	contentType := r.Header.Get("Content-Type")
+	if strings.HasPrefix(contentType, "multipart/form-data") {
+		if err := r.ParseMultipartForm(10 << 20); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+	} else {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+	}
+	if !checkCSRF(w, r) {
+		return
+	}
+
 	title := r.FormValue("title")
 	body := r.FormValue("body")
 	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
@@ -118,6 +140,13 @@ func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adm
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
+
+	if _, _, err := r.FormFile("image"); err == nil {
+		if saveErr := h.saveArticleImage(r, id); saveErr != nil {
+			log.Printf("article %d image save failed (best-effort): %v", id, saveErr)
+		}
+	}
+
 	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
@@ -211,7 +240,7 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB limit
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -219,27 +248,37 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = adminEmail // actor for audit log (image upload not audit-logged separately)
+	_ = adminEmail
 
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
 	}
 
-	file, header, err := r.FormFile("image")
-	if err != nil {
+	if _, _, err := r.FormFile("image"); err != nil {
 		http.Error(w, "image file required", http.StatusUnprocessableEntity)
 		return
+	}
+
+	if err := h.saveArticleImage(r, id); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
+}
+
+func (h *Handler) saveArticleImage(r *http.Request, id int64) error {
+	file, header, err := r.FormFile("image")
+	if err != nil {
+		return err
 	}
 	defer file.Close()
 
 	if h.uploadDir == "" {
-		http.Error(w, "uploads not configured", http.StatusInternalServerError)
-		return
+		return os.ErrNotExist
 	}
 	if err := os.MkdirAll(h.uploadDir, 0755); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
+		return err
 	}
 
 	ext := filepath.Ext(header.Filename)
@@ -247,21 +286,15 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 	dst := filepath.Join(h.uploadDir, filename)
 	f, err := os.Create(dst)
 	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
+		return err
 	}
 	defer f.Close()
 	if _, err := io.Copy(f, file); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
+		return err
 	}
 
 	imagePath := "/uploads/" + filename
-	if err := h.articles.SetImagePath(id, imagePath); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
+	return h.articles.SetImagePath(id, imagePath)
 }
 
 // --- Public handlers ---
