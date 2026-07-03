@@ -40,6 +40,10 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   unpublished (it still counts; it just isn't shown).
 - **Email** — never public under any circumstances. Used for verification, dedupe, admin
   contact, and the admin CSV export only.
+- **Public Signature** — the projection of a Signature shown on the public list: name, country,
+  profession, comment — and **no email, structurally** (its type has no Email field). The only
+  shape allowed to cross into public rendering, so the Email invariant can't be violated by a
+  careless template. See ADR-0013.
 - **country / profession** — **free text**, length-capped, server-validated. (Consequence: no
   reliable aggregation "by country.")
 
@@ -142,7 +146,13 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   the Signature it serves, processed by a background goroutine **Worker** with retries, so a
   process restart never loses a confirmation email. Also load-bearing for the **Uniform Sign
   Response**: moving the send off the request path removes the one timing difference large enough
-  to script against (see ADR-0007).
+  to script against (see ADR-0007). Carries an **Email Kind**.
+- **Email Kind** — the closed, typed vocabulary (`domain.EmailKind`) the **Worker** dispatches on,
+  each value mapping 1:1 to a **Mailer** method: **confirmation**, **already_signed**,
+  **already_on_file**. Producers enqueue through one typed path, so an unknown kind can't be
+  produced. Distinct from the **suppression kind** below: they share two string values by
+  coincidence, not identity — `confirmation_resend` is a suppression kind only and is never an Email
+  Kind. See ADR-0014.
 
 ### Anti-abuse
 
@@ -166,6 +176,9 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   per email per cooldown window**; further re-submits silently send no mail. This is distinct
   from the **Rate Limit** (which throttles endpoint acceptance): suppression governs whether a
   *mail* goes out. Both are invisible to the page — it returns the identical response regardless.
+  Keyed by a **suppression kind** (`confirmation_resend`, `already_signed`, `already_on_file`) —
+  a separate vocabulary from **Email Kind** and still a bare string, though at the notice site the
+  key is derived from the typed Email Kind so the two can't drift. See ADR-0014.
 
 ## Architecture (load-bearing)
 
@@ -179,7 +192,10 @@ Recorded in `docs/adr/`: 0001 SQLite-not-Postgres · 0002 Go+Alpine-not-SPA · 0
 publication · 0004 Reject (soft-delete) vs Withdrawal (erasure) · 0005 versioned Petition Body ·
 0006 SES-behind-Mailer · 0007 duplicate-feedback-by-email (anti-enumeration) · 0008
 Tailwind/Alpine AJAX design system · 0009 audited-mutation runner (audit owned by a seam) · 0010
-public site navigation (global header + server-set ActiveNav).
+public site navigation (global header + server-set ActiveNav) · 0011 interfaces earn their place by
+narrowing · 0012 authenticated/CSRF POST behind a registration-time decorator · 0013 PublicSignature
+projection type (Email can't leak to the public list) · 0014 email-kind vocabulary (typed
+`EmailKind` in `domain`, one enqueue path).
 
 ## Deferred (decided: later, not unknown)
 
