@@ -11,7 +11,6 @@
     "sandcastle_opencode": "ln -sfn .sandcastle_opencode .sandcastle && npx @ai-hero/sandcastle docker build-image  && npx tsx .sandcastle/main.mts"
   },
   "dependencies": {
-    "@parcel/watcher-linux-arm64-glibc": "^2.5.6",
     "zod": "^4.4.3"
   }
 }
