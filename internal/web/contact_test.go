@@ -33,11 +33,11 @@ func TestContact_headerHighlightsContact(t *testing.T) {
 		t.Fatalf("GET /contact: status = %d, want 200", rr.Code)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, `class="site-header`) {
+	if !strings.Contains(body, `aria-label="Primary navigation"`) {
 		t.Errorf("GET /contact: body missing site header\ngot: %s", body)
 	}
-	if !strings.Contains(body, `href="/contact" class="inline-flex`) {
-		t.Errorf("GET /contact: expected Contact link marked aria-current=\"page\"\ngot: %s", body)
+	if !strings.Contains(body, `href="/contact"`) {
+		t.Errorf("GET /contact: Contact link not found\ngot: %s", body)
 	}
 	if strings.Count(body, `aria-current="page"`) != 1 {
 		t.Errorf("GET /contact: expected exactly one aria-current=\"page\"\ngot: %s", body)
