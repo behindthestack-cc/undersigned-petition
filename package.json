@@ -7,7 +7,7 @@
     "build:css": "npx tailwindcss -i ./src/app.css -o ./internal/web/static/css/app.css --minify",
     "watch:css": "npx tailwindcss -i ./src/app.css -o ./internal/web/static/css/app.css --watch",
     "sandcastle_claude": "npx @ai-hero/sandcastle docker build-image && npx tsx .sandcastle_claude/main.mts",
-    "sandcastle_opencode": "px @ai-hero/sandcastle docker build-image && npx tsx .sandcastle_opencode/main.mts"
+    "sandcastle_opencode": "npx @ai-hero/sandcastle docker build-image && npx tsx .sandcastle_opencode/main.mts"
   },
   "dependencies": {
     "zod": "^4.4.3"
