@@ -110,8 +110,11 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 ### Content (CMS)
 
 - **Article** — a single published piece tied to the petition topic ("how it's going," related
-  content). WYSIWYG-authored (sanitized on save and render), supports **one image**. Has a
-  **draft / published** state and a **slug**-based URL frozen on publish. **No public comments.**
+  content). WYSIWYG-authored (sanitized on save and render), supports **one optional image**
+  (served from `/uploads/`). Has a **draft / published** state and a **slug**-based URL frozen on
+  publish. **No public comments.** The **Body is required**: it must contain visible text after
+  sanitizing — whitespace- or markup-only (e.g. `<br>`, `&nbsp;`) does not count. An Article
+  **cannot be saved or published with an empty Body**, so a published Article always has content.
   (Named **Article**, not "Update" or "Post" — "update" collides with the software sense of
   updating a record / an **audited mutation**'s "content edit," and "Post" collides with HTTP
   POST. Article collides with neither.)
