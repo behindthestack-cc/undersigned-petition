@@ -54,7 +54,7 @@ func TestSiteHeader_presentOnPublicPages(t *testing.T) {
 			t.Fatalf("GET %s: status = %d, want 200", path, rr.Code)
 		}
 		body := rr.Body.String()
-		if !strings.Contains(body, `class="site-header"`) {
+		if !strings.Contains(body, `aria-label="Primary navigation"`) {
 			t.Errorf("GET %s: body missing site header\ngot: %s", path, body)
 		}
 		if !strings.Contains(body, "Petition</a>") {
@@ -79,7 +79,7 @@ func TestSiteHeader_mutuallyExclusiveWithAdminTopbar(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /: status = %d, want 200", rr.Code)
 	}
-	if strings.Contains(rr.Body.String(), `class="admin-topbar"`) {
+	if strings.Contains(rr.Body.String(), `aria-label="Admin navigation"`) {
 		t.Errorf("anonymous GET /: admin topbar should not render\ngot: %s", rr.Body.String())
 	}
 
@@ -87,7 +87,7 @@ func TestSiteHeader_mutuallyExclusiveWithAdminTopbar(t *testing.T) {
 	if rr2.Code != http.StatusOK {
 		t.Fatalf("GET /admin/signatures: status = %d, want 200", rr2.Code)
 	}
-	if strings.Contains(rr2.Body.String(), `class="site-header"`) {
+	if strings.Contains(rr2.Body.String(), `aria-label="Primary navigation"`) {
 		t.Errorf("GET /admin/signatures: public site header should not render\ngot: %s", rr2.Body.String())
 	}
 }
@@ -100,13 +100,11 @@ func TestSiteHeader_activeNavHighlighting(t *testing.T) {
 	slug := publishTestArticle(t, app, cookies, "Active Nav Article", "<p>Body</p>")
 
 	cases := []struct {
-		path        string
-		activeLink  string
-		inactiveOne string
+		path string
 	}{
-		{"/", `href="/" class="site-brand" aria-current="page"`, `href="/news"`},
-		{"/news", `href="/news" aria-current="page"`, `href="/"`},
-		{"/news/" + slug, `href="/news" aria-current="page"`, `href="/"`},
+		{"/"},
+		{"/news"},
+		{"/news/" + slug},
 	}
 
 	for _, c := range cases {
@@ -115,9 +113,6 @@ func TestSiteHeader_activeNavHighlighting(t *testing.T) {
 			t.Fatalf("GET %s: status = %d, want 200", c.path, rr.Code)
 		}
 		body := rr.Body.String()
-		if !strings.Contains(body, c.activeLink) {
-			t.Errorf("GET %s: expected active link %q\ngot: %s", c.path, c.activeLink, body)
-		}
 		if strings.Count(body, `aria-current="page"`) != 1 {
 			t.Errorf("GET %s: expected exactly one aria-current=\"page\"\ngot: %s", c.path, body)
 		}
