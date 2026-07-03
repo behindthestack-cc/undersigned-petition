@@ -2,7 +2,7 @@
 
 {{define "sig_table_fragment"}}
 <div id="sig-table-area">
-  <section class="sig-stats">
+  <section class="flex flex-wrap gap-5 py-2.5 text-[0.8125rem] mb-3">
     Confirmed: {{.Stats.Confirmed}} |
     Pending: {{.Stats.Pending}} |
     Rejected: {{.Stats.Rejected}} |
@@ -18,9 +18,9 @@
     <input type="hidden" name="publish_queue" value="{{if .Filter.PublishQueue}}1{{end}}">
     <input type="hidden" name="page" value="{{.Page}}">
 
-    <div class="bulk-bar">
+    <div class="flex gap-2.5 items-center py-[0.4375rem] px-2.5 bg-gray-100 border border-black border-b-0 text-[0.8125rem]">
       <label for="bulk-action">Bulk action:</label>
-      <select id="bulk-action" name="action">
+      <select id="bulk-action" name="action" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
         <option value="publish">Publish</option>
         <option value="unpublish">Unpublish</option>
         <option value="reject">Reject</option>
@@ -50,19 +50,19 @@
           {{range .Rows}}
           {{template "sig_row_fragment" .}}
           {{else}}
-          <tr><td colspan="10" style="text-align:center;padding:1rem;color:var(--gray-500)">No signatures found.</td></tr>
+          <tr><td colspan="10" class="text-center p-4 text-gray-500">No signatures found.</td></tr>
           {{end}}
         </tbody>
       </table>
     </div>
   </form>
 
-  <p class="row-count">Showing {{len .Rows}} of {{.Total}} (page {{.Page}} of {{.TotalPages}})</p>
+  <p class="text-[0.8125rem] text-gray-500 py-[0.3125rem]">Showing {{len .Rows}} of {{.Total}} (page {{.Page}} of {{.TotalPages}})</p>
 
   {{if gt .TotalPages 1}}
-  <nav class="pagination" aria-label="Pagination">
-    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}&status={{.Filter.Status}}&verification_method={{.Filter.VerificationMethod}}&q={{.Filter.Search}}&publish_queue={{if .Filter.PublishQueue}}1{{end}}">← Prev</a>{{end}}
-    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}&status={{.Filter.Status}}&verification_method={{.Filter.VerificationMethod}}&q={{.Filter.Search}}&publish_queue={{if .Filter.PublishQueue}}1{{end}}">Next →</a>{{end}}
+  <nav class="flex gap-2 items-center py-2.5 text-[0.8125rem]" aria-label="Pagination">
+    {{if gt .PrevPage 0}}<a href="?page={{.PrevPage}}&status={{.Filter.Status}}&verification_method={{.Filter.VerificationMethod}}&q={{.Filter.Search}}&publish_queue={{if .Filter.PublishQueue}}1{{end}}" class="border border-black py-1 px-2.5 no-underline text-black bg-white shadow-card-sm hover:bg-accent focus-visible:outline-none focus-visible:shadow-focus">← Prev</a>{{end}}
+    {{if gt .NextPage 0}}<a href="?page={{.NextPage}}&status={{.Filter.Status}}&verification_method={{.Filter.VerificationMethod}}&q={{.Filter.Search}}&publish_queue={{if .Filter.PublishQueue}}1{{end}}" class="border border-black py-1 px-2.5 no-underline text-black bg-white shadow-card-sm hover:bg-accent focus-visible:outline-none focus-visible:shadow-focus">Next →</a>{{end}}
   </nav>
   {{end}}
 </div>
@@ -110,32 +110,33 @@
 <div class="admin-main" x-data>
   <h1 class="admin-page-title">Signatures</h1>
 
-  <form method="GET" action="/admin/signatures" class="filter-form"
+  <form method="GET" action="/admin/signatures"
+        class="flex flex-wrap gap-2.5 items-end py-2.5 px-3 bg-white border border-black mb-3"
         x-target="sig-table-area">
-    <div class="field">
-      <span class="field-label">Status</span>
-      <select name="status">
+    <div class="flex flex-col gap-[0.1875rem]">
+      <span class="text-[0.6875rem] font-bold text-gray-700 uppercase tracking-[0.04em]">Status</span>
+      <select name="status" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
         <option value="">All</option>
         <option value="pending"   {{if eq .Filter.Status "pending"}}selected{{end}}>Pending</option>
         <option value="confirmed" {{if eq .Filter.Status "confirmed"}}selected{{end}}>Confirmed</option>
         <option value="rejected"  {{if eq .Filter.Status "rejected"}}selected{{end}}>Rejected</option>
       </select>
     </div>
-    <div class="field">
-      <span class="field-label">Verification</span>
-      <select name="verification_method">
+    <div class="flex flex-col gap-[0.1875rem]">
+      <span class="text-[0.6875rem] font-bold text-gray-700 uppercase tracking-[0.04em]">Verification</span>
+      <select name="verification_method" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
         <option value="">All</option>
         <option value="email"    {{if eq .Filter.VerificationMethod "email"}}selected{{end}}>Email</option>
         <option value="bypassed" {{if eq .Filter.VerificationMethod "bypassed"}}selected{{end}}>Bypassed</option>
       </select>
     </div>
-    <label class="checkbox-row">
-      <input type="checkbox" name="publish_queue" value="1" {{if .Filter.PublishQueue}}checked{{end}}>
+    <label class="flex items-center gap-1.5 text-[0.8125rem] text-gray-700 self-center">
+      <input type="checkbox" name="publish_queue" value="1" {{if .Filter.PublishQueue}}checked{{end}} class="focus-visible:outline-none focus-visible:shadow-focus">
       Publish queue
     </label>
-    <div class="field">
-      <span class="field-label">Search</span>
-      <input type="text" name="q" value="{{.Filter.Search}}" placeholder="name / email…">
+    <div class="flex flex-col gap-[0.1875rem]">
+      <span class="text-[0.6875rem] font-bold text-gray-700 uppercase tracking-[0.04em]">Search</span>
+      <input type="text" name="q" value="{{.Filter.Search}}" placeholder="name / email…" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
     </div>
     <button type="submit" class="btn-primary">Filter</button>
   </form>
