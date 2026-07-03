@@ -198,7 +198,9 @@ Tailwind/Alpine AJAX design system · 0009 audited-mutation runner (audit owned 
 public site navigation (global header + server-set ActiveNav) · 0011 interfaces earn their place by
 narrowing · 0012 authenticated/CSRF POST behind a registration-time decorator · 0013 PublicSignature
 projection type (Email can't leak to the public list) · 0014 email-kind vocabulary (typed
-`EmailKind` in `domain`, one enqueue path).
+`EmailKind` in `domain`, one enqueue path) · 0015 utility-first templates + minimal `@apply` core
+(refines 0008: styling moves into templates as Tailwind utilities; tokens in `@theme`;
+buttons/badges/`.article-body` stay).
 
 ## Deferred (decided: later, not unknown)
 
