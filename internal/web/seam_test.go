@@ -170,7 +170,7 @@ func TestSeam_csrfPost_CSRF(t *testing.T) {
 // checkCSRF primitive; the third uses an equivalent inline check because it
 // calls ParseMultipartForm instead of ParseForm.
 //
-// The three exclusions are:
+// The four exclusions are:
 //   1. POST /sign           — honeypot must run before CSRF (Uniform Sign Response, ADR-0007)
 //   2. POST /admin/login    — the authentication step; cannot require an existing session
 //   3. POST /admin/articles — uses ParseMultipartForm, not ParseForm

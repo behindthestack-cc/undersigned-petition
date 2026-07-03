@@ -113,16 +113,15 @@ func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	contentType := r.Header.Get("Content-Type")
+	var parseErr error
 	if strings.HasPrefix(contentType, "multipart/form-data") {
-		if err := r.ParseMultipartForm(10 << 20); err != nil {
-			http.Error(w, "bad request", http.StatusBadRequest)
-			return
-		}
+		parseErr = r.ParseMultipartForm(10 << 20)
 	} else {
-		if err := r.ParseForm(); err != nil {
-			http.Error(w, "bad request", http.StatusBadRequest)
-			return
-		}
+		parseErr = r.ParseForm()
+	}
+	if parseErr != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
 	}
 	if !checkCSRF(w, r) {
 		return
@@ -236,8 +235,7 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 }
 
 func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
+	if _, ok := h.requireAdmin(w, r); !ok {
 		return
 	}
 	if err := r.ParseMultipartForm(10 << 20); err != nil {
@@ -247,8 +245,6 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 	if !checkCSRF(w, r) {
 		return
 	}
-
-	_ = adminEmail
 
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
