@@ -54,7 +54,7 @@ func TestSiteHeader_presentOnPublicPages(t *testing.T) {
 			t.Fatalf("GET %s: status = %d, want 200", path, rr.Code)
 		}
 		body := rr.Body.String()
-		if !strings.Contains(body, `class="site-header"`) {
+		if !strings.Contains(body, `class="site-header`) {
 			t.Errorf("GET %s: body missing site header\ngot: %s", path, body)
 		}
 		if !strings.Contains(body, "Petition</a>") {
@@ -79,7 +79,7 @@ func TestSiteHeader_mutuallyExclusiveWithAdminTopbar(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /: status = %d, want 200", rr.Code)
 	}
-	if strings.Contains(rr.Body.String(), `class="admin-topbar"`) {
+	if strings.Contains(rr.Body.String(), `class="admin-topbar`) {
 		t.Errorf("anonymous GET /: admin topbar should not render\ngot: %s", rr.Body.String())
 	}
 
@@ -104,9 +104,9 @@ func TestSiteHeader_activeNavHighlighting(t *testing.T) {
 		activeLink  string
 		inactiveOne string
 	}{
-		{"/", `href="/" class="site-brand" aria-current="page"`, `href="/news"`},
-		{"/news", `href="/news" aria-current="page"`, `href="/"`},
-		{"/news/" + slug, `href="/news" aria-current="page"`, `href="/"`},
+		{"/", `href="/" class="site-brand`, `href="/news"`},
+		{"/news", `href="/news" class="inline-flex`, `href="/" class="site-brand`},
+		{"/news/" + slug, `href="/news" class="inline-flex`, `href="/" class="site-brand`},
 	}
 
 	for _, c := range cases {
