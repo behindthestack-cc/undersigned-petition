@@ -71,14 +71,6 @@ func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigI
 		return 0, err
 	}
 
-	payload, err := json.Marshal(ConfirmationPayload{
-		Token:           input.PlainToken,
-		WithdrawalToken: input.PlainWithdrawalToken,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("marshal email payload: %w", err)
-	}
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
@@ -129,13 +121,11 @@ func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigI
 		}
 	}
 
-	_, err = tx.Exec(`
-		INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt)
-		VALUES ('confirmation', ?, ?, 0, ?)`,
-		input.Email, string(payload), input.CreatedAt,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("insert email job: %w", err)
+	if err := enqueueConfirmation(tx, input.Email, ConfirmationPayload{
+		Token:           input.PlainToken,
+		WithdrawalToken: input.PlainWithdrawalToken,
+	}, input.CreatedAt); err != nil {
+		return 0, err
 	}
 
 	return sigID, tx.Commit()
@@ -338,11 +328,6 @@ func (s *PetitionStore) ConfirmSignature(sigID int64, tokenHash string, now time
 // ReissueConfirmation inserts a new confirmation token and email job for a signature.
 // Used when the original token was expired.
 func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, now time.Time) error {
-	payload, err := json.Marshal(ConfirmationPayload{Token: newPlainToken})
-	if err != nil {
-		return fmt.Errorf("marshal email payload: %w", err)
-	}
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -356,11 +341,8 @@ func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, ne
 		return fmt.Errorf("insert new confirmation token: %w", err)
 	}
 
-	if _, err = tx.Exec(
-		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES ('confirmation', ?, ?, 0, ?)`,
-		email, string(payload), now,
-	); err != nil {
-		return fmt.Errorf("insert email job for reissue: %w", err)
+	if err := enqueueConfirmation(tx, email, ConfirmationPayload{Token: newPlainToken}, now); err != nil {
+		return err
 	}
 
 	return tx.Commit()
@@ -414,11 +396,6 @@ func upsertSuppression(tx *sql.Tx, email, kind string, now time.Time) error {
 // ResendPendingConfirmation atomically checks suppression, generates a new confirmation token,
 // inserts it and an email job, and updates notice_suppression. Returns true if the email was sent.
 func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error) {
-	payload, err := json.Marshal(ConfirmationPayload{Token: newPlainToken})
-	if err != nil {
-		return false, fmt.Errorf("marshal confirmation payload: %w", err)
-	}
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return false, err
@@ -440,11 +417,8 @@ func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHa
 		return false, fmt.Errorf("insert confirmation token (resend): %w", err)
 	}
 
-	if _, err = tx.Exec(
-		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES ('confirmation', ?, ?, 0, ?)`,
-		email, string(payload), now,
-	); err != nil {
-		return false, fmt.Errorf("insert email job (resend): %w", err)
+	if err := enqueueConfirmation(tx, email, ConfirmationPayload{Token: newPlainToken}, now); err != nil {
+		return false, err
 	}
 
 	if err := upsertSuppression(tx, email, "confirmation_resend", now); err != nil {
@@ -471,11 +445,8 @@ func (s *PetitionStore) EnqueueNoticeSuppressed(email, kind string, cooldownSinc
 		return false, tx.Commit()
 	}
 
-	if _, err = tx.Exec(
-		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES (?, ?, '{}', 0, ?)`,
-		kind, email, now,
-	); err != nil {
-		return false, fmt.Errorf("insert notice email job: %w", err)
+	if err := enqueueNotice(tx, kind, email, now); err != nil {
+		return false, err
 	}
 
 	if err := upsertSuppression(tx, email, kind, now); err != nil {
@@ -490,4 +461,33 @@ func nullableString(s string) interface{} {
 		return nil
 	}
 	return s
+}
+
+func enqueueEmailJob(tx *sql.Tx, kind string, address string, payload string, now time.Time) error {
+	_, err := tx.Exec(
+		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES (?, ?, ?, 0, ?)`,
+		kind, address, payload, now,
+	)
+	if err != nil {
+		return fmt.Errorf("insert email job: %w", err)
+	}
+	return nil
+}
+
+func enqueueConfirmation(tx *sql.Tx, address string, p ConfirmationPayload, now time.Time) error {
+	payload, err := json.Marshal(p)
+	if err != nil {
+		return fmt.Errorf("marshal confirmation payload: %w", err)
+	}
+	if err := enqueueEmailJob(tx, "confirmation", address, string(payload), now); err != nil {
+		return fmt.Errorf("enqueue confirmation: %w", err)
+	}
+	return nil
+}
+
+func enqueueNotice(tx *sql.Tx, kind string, address string, now time.Time) error {
+	if err := enqueueEmailJob(tx, kind, address, "{}", now); err != nil {
+		return fmt.Errorf("enqueue notice: %w", err)
+	}
+	return nil
 }

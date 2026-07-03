@@ -15,7 +15,6 @@ import (
 	"petition/internal/domain"
 	"petition/internal/ratelimit"
 	"petition/internal/service"
-	"petition/internal/store"
 )
 
 // RateLimitConfig holds per-endpoint rate limit parameters.
@@ -197,7 +196,7 @@ type publicPageData struct {
 	Open            bool
 	CSRFToken       string
 	Submitted       bool
-	Names           []store.PublishedName
+	Names           []domain.PublicSignature
 	NamesTotal      int
 	NamesPage       int
 	NamesPrevPage   int

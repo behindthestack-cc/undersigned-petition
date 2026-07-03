@@ -13,7 +13,7 @@ type moderationStore interface {
 	UnpublishSignature(sigID int64, actor string, now time.Time) error
 	RejectSignature(sigID int64, actor string, now time.Time) error
 	UnrejectSignature(sigID int64, actor string, now time.Time) error
-	ListPublishedNames(page, perPage int) ([]store.PublishedName, int, error)
+	ListPublishedNames(page, perPage int) ([]domain.PublicSignature, int, error)
 }
 
 // ModerationService exposes admin moderation actions on individual signatures.
@@ -42,7 +42,7 @@ func (s *ModerationService) Unreject(sigID int64, actor string) error {
 	return s.store.UnrejectSignature(sigID, actor, s.clock.Now())
 }
 
-func (s *ModerationService) ListPublishedNames(page, perPage int) ([]store.PublishedName, int, error) {
+func (s *ModerationService) ListPublishedNames(page, perPage int) ([]domain.PublicSignature, int, error) {
 	return s.store.ListPublishedNames(page, perPage)
 }
 

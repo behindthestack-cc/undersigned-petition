@@ -5,18 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"petition/internal/domain"
 )
 
 var ErrNoConsent = errors.New("signature lacks publish consent")
 var ErrSigNotFound = errors.New("signature not found")
-
-// PublishedName is a row in the public names list.
-type PublishedName struct {
-	Name       string
-	Country    string
-	Profession string
-	Comment    string
-}
 
 // PublishSignature sets published=1 iff publish_consent=1 and writes an audit entry.
 func (s *PetitionStore) PublishSignature(sigID int64, actor string, now time.Time) error {
@@ -140,7 +134,7 @@ func (s *PetitionStore) UnrejectSignature(sigID int64, actor string, now time.Ti
 }
 
 // ListPublishedNames returns the paginated public names list (consent + published + confirmed).
-func (s *PetitionStore) ListPublishedNames(page, perPage int) ([]PublishedName, int, error) {
+func (s *PetitionStore) ListPublishedNames(page, perPage int) ([]domain.PublicSignature, int, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -165,9 +159,9 @@ func (s *PetitionStore) ListPublishedNames(page, perPage int) ([]PublishedName, 
 	}
 	defer rows.Close()
 
-	var names []PublishedName
+	var names []domain.PublicSignature
 	for rows.Next() {
-		var n PublishedName
+		var n domain.PublicSignature
 		if err := rows.Scan(&n.Name, &n.Country, &n.Profession, &n.Comment); err != nil {
 			return nil, 0, fmt.Errorf("scan published name: %w", err)
 		}

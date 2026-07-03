@@ -31,53 +31,38 @@ func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string) sigRowData
 }
 
 func (h *Handler) registerModerationRoutes() {
-	h.mux.HandleFunc("POST /admin/signatures/{id}/publish", h.adminPublish)
-	h.mux.HandleFunc("POST /admin/signatures/{id}/unpublish", h.adminUnpublish)
-	h.mux.HandleFunc("POST /admin/signatures/{id}/reject", h.adminReject)
-	h.mux.HandleFunc("POST /admin/signatures/{id}/unreject", h.adminUnreject)
-	h.mux.HandleFunc("POST /admin/signatures/bulk", h.adminBulkAction)
+	h.mux.HandleFunc("POST /admin/signatures/{id}/publish", h.adminPost(h.adminPublish))
+	h.mux.HandleFunc("POST /admin/signatures/{id}/unpublish", h.adminPost(h.adminUnpublish))
+	h.mux.HandleFunc("POST /admin/signatures/{id}/reject", h.adminPost(h.adminReject))
+	h.mux.HandleFunc("POST /admin/signatures/{id}/unreject", h.adminPost(h.adminUnreject))
+	h.mux.HandleFunc("POST /admin/signatures/bulk", h.adminPost(h.adminBulkAction))
 }
 
-func (h *Handler) adminPublish(w http.ResponseWriter, r *http.Request) {
-	h.adminModerationAction(w, r, func(sigID int64, actor string) error {
+func (h *Handler) adminPublish(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	h.adminModerationAction(w, r, adminEmail, func(sigID int64, actor string) error {
 		return h.moderation.Publish(sigID, actor)
 	})
 }
 
-func (h *Handler) adminUnpublish(w http.ResponseWriter, r *http.Request) {
-	h.adminModerationAction(w, r, func(sigID int64, actor string) error {
+func (h *Handler) adminUnpublish(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	h.adminModerationAction(w, r, adminEmail, func(sigID int64, actor string) error {
 		return h.moderation.Unpublish(sigID, actor)
 	})
 }
 
-func (h *Handler) adminReject(w http.ResponseWriter, r *http.Request) {
-	h.adminModerationAction(w, r, func(sigID int64, actor string) error {
+func (h *Handler) adminReject(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	h.adminModerationAction(w, r, adminEmail, func(sigID int64, actor string) error {
 		return h.moderation.Reject(sigID, actor)
 	})
 }
 
-func (h *Handler) adminUnreject(w http.ResponseWriter, r *http.Request) {
-	h.adminModerationAction(w, r, func(sigID int64, actor string) error {
+func (h *Handler) adminUnreject(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	h.adminModerationAction(w, r, adminEmail, func(sigID int64, actor string) error {
 		return h.moderation.Unreject(sigID, actor)
 	})
 }
 
-func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
+func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	f := bulkActionFilter(r)
 
 	action := r.FormValue("action")
@@ -172,24 +157,7 @@ func filterRedirectQuery(f store.SignatureFilter) string {
 	return "?" + q.Encode()
 }
 
-// adminModerationAction is the shared body for all single-signature moderation POSTs.
-func (h *Handler) adminModerationAction(w http.ResponseWriter, r *http.Request, action func(int64, string) error) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
+func (h *Handler) adminModerationAction(w http.ResponseWriter, r *http.Request, adminEmail string, action func(int64, string) error) {
 	idStr := r.PathValue("id")
 	sigID, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil || sigID <= 0 {

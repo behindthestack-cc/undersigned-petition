@@ -46,6 +46,16 @@ type Signature struct {
 	CreatedAt          time.Time
 }
 
+// PublicSignature is the projection of a Signature shown on the public names list.
+// It deliberately has no Email field — Email is never public (CONTEXT.md).
+// See ADR-0013.
+type PublicSignature struct {
+	Name       string
+	Country    string
+	Profession string
+	Comment    string
+}
+
 type Clock interface {
 	Now() time.Time
 }
