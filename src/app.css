@@ -43,7 +43,7 @@
   .btn-logout:hover { @apply border-[#aaa] text-white; }
   .btn-logout:focus-visible { @apply outline-none shadow-focus; }
 
-  /* Admin page content */
+  /* ── ADMIN PAGE ────────────────────────────────────────────────────────────── */
   .admin-main {
     padding: 1.25rem 1.5rem;
   }
@@ -143,7 +143,6 @@
   .sig-table a { color: #1d4ed8; font-weight: 600; }
   .sig-table a:hover { text-decoration: underline; }
 
-  /* Status badges */
   .badge {
     @apply inline-block py-[0.0625rem] px-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] border border-current leading-[1.4];
   }
@@ -180,7 +179,7 @@
     transition: box-shadow 0.1s, transform 0.1s;
   }
 
-  .btn-sign:hover { @apply shadow-none translate-x-[3px] translate-y-[3px]; }
+  .btn-sign:hover,
   .btn-sign:active { @apply shadow-none translate-x-[3px] translate-y-[3px]; }
   .btn-sign:focus-visible { @apply outline-none shadow-focus; }
 

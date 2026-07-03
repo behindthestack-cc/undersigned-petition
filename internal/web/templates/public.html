@@ -9,7 +9,7 @@
     <p>Thank you! Please check your email to confirm your signature.</p>
   </section>
   {{else}}
-  <section class="sign-form border border-black bg-white p-6 shadow-card">
+  <section class="border border-black bg-white p-6 shadow-card">
     {{if .SignError}}<p role="alert" class="text-red-700 text-sm font-semibold py-2 px-3 border border-red-700 bg-red-50 mb-4">{{.SignError}}</p>{{end}}
     <form method="POST" action="/sign">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
@@ -101,7 +101,7 @@
 {{end}}
 {{define "content"}}
   <div class="bg-stone-50 min-h-screen">
-    <div class="max-w-[var(--content-width)] mx-auto py-10 px-5 max-[480px]:py-5 max-[480px]:px-4 flex flex-col gap-8 max-[480px]:gap-6">
+    <div class="max-w-2xl mx-auto py-10 px-5 max-[480px]:py-5 max-[480px]:px-4 flex flex-col gap-8 max-[480px]:gap-6">
       <article class="text-[1.0625rem] leading-[1.75] text-stone-900 [&_p]:m-0">
         <p>{{.Body}}</p>
       </article>
