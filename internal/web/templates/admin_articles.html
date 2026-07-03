@@ -2,7 +2,7 @@
 {{define "content"}}
 <div class="admin-main">
   <h1 class="admin-page-title">Articles</h1>
-  <p style="margin-bottom:0.75rem"><a href="/admin/articles/new" class="btn-primary">New Article</a></p>
+  <p class="mb-3"><a href="/admin/articles/new" class="btn-primary">New Article</a></p>
 
   {{if .Articles}}
   <div class="sig-table-wrap">
@@ -21,7 +21,7 @@
         <tr>
           <td>{{.Title}}</td>
           <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
-          <td>{{if .Slug}}<a href="/news/{{.Slug}}">{{.Slug}}</a>{{else}}<span style="color:var(--gray-500)">—</span>{{end}}</td>
+          <td>{{if .Slug}}<a href="/news/{{.Slug}}">{{.Slug}}</a>{{else}}<span class="text-gray-500">—</span>{{end}}</td>
           <td>{{.CreatedAt.Format "2006-01-02"}}</td>
           <td><a href="/admin/articles/{{.ID}}/edit">Edit</a></td>
         </tr>
@@ -30,7 +30,7 @@
     </table>
   </div>
   {{else}}
-  <p style="color:var(--gray-500);font-size:0.875rem">No articles yet.</p>
+  <p class="text-gray-500 text-sm">No articles yet.</p>
   {{end}}
 </div>
 {{end}}

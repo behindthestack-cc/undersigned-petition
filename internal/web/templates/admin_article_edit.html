@@ -4,27 +4,27 @@
   <h1 class="admin-page-title">{{if .Article}}Edit Article{{else}}New Article{{end}}</h1>
 
   {{if .Saved}}
-  <p style="color:#166534;font-size:0.875rem;margin-bottom:0.75rem" class="save-confirmation">Saved.</p>
+  <p class="text-[#166534] text-sm mb-3 save-confirmation">Saved.</p>
   {{end}}
 
   {{if .Article}}
-  <p style="font-size:0.875rem;margin-bottom:0.75rem">
+  <p class="text-sm mb-3">
     Status: <span class="badge badge-{{.Article.Status}}">{{.Article.Status}}</span>
     {{if .Article.Slug}} — <a href="/news/{{.Article.Slug}}">View: /news/{{.Article.Slug}}</a>{{end}}
   </p>
   {{end}}
 
-  <div class="detail-card" style="max-width:680px;margin-bottom:1.25rem">
+  <div class="bg-white border border-black shadow-card p-5 max-w-[680px] mb-5">
     <!-- Save form -->
     <form method="POST" action="{{if .Article}}/admin/articles/{{.Article.ID}}{{else}}/admin/articles{{end}}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <div class="form-group">
-        <label for="title">Title</label>
-        <input type="text" id="title" name="title" required value="{{if .Article}}{{.Article.Title}}{{end}}" style="width:100%;border:1px solid #aaa;padding:0.5rem;font-size:0.875rem;font-family:inherit">
+      <div class="form-field">
+        <label class="form-label" for="title">Title</label>
+        <input type="text" id="title" name="title" required value="{{if .Article}}{{.Article.Title}}{{end}}" class="w-full border border-[#aaa] p-2 text-sm font-[inherit]">
       </div>
-      <div class="form-group">
-        <label for="body">Content (HTML)</label>
-        <div id="editor-toolbar" style="border:1px solid #aaa;border-bottom:none;padding:4px;background:var(--gray-100)">
+      <div class="form-field">
+        <label class="form-label" for="body">Content (HTML)</label>
+        <div id="editor-toolbar" class="border border-[#aaa] border-b-0 p-1 bg-gray-100">
           <button type="button" onclick="document.execCommand('bold')"><strong>B</strong></button>
           <button type="button" onclick="document.execCommand('italic')"><em>I</em></button>
           <button type="button" onclick="document.execCommand('insertUnorderedList')">• List</button>
@@ -32,10 +32,10 @@
         </div>
         <div id="editor"
              contenteditable="true"
-             style="border:1px solid #aaa;min-height:200px;padding:8px;width:100%;font-size:0.875rem;font-family:inherit">
+             class="border border-[#aaa] min-h-[200px] p-2 w-full text-sm font-[inherit]">
           {{if .Article}}{{.Article.Body}}{{end}}
         </div>
-        <textarea id="body" name="body" style="display:none">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
+        <textarea id="body" name="body" class="hidden">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
       </div>
       {{if not .Article}}
       <div class="form-group">
@@ -48,7 +48,7 @@
   </div>
 
   {{if .Article}}
-  <div class="action-group" style="margin-bottom:1rem">
+  <div class="flex gap-2 items-center flex-wrap mb-4">
     <!-- Publish form -->
     <form method="POST" action="/admin/articles/{{.Article.ID}}/publish">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
@@ -59,15 +59,15 @@
   </div>
 
   <!-- Image upload form -->
-  <div class="detail-card" style="max-width:500px">
+  <div class="bg-white border border-black shadow-card p-5 max-w-[500px]">
     <form method="POST" action="/admin/articles/{{.Article.ID}}/image" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <div class="form-group">
-        <label for="image">Featured image:</label>
+      <div class="form-field">
+        <label class="form-label" for="image">Featured image:</label>
         <input type="file" id="image" name="image" accept="image/*">
       </div>
       {{if .Article.ImagePath}}
-      <p style="margin:0 0 0.5rem"><img src="{{.Article.ImagePath}}" alt="" style="max-width:200px;display:block;border:var(--border)"></p>
+      <p class="m-0 mb-2"><img src="{{.Article.ImagePath}}" alt="" class="max-w-[200px] block border border-black"></p>
       {{end}}
       <button type="submit" class="btn">Upload image</button>
     </form>

@@ -3,23 +3,23 @@
 <div class="admin-main">
   <h1 class="admin-page-title">Purge PII</h1>
 
-  <div class="detail-card" style="max-width:560px">
-    <p style="font-size:0.875rem"><strong>Warning: This action is irreversible.</strong> It permanently deletes all personal information
+  <div class="bg-white border border-black shadow-card p-5 max-w-[560px]">
+    <p class="text-sm"><strong>Warning: This action is irreversible.</strong> It permanently deletes all personal information
     (name, email, country, profession, comment) from every signature. A Tombstone is kept per signature so
     totals remain accurate. The action is recorded in the Audit Log.</p>
 
     {{if .Error}}
-    <p style="color:#991b1b;background:#fee2e2;border:1px solid #fca5a5;padding:0.5rem 0.75rem;font-size:0.875rem">{{.Error}}</p>
+    <p class="text-[#991b1b] bg-[#fee2e2] border border-[#fca5a5] py-2 px-3 text-sm">{{.Error}}</p>
     {{end}}
 
     <form method="POST" action="/admin/purge">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <p style="font-size:0.875rem">
+      <p class="text-sm">
         To confirm, type exactly: <code>{{.ConfirmPhrase}}</code>
       </p>
-      <div class="form-group">
-        <label for="confirm_phrase">Confirmation phrase:</label>
-        <input type="text" id="confirm_phrase" name="confirm_phrase" size="40" autocomplete="off" spellcheck="false">
+      <div class="form-field">
+        <label class="form-label" for="confirm_phrase">Confirmation phrase:</label>
+        <input type="text" id="confirm_phrase" name="confirm_phrase" size="40" autocomplete="off" spellcheck="false" class="w-full border border-[#aaa] p-2 text-sm font-[inherit]">
       </div>
       <button type="submit" class="btn-danger">Purge all PII</button>
     </form>

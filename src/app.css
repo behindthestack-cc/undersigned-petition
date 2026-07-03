@@ -60,16 +60,17 @@
     color: var(--gray-900);
   }
 
-  /* Section headings within admin pages */
+  /* ── ADMIN SHARED ─────────────────────────────────────────────────────────── */
   .section-heading {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--gray-700);
-    margin: 1.25rem 0 0.5rem;
-    padding-bottom: 0.25rem;
-    border-bottom: 1px solid var(--gray-200);
+    @apply text-[0.8125rem] font-bold uppercase tracking-[0.06em] text-gray-700 mt-0 mb-2 pb-1 border-b border-gray-200;
+  }
+
+  .form-label {
+    @apply block text-xs font-bold mb-1 text-gray-700 uppercase tracking-[0.04em];
+  }
+
+  .form-field {
+    @apply mb-[0.875rem];
   }
 
   /* ── ADMIN BUTTONS ────────────────────────────────────────────────────────── */
@@ -157,6 +158,54 @@
   .badge-rejected   { @apply text-[#991b1b] bg-[#fee2e2]; }
   .badge-withdrawn  { @apply text-[#374151] bg-gray-100; }
   .badge-bypassed   { @apply text-[#6b21a8] bg-[#f3e8ff]; }
+
+  /* Pagination */
+  .pagination {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.625rem 0;
+    font-size: 0.8125rem;
+  }
+
+  .pagination a {
+    border: var(--border);
+    padding: 0.25rem 0.625rem;
+    text-decoration: none;
+    color: var(--black);
+    background: var(--white);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .pagination a:hover  { background: var(--accent); }
+  .pagination a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+  /* Row count */
+  .row-count {
+    font-size: 0.8125rem;
+    color: var(--gray-500);
+    padding: 0.3125rem 0;
+  }
+
+  /* ── SIGNATURE DETAIL TABLE ───────────────────────────────────────────────── */
+  .detail-th {
+    @apply text-left py-1.5 pr-3 pl-0 font-semibold text-gray-700 w-[140px] align-top text-xs uppercase tracking-[0.04em] whitespace-nowrap;
+  }
+
+  .detail-td {
+    @apply py-1.5 px-0 border-b border-gray-200 text-gray-900 break-words;
+  }
+
+  .detail-td:last-child { @apply border-b-0; }
+
+  /* ── AUDIT HISTORY TABLE ──────────────────────────────────────────────────── */
+  .audit-th {
+    @apply text-left py-1 px-2 bg-gray-100 border border-gray-200 text-[0.6875rem] font-bold uppercase tracking-[0.04em];
+  }
+
+  .audit-td {
+    @apply py-1 px-2 border border-gray-200 text-gray-700;
+  }
 
   /* ── SIGNATURE DETAIL ─────────────────────────────────────────────────────── */
   .detail-card {
