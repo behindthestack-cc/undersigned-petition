@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"petition/internal/domain"
 	"petition/internal/store"
 )
 
@@ -107,8 +108,8 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	title := r.FormValue("title")
 	body := r.FormValue("body")
-	if title == "" {
-		http.Error(w, "title is required", http.StatusUnprocessableEntity)
+	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
+		http.Error(w, errMsg, code)
 		return
 	}
 
@@ -157,8 +158,8 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 
 	title := r.FormValue("title")
 	body := r.FormValue("body")
-	if title == "" {
-		http.Error(w, "title is required", http.StatusUnprocessableEntity)
+	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
+		http.Error(w, errMsg, code)
 		return
 	}
 
@@ -181,6 +182,20 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
+		return
+	}
+
+	a, err := h.articles.GetByID(id)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if a == nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if !domain.BodyHasVisibleText(a.Body) {
+		http.Error(w, "cannot publish article with empty body", http.StatusUnprocessableEntity)
 		return
 	}
 
@@ -307,6 +322,16 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 // --- helpers ---
+
+func (h *Handler) validateArticleForm(title, body string) (errMsg string, code int) {
+	if title == "" {
+		return "title is required", http.StatusUnprocessableEntity
+	}
+	if !domain.BodyHasVisibleText(body) {
+		return "body must have visible text", http.StatusUnprocessableEntity
+	}
+	return "", 0
+}
 
 func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	idStr := r.PathValue("id")

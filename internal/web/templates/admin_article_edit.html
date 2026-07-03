@@ -70,12 +70,17 @@
 </div>
 
 <script>
-  // Sync contenteditable to hidden textarea before form submit
   var editor = document.getElementById('editor');
   var textarea = document.getElementById('body');
   if (editor && textarea) {
     editor.innerHTML = textarea.value;
-    document.querySelector('form').addEventListener('submit', function() {
+    var saveForm = textarea.closest('form');
+    if (saveForm) {
+      saveForm.addEventListener('submit', function() {
+        textarea.value = editor.innerHTML;
+      });
+    }
+    editor.addEventListener('blur', function() {
       textarea.value = editor.innerHTML;
     });
   }
