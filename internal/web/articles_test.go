@@ -393,3 +393,121 @@ func TestArticles_adminListPage(t *testing.T) {
 		t.Errorf("admin articles page missing 'Listed Article'\ngot: %s", rr.Body.String())
 	}
 }
+
+func TestArticles_createEmptyBodyRejected(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"empty_string", ""},
+		{"whitespace_only", "   "},
+		{"br_tag", "<br>"},
+		{"nbsp_entity", "&nbsp;"},
+		{"empty_div", "<div></div>"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+			rr := postForm(app, "/admin/articles", url.Values{
+				"csrf_token": {csrfToken},
+				"title":      {"Empty Body Test"},
+				"body":       {tt.body},
+			}, allCookies)
+			if rr.Code != http.StatusUnprocessableEntity {
+				t.Errorf("POST /admin/articles with body=%q: status = %d, want 422\nbody: %s", tt.body, rr.Code, rr.Body.String())
+			}
+		})
+	}
+
+	var count int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'Empty Body Test'`).Scan(&count) //nolint:errcheck
+	if count != 0 {
+		t.Errorf("empty-body create wrote %d rows, want 0", count)
+	}
+}
+
+func TestArticles_saveEmptyBodyRejected(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Save Empty Test"},
+		"body":       {"<p>Original content</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Save Empty Test'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Save Empty Test"},
+		"body":       {"   "},
+	}, allCookies)
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Errorf("POST /admin/articles/%d with whitespace body: status = %d, want 422\nbody: %s", id, rr.Code, rr.Body.String())
+	}
+
+	var storedBody string
+	app.DB.QueryRow(`SELECT body FROM articles WHERE id = ?`, id).Scan(&storedBody) //nolint:errcheck
+	if storedBody != "<p>Original content</p>" {
+		t.Errorf("body changed after rejected save: got %q, want %q", storedBody, "<p>Original content</p>")
+	}
+}
+
+func TestArticles_publishEmptyBodyRejected(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	var id int64
+	res, err := app.DB.Exec("INSERT INTO articles (title, body, status, created_at) VALUES ('Empty Publish', '', 'draft', ?)", app.Clock.Now())
+	if err != nil {
+		t.Fatalf("seed empty article: %v", err)
+	}
+	id, _ = res.LastInsertId()
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+	}, allCookies)
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Errorf("publish with empty stored body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	var status string
+	app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status) //nolint:errcheck
+	if status != "draft" {
+		t.Errorf("publish rejected but status changed to %q, want 'draft'", status)
+	}
+}
+
+func TestArticles_scriptOnlyBodyIsEmpty(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Script Only Test"},
+		"body":       {"<script>alert(1)</script>"},
+	}, allCookies)
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Errorf("script-only body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	var count int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'Script Only Test'`).Scan(&count) //nolint:errcheck
+	if count != 0 {
+		t.Errorf("script-only body create wrote %d rows, want 0", count)
+	}
+}

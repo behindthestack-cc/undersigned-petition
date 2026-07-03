@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"petition/internal/domain"
 	"petition/internal/store"
 )
 
@@ -111,6 +112,10 @@ func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adm
 		http.Error(w, "title is required", http.StatusUnprocessableEntity)
 		return
 	}
+	if !domain.BodyHasVisibleText(body) {
+		http.Error(w, "body must have visible text", http.StatusUnprocessableEntity)
+		return
+	}
 
 	id, err := h.articles.Create(title, body, adminEmail)
 	if err != nil {
@@ -161,6 +166,10 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 		http.Error(w, "title is required", http.StatusUnprocessableEntity)
 		return
 	}
+	if !domain.BodyHasVisibleText(body) {
+		http.Error(w, "body must have visible text", http.StatusUnprocessableEntity)
+		return
+	}
 
 	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -181,6 +190,20 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
+		return
+	}
+
+	a, err := h.articles.GetByID(id)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if a == nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if !domain.BodyHasVisibleText(a.Body) {
+		http.Error(w, "cannot publish article with empty body", http.StatusUnprocessableEntity)
 		return
 	}
 
