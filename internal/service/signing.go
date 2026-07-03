@@ -12,7 +12,6 @@ import (
 const NoticeCooldown = 24 * time.Hour
 
 type signingStore interface {
-	CurrentPetitionIDs() (petitionID, versionID int64, err error)
 	CreateSignaturePending(input store.CreateSignatureInput) (sigID int64, err error)
 	CreateSignatureBypassed(input store.CreateSignatureInput) (sigID int64, err error)
 	FindSignatureByEmail(email string) (*store.SignatureSummary, error)
