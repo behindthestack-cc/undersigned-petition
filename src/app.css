@@ -131,7 +131,7 @@
   .admin-topbar-meta form { margin: 0; }
 
   .btn-logout {
-    @apply bg-transparent border border-[#555] text-[#ccc] py-1 px-2.5 cursor-pointer text-xs font-[inherit];
+    @apply bg-transparent border border-[#555] text-[#ccc] py-1 px-2.5 cursor-pointer text-xs leading-normal font-[inherit];
   }
 
   .btn-logout:hover { @apply border-[#aaa] text-white; }
@@ -754,7 +754,8 @@
 
   /* Primary sign button — accent fill + soft shadow (key element) */
   .btn-sign {
-    @apply block w-full py-[0.875rem] px-6 bg-accent text-black text-base font-bold border border-black shadow-card cursor-pointer font-[inherit] text-center transition-shadow transition-transform duration-100;
+    @apply block w-full py-[0.875rem] px-6 bg-accent text-black text-base font-bold border border-black shadow-card cursor-pointer font-[inherit] text-center;
+    transition: box-shadow 0.1s, transform 0.1s;
   }
 
   .btn-sign:hover { @apply shadow-none translate-x-[3px] translate-y-[3px]; }
