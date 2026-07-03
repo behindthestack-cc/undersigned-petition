@@ -12,16 +12,16 @@
     </ul>
   </nav>
 
-  <section class="bypass-section" style="margin-top:1.25rem">
-    <h2 class="section-heading" style="margin-top:0">Verification Bypass</h2>
+  <section class="border-2 border-black p-4 bg-white shadow-card max-w-[480px] mt-5">
+    <h2 class="text-[0.8125rem] font-bold uppercase tracking-[0.06em] text-gray-700 mt-0 mb-2 pb-1 border-b border-gray-200">Verification Bypass</h2>
     {{if .BypassActive}}
-      <p>Status: <span class="bypass-on-badge">ON</span> — new signatures skip email verification</p>
+      <p>Status: <span class="inline-block bg-accent text-black font-black py-[0.1875rem] px-2 border border-black text-[0.8125rem]">ON</span> — new signatures skip email verification</p>
       <form method="POST" action="/admin/bypass/disable">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <button type="submit" class="btn">Turn OFF bypass</button>
       </form>
     {{else}}
-      <p>Status: <span class="bypass-off-badge">OFF</span> (default)</p>
+      <p>Status: <span class="inline-block bg-[#d1fae5] text-[#166534] font-bold py-[0.1875rem] px-2 border border-[#166534] text-[0.8125rem]">OFF</span> (default)</p>
       <form method="POST" action="/admin/bypass/enable">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <button type="submit" class="btn-primary">Turn ON bypass</button>
