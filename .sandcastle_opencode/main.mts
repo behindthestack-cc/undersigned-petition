@@ -79,7 +79,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     maxIterations: 1,
     // Opus for planning: dependency analysis benefits from deeper reasoning.
     agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro"),
-    promptFile: "./.sandcastle_opencode_opencode/plan-prompt.md",
+    promptFile: "./.sandcastle_opencode/plan-prompt.md",
     // Extract and validate the <plan> JSON into a typed object. Throws
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
     // validation fails — which aborts the loop.
@@ -126,7 +126,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           name: "implementer",
           maxIterations: 100,
           agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash"),
-          promptFile: "./.sandcastle_opencode_opencode/implement-prompt.md",
+          promptFile: "./.sandcastle_opencode/implement-prompt.md",
           promptArgs: {
             TASK_ID: issue.id,
             ISSUE_TITLE: issue.title,
@@ -140,7 +140,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
             name: "reviewer",
             maxIterations: 1,
             agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash"),
-            promptFile: "./.sandcastle_opencode_opencode/review-prompt.md",
+            promptFile: "./.sandcastle_opencode/review-prompt.md",
             promptArgs: {
               BRANCH: issue.branch,
             },

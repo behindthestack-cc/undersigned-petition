@@ -13,3 +13,4 @@ node_modules
 # Local tool settings
 /.claude/
 /.idea/
+.DS_Store
