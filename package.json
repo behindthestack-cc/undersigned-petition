@@ -1,11 +1,12 @@
 {
   "devDependencies": {
     "@ai-hero/sandcastle": "^0.12.0",
+    "@tailwindcss/cli": "^4.3.2",
     "tailwindcss": "^4.0.0"
   },
   "scripts": {
-    "build:css": "npx tailwindcss -i ./src/app.css -o ./internal/web/static/css/app.css --minify",
-    "watch:css": "npx tailwindcss -i ./src/app.css -o ./internal/web/static/css/app.css --watch",
+    "build:css": "npx @tailwindcss/cli -i ./src/app.css -o ./internal/web/static/css/app.css --minify",
+    "watch:css": "npx @tailwindcss/cli -i ./src/app.css -o ./internal/web/static/css/app.css --watch",
     "sandcastle_claude": "ln -sfn .sandcastle_claude .sandcastle && npx @ai-hero/sandcastle docker build-image  && npx tsx .sandcastle/main.mts",
     "sandcastle_opencode": "ln -sfn .sandcastle_opencode .sandcastle && npx @ai-hero/sandcastle docker build-image  && npx tsx .sandcastle/main.mts"
   },
