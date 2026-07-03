@@ -13,7 +13,6 @@ repeated by hand**, not owned by a deep module.
 
 | # | Handoff | Strength |
 |---|---------|----------|
-| 3 | [Collapse shallow admin pass-through & triple interfaces](03-admin-passthrough-interfaces.md) | Worth exploring |
 | 4 | [Authenticated CSRF-checked POST seam](04-authenticated-post-seam.md) | Worth exploring |
 | 5 | [Stop store schema leaking into web](05-store-schema-leak.md) | Strong |
 | 6 | [One home for email-job "kind" vocabulary](06-email-job-kind-vocabulary.md) | Worth exploring |

@@ -74,7 +74,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     maxIterations: 1,
     // Opus for planning: dependency analysis benefits from deeper reasoning.
     agent: sandcastle.claudeCode("claude-sonnet-5"),
-    promptFile: "./.sandcastle/plan-prompt.md",
+    promptFile: "./.sandcastle_claude/plan-prompt.md",
     // Extract and validate the <plan> JSON into a typed object. Throws
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
     // validation fails — which aborts the loop.
@@ -118,7 +118,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         maxIterations: 100,
         // Sonnet for execution: fast and capable enough for typical issue work.
         agent: sandcastle.claudeCode("claude-sonnet-5"),
-        promptFile: "./.sandcastle/implement-prompt.md",
+        promptFile: "./.sandcastle_claude/implement-prompt.md",
         // Prompt arguments substitute {{TASK_ID}}, {{ISSUE_TITLE}},
         // and {{BRANCH}} placeholders in implement-prompt.md before the
         // agent sees the prompt.
@@ -189,7 +189,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     maxIterations: 1,
     // Sonnet is sufficient for merge conflict resolution.
     agent: sandcastle.claudeCode("claude-sonnet-5"),
-    promptFile: "./.sandcastle/merge-prompt.md",
+    promptFile: "./.sandcastle_claude/merge-prompt.md",
     promptArgs: {
       // A markdown list of branch names, one per line.
       BRANCHES: completedBranches.map((b) => `- ${b}`).join("\n"),

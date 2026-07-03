@@ -1,0 +1,89 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "command": {
+    "ask-matt": {
+      "template": "Load and execute the ask-matt skill.",
+      "description": "Ask which skill or flow fits your situation"
+    },
+    "codebase-design": {
+      "template": "Load and execute the codebase-design skill.",
+      "description": "Shared vocabulary for designing deep modules"
+    },
+    "diagnosing-bugs": {
+      "template": "Load and execute the diagnosing-bugs skill.",
+      "description": "Diagnosis loop for hard bugs and performance regressions"
+    },
+    "domain-modeling": {
+      "template": "Load and execute the domain-modeling skill.",
+      "description": "Build and sharpen a project's domain model"
+    },
+    "find-skills": {
+      "template": "Load and execute the find-skills skill.",
+      "description": "Helps users discover and install agent skills"
+    },
+    "grill-me": {
+      "template": "Load and execute the grill-me skill.",
+      "description": "A relentless interview to sharpen a plan or design"
+    },
+    "grill-with-docs": {
+      "template": "Load and execute the grill-with-docs skill.",
+      "description": "A relentless interview that also creates ADRs and glossary"
+    },
+    "grilling": {
+      "template": "Load and execute the grilling skill.",
+      "description": "Interview the user relentlessly about a plan or design"
+    },
+    "handoff": {
+      "template": "Load and execute the handoff skill.",
+      "description": "Compact the current conversation into a handoff document"
+    },
+    "implement": {
+      "template": "Load and execute the implement skill.",
+      "description": "Implement a piece of work based on a PRD or set of issues"
+    },
+    "improve-codebase-architecture": {
+      "template": "Load and execute the improve-codebase-architecture skill.",
+      "description": "Scan a codebase for deepening opportunities"
+    },
+    "prototype": {
+      "template": "Load and execute the prototype skill.",
+      "description": "Build a throwaway prototype to flesh out a design"
+    },
+    "qa": {
+      "template": "Load and execute the qa skill.",
+      "description": "Turn a change into a step-by-step QA plan"
+    },
+    "review": {
+      "template": "Load and execute the review skill.",
+      "description": "Review changes along Standards and Spec axes"
+    },
+    "setup-matt-pocock-skills": {
+      "template": "Load and execute the setup-matt-pocock-skills skill.",
+      "description": "Configure this repo for the engineering skills"
+    },
+    "tdd": {
+      "template": "Load and execute the tdd skill.",
+      "description": "Test-driven development, red-green-refactor"
+    },
+    "teach": {
+      "template": "Load and execute the teach skill.",
+      "description": "Teach the user a new skill or concept"
+    },
+    "to-issues": {
+      "template": "Load and execute the to-issues skill.",
+      "description": "Break a plan into independently-grabbable issues"
+    },
+    "to-prd": {
+      "template": "Load and execute the to-prd skill.",
+      "description": "Turn the current conversation into a PRD"
+    },
+    "triage": {
+      "template": "Load and execute the triage skill.",
+      "description": "Move issues through triage roles"
+    },
+    "writing-great-skills": {
+      "template": "Load and execute the writing-great-skills skill.",
+      "description": "Reference for writing and editing skills well"
+    }
+  }
+}
