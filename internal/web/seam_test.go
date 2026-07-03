@@ -50,14 +50,11 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 		t.Run(rt.name+"/no_session", func(t *testing.T) {
 			rr := httptest.NewRecorder()
 			body := rt.extraForm.Encode()
-			if body == "" {
-				req := httptest.NewRequest("POST", rt.path, nil)
-				app.Handler.ServeHTTP(rr, req)
-			} else {
-				req := httptest.NewRequest("POST", rt.path, strings.NewReader(body))
+			req := httptest.NewRequest("POST", rt.path, strings.NewReader(body))
+			if body != "" {
 				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-				app.Handler.ServeHTTP(rr, req)
 			}
+			app.Handler.ServeHTTP(rr, req)
 			if rr.Code != http.StatusSeeOther {
 				t.Errorf("no session: status = %d, want 303", rr.Code)
 			}
@@ -81,12 +78,9 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 		})
 
 		t.Run(rt.name+"/missing_csrf", func(t *testing.T) {
-			form := rt.extraForm
-			if form == nil {
-				form = url.Values{}
-			}
+			body := rt.extraForm.Encode()
 			rr := httptest.NewRecorder()
-			req := httptest.NewRequest("POST", rt.path, strings.NewReader(form.Encode()))
+			req := httptest.NewRequest("POST", rt.path, strings.NewReader(body))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			for _, c := range allCookies {
 				req.AddCookie(c)
