@@ -46,3 +46,14 @@ adding a single global public header so every public page shares one navigation.
 - News/Article pages, previously written against uncompiled Tailwind utility classes (which never
   rendered), are re-authored with semantic classes in the hand-maintained `app.css` — the path that
   actually renders. The Tailwind build remains out of the commit loop and is not revived here.
+
+## Amendment — Issue 78
+
+- **Content-column alignment invariant:** The public header's wordmark and navigation links
+  share the same centered content-column width as the page body. A single `--content-width`
+  design token (`42rem`) in `:root` locks both `.site-nav` and `.public-container` to the same
+  value so widening one always widens the other.
+- The `.site-header` white bar and its 1px bottom border remain **full-bleed** across the
+  viewport; only the inner `.site-nav` row is constrained with `max-width: var(--content-width);
+  margin: 0 auto`.
+- Mobile (≤480px) is unchanged — it already matched the content column's padding.
