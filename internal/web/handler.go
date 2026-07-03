@@ -69,16 +69,6 @@ var allPageNames = []string{
 	"admin_purge.html",
 }
 
-type petitionService interface {
-	GetPublicView() (service.PublicView, error)
-	IsPetitionOpen() (bool, error)
-	EditBody(body, actor string) error
-	SetGoal(goal int64, actor string) error
-	ClearGoal(actor string) error
-	ClosePetition(actor string) error
-	OpenPetition(actor string) error
-}
-
 type signingService interface {
 	Sign(cmd service.SignCommand) error
 }
@@ -90,13 +80,13 @@ type confirmationService interface {
 
 type Handler struct {
 	mux               *http.ServeMux
-	svc               petitionService
+	svc               *service.PetitionService
 	signing           signingService
 	confirmation      confirmationService
 	admin             adminService
 	withdrawal        withdrawalService
 	review            reviewService
-	moderation        moderationService
+	moderation        *service.ModerationService
 	bypass            bypassService
 	articles          articleService
 	purge             purgeService
@@ -109,7 +99,7 @@ type Handler struct {
 	loginEmailLimiter *ratelimit.Limiter
 }
 
-func NewHandler(svc petitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation moderationService, bypass bypassService, articles articleService, purge purgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
+func NewHandler(svc *service.PetitionService, signing signingService, confirmation confirmationService, admin adminService, withdrawal withdrawalService, review reviewService, moderation *service.ModerationService, bypass bypassService, articles articleService, purge purgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
 	tmpls := make(map[string]*template.Template, len(allPageNames))
 	for _, page := range allPageNames {
 		tmpls[page] = template.Must(template.ParseFS(templateFS, "templates/base.html", "templates/"+page))

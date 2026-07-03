@@ -30,18 +30,6 @@ func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string) sigRowData
 	}
 }
 
-type moderationService interface {
-	Publish(sigID int64, actor string) error
-	Unpublish(sigID int64, actor string) error
-	Reject(sigID int64, actor string) error
-	Unreject(sigID int64, actor string) error
-	ListPublishedNames(page, perPage int) ([]store.PublishedName, int, error)
-	BulkPublish(ids []int64, actor string) (int, int, error)
-	BulkUnpublish(ids []int64, actor string) (int, int, error)
-	BulkReject(ids []int64, actor string) (int, int, error)
-	BulkUnreject(ids []int64, actor string) (int, int, error)
-}
-
 func (h *Handler) registerModerationRoutes() {
 	h.mux.HandleFunc("POST /admin/signatures/{id}/publish", h.adminPublish)
 	h.mux.HandleFunc("POST /admin/signatures/{id}/unpublish", h.adminUnpublish)
