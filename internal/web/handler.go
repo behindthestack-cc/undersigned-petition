@@ -288,10 +288,7 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// CSRF validation
-	formToken := r.FormValue("csrf_token")
-	cookie, err := r.Cookie("csrf_token")
-	if err != nil || cookie.Value == "" || cookie.Value != formToken {
-		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+	if !checkCSRF(w, r) {
 		return
 	}
 
