@@ -18,7 +18,7 @@ type withdrawPageData struct {
 
 func (h *Handler) registerWithdrawRoutes() {
 	h.mux.HandleFunc("GET /withdraw", h.withdrawPage)
-	h.mux.HandleFunc("POST /withdraw", h.csrfPost(h.withdrawSubmit))
+	h.mux.HandleFunc("POST /withdraw", csrfPost(h.withdrawSubmit))
 }
 
 func (h *Handler) withdrawPage(w http.ResponseWriter, r *http.Request) {

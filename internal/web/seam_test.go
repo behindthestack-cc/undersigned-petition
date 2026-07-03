@@ -84,7 +84,6 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 func TestSeam_csrfPost_CSRF(t *testing.T) {
 	app := testhelper.NewApp(t)
 	_, csrfCookies := getCSRFToken(t, app)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 
 	routes := []struct {
 		name      string

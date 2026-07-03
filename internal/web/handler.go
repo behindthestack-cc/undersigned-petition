@@ -129,7 +129,7 @@ func NewHandler(svc *service.PetitionService, signing *service.SigningService, c
 	h.mux.HandleFunc("GET /contact", h.handleContact)
 	h.mux.HandleFunc("POST /sign", h.handleSign)
 	h.mux.HandleFunc("GET /confirm", h.handleConfirm)
-	h.mux.HandleFunc("POST /confirm/resend", h.csrfPost(h.handleResend))
+	h.mux.HandleFunc("POST /confirm/resend", csrfPost(h.handleResend))
 	h.registerAdminRoutes()
 	h.registerWithdrawRoutes()
 	h.registerSignatureRoutes()
