@@ -129,14 +129,9 @@ func TestAdminAJAX_signatureList_noNestedForms(t *testing.T) {
 	}
 }
 
-// findElementByID walks the parsed tree and returns the first element with the given id.
 func findElementByID(n *html.Node, id string) *html.Node {
-	if n.Type == html.ElementNode {
-		for _, a := range n.Attr {
-			if a.Key == "id" && a.Val == id {
-				return n
-			}
-		}
+	if n.Type == html.ElementNode && getAttr(n, "id") == id {
+		return n
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		if found := findElementByID(c, id); found != nil {
@@ -156,16 +151,6 @@ func findAllElements(n *html.Node, pred func(*html.Node) bool) []*html.Node {
 		out = append(out, findAllElements(c, pred)...)
 	}
 	return out
-}
-
-// findDescendant walks children of n, returning true if any node matches pred.
-func findDescendant(n *html.Node, pred func(*html.Node) bool) bool {
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if pred(c) || findDescendant(c, pred) {
-			return true
-		}
-	}
-	return false
 }
 
 // checkNoNestedForms asserts that no descendant of n is a <form> element.
