@@ -35,6 +35,28 @@ real, complete HTML at every URL; AJAX only swaps fragments when JS is present.
   only** (primary buttons, sign-form card, key admin actions, count/progress) — not every surface,
   which is what keeps it "non-invasive" rather than busy. Soft neutral shadow only; never accent-coloured.
 
+## Addendum: no nested forms — associate controls with `form=`
+
+alpine-ajax pushes toward **many small swappable forms on one page** (a bulk-action form plus a
+per-row action form on every row). The natural but wrong instinct is to wrap a table in the bulk
+`<form>` and nest the per-row `<form>`s inside it. **Nested `<form>` is invalid HTML** — the
+browser's parser silently drops the inner form's start tag, so alpine-ajax never binds its
+`x-target`, and the row buttons either submit the outer form or fall back to a full-page POST
+(landing on the detail page instead of swapping the row). This bit the admin signatures listing
+(per-row publish/reject/unreject all broke while bulk actions worked).
+
+**Rule:** per-item action forms and the surrounding bulk form must be **DOM siblings, never
+nested**. When a control physically sits inside one region but must submit with another form
+(e.g. row checkboxes that belong to the bulk form), associate it with the HTML **`form="<id>"`
+attribute**, not by containment. Put that `form=` attribute in the **row/fragment partial itself**,
+so the association survives single-row swaps (a re-rendered row must come back still wired to the
+bulk form).
+
+Guard it structurally: a test renders the page, parses it with `golang.org/x/net/html` (same
+parser semantics as the browser — it drops nested forms too), and asserts the per-row forms are
+**not descendants** of the bulk form and survive as real `<form>` nodes. String-level
+`strings.Contains` checks can't distinguish nested from sibling and don't count as a guard here.
+
 ## Considered options
 
 - **htmx or Hotwire Turbo (rejected for now):** both deliver AJAX navigation, but htmx is a second
