@@ -10,7 +10,9 @@
     Withdrawn: {{.Stats.Withdrawn}}
   </section>
 
-  <form method="POST" action="/admin/signatures/bulk" x-target="sig-table-area">
+  <form method="POST" action="/admin/signatures/bulk"
+        id="bulk-actions-form"
+        x-target="sig-table-area">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <input type="hidden" name="status" value="{{.Filter.Status}}">
     <input type="hidden" name="verification_method" value="{{.Filter.VerificationMethod}}">
@@ -18,7 +20,7 @@
     <input type="hidden" name="publish_queue" value="{{if .Filter.PublishQueue}}1{{end}}">
     <input type="hidden" name="page" value="{{.Page}}">
 
-    <div class="flex gap-2.5 items-center py-[0.4375rem] px-2.5 bg-gray-100 border border-black border-b-0 text-[0.8125rem]">
+    <div class="flex gap-2.5 items-center py-[0.4375rem] px-2.5 bg-gray-100 border border-black text-[0.8125rem]">
       <label for="bulk-action">Bulk action:</label>
       <select id="bulk-action" name="action" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
         <option value="publish">Publish</option>
@@ -28,34 +30,34 @@
       </select>
       <button type="submit" class="btn">Apply to selected</button>
     </div>
-
-    <div class="sig-table-wrap">
-      <table class="sig-table">
-        <thead>
-          <tr>
-            <th><input type="checkbox" id="select-all" title="Select all"
-                       x-on:change="$el.closest('table').querySelectorAll('[name=sig_ids]').forEach(c => c.checked = $event.target.checked)"></th>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Status</th>
-            <th>Verification</th>
-            <th>Consent</th>
-            <th>Published</th>
-            <th>Created</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .Rows}}
-          {{template "sig_row_fragment" .}}
-          {{else}}
-          <tr><td colspan="10" class="text-center p-4 text-gray-500">No signatures found.</td></tr>
-          {{end}}
-        </tbody>
-      </table>
-    </div>
   </form>
+
+  <div class="sig-table-wrap">
+    <table class="sig-table">
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="select-all" title="Select all"
+                     x-on:change="$el.closest('table').querySelectorAll('[name=sig_ids]').forEach(c => c.checked = $event.target.checked)"></th>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Status</th>
+          <th>Verification</th>
+          <th>Consent</th>
+          <th>Published</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        {{template "sig_row_fragment" .}}
+        {{else}}
+        <tr><td colspan="10" class="text-center p-4 text-gray-500">No signatures found.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
 
   <p class="text-[0.8125rem] text-gray-500 py-[0.3125rem]">Showing {{len .Rows}} of {{.Total}} (page {{.Page}} of {{.TotalPages}})</p>
 
@@ -70,7 +72,7 @@
 
 {{define "sig_row_fragment"}}
 <tr id="sig-row-{{.ID}}">
-  <td><input type="checkbox" name="sig_ids" value="{{.ID}}"></td>
+  <td><input type="checkbox" name="sig_ids" value="{{.ID}}" form="bulk-actions-form"></td>
   <td><a href="/admin/signatures/{{.ID}}" x-target="sig-detail-pane">{{.ID}}</a></td>
   <td>{{.Name}}</td>
   <td>{{.Email}}</td>
