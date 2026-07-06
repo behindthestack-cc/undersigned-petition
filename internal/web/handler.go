@@ -162,21 +162,22 @@ func (h *Handler) renderTemplate(w http.ResponseWriter, name string, data interf
 	w.Write(buf.Bytes()) //nolint:errcheck
 }
 
+// renderBoostedOrFull checks for a "main-content" boosted target and renders site_nav + content
+// blocks if present, otherwise renders the full page template. Handlers that need this pattern
+// (contact, news index, article detail) use this to avoid duplicating the target check.
+func (h *Handler) renderBoostedOrFull(w http.ResponseWriter, r *http.Request, tmpl string, data interface{}) {
+	targets := parseTargets(r)
+	if hasTarget(targets, "main-content") {
+		h.renderBoostedFragment(w, tmpl, []string{"site_nav", "content"}, data)
+		return
+	}
+	h.renderTemplate(w, tmpl, data)
+}
+
 // renderFragment executes a named {{define}} block from the named page template and writes it directly,
 // without the base HTML shell. Used for alpine-ajax fragment swap responses.
 func (h *Handler) renderFragment(w http.ResponseWriter, tmplName, blockName string, data interface{}) {
-	t, ok := h.tmpls[tmplName]
-	if !ok {
-		http.Error(w, "template not found: "+tmplName, http.StatusInternalServerError)
-		return
-	}
-	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, blockName, data); err != nil {
-		http.Error(w, "template error: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes()) //nolint:errcheck
+	h.renderBoostedFragment(w, tmplName, []string{blockName}, data)
 }
 
 // renderBoostedFragment renders multiple named blocks from the named page template and concatenates

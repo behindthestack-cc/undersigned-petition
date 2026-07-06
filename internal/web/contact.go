@@ -11,14 +11,8 @@ type contactPageData struct {
 }
 
 func (h *Handler) handleContact(w http.ResponseWriter, r *http.Request) {
-	data := contactPageData{
+	h.renderBoostedOrFull(w, r, "contact.html", contactPageData{
 		ActiveNav: "contact",
 		SiteURL:   h.siteURL,
-	}
-	targets := parseTargets(r)
-	if hasTarget(targets, "main-content") {
-		h.renderBoostedFragment(w, "contact.html", []string{"site_nav", "content"}, data)
-		return
-	}
-	h.renderTemplate(w, "contact.html", data)
+	})
 }

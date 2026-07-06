@@ -324,12 +324,7 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 		TotalPages: pg.TotalPages,
 		SiteURL:    h.siteURL,
 	}
-	targets := parseTargets(r)
-	if hasTarget(targets, "main-content") {
-		h.renderBoostedFragment(w, "public_news.html", []string{"site_nav", "content"}, data)
-		return
-	}
-	h.renderTemplate(w, "public_news.html", data)
+	h.renderBoostedOrFull(w, r, "public_news.html", data)
 }
 
 func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
@@ -347,19 +342,13 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	data := publicArticleData{
+	h.renderBoostedOrFull(w, r, "public_article.html", publicArticleData{
 		ActiveNav:       "news",
 		Article:         a,
 		Body:            template.HTML(a.Body),
 		SiteURL:         h.siteURL,
 		MetaDescription: truncateStr(stripHTMLTags(a.Body), 160),
-	}
-	targets := parseTargets(r)
-	if hasTarget(targets, "main-content") {
-		h.renderBoostedFragment(w, "public_article.html", []string{"site_nav", "content"}, data)
-		return
-	}
-	h.renderTemplate(w, "public_article.html", data)
+	})
 }
 
 // --- helpers ---
