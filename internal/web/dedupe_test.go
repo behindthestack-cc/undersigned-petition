@@ -47,7 +47,7 @@ func TestSign_uniformResponseAllCases(t *testing.T) {
 	// Case 3: Manually put another email into rejected state and re-submit
 	const rejEmail = "rejected@example.com"
 	signWithEmail(t, app, rejEmail)
-	app.DB.Exec(`UPDATE signatures SET rejected_at = datetime('now') WHERE email = ?`, rejEmail) //nolint:errcheck
+	app.DB.Exec(`UPDATE signatures SET rejected_at = ? WHERE email = ?`, app.Clock.Now(), rejEmail) //nolint:errcheck
 	body3 := signWithEmail(t, app, rejEmail)
 
 	// Case 4: Pending re-submit
@@ -100,9 +100,9 @@ func TestSign_confirmedCount_notOracleOnResubmit(t *testing.T) {
 
 	// Sign and confirm
 	signWithEmail(t, app, email)
-	app.Worker.Step(context.Background())                                  //nolint:errcheck
+	app.Worker.Step(context.Background()) //nolint:errcheck
 	token := app.Mailer.CallsTo(email)[0].Token
-	app.ConfirmationService.Confirm(token)                                 //nolint:errcheck,gosimple
+	app.ConfirmationService.Confirm(token) //nolint:errcheck,gosimple
 
 	var countBefore int
 	app.DB.QueryRow(`SELECT confirmed_count FROM petitions`).Scan(&countBefore) //nolint:errcheck

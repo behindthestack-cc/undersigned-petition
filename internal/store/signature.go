@@ -30,10 +30,10 @@ type CreateSignatureInput struct {
 	PublishConsent bool
 	CreatedAt      time.Time
 
-	TokenHash           string
-	TokenExpiresAt      time.Time
-	PlainToken          string // goes into the email job payload; never stored directly
-	WithdrawalTokenHash string
+	TokenHash            string
+	TokenExpiresAt       time.Time
+	PlainToken           string // goes into the email job payload; never stored directly
+	WithdrawalTokenHash  string
 	PlainWithdrawalToken string // goes into the email job payload; never stored directly
 }
 
@@ -185,17 +185,15 @@ func (s *PetitionStore) WithdrawSignature(sigID, petitionID int64, wasConfirmed 
 		return fmt.Errorf("insert tombstone: %w", err)
 	}
 
-// Decrement count if it was a confirmed, non-rejected signature
+	// Decrement count if it was a confirmed, non-rejected signature
 	if wasConfirmed {
-		// Only decrement if the signature is confirmed AND not rejected
-		// (rejected rows already had their count decremented on reject)
-		var rejectedCount int
+		var rejectedAt sql.NullTime
 		if err := tx.QueryRow(
-			`SELECT COUNT(*) FROM signatures WHERE id = ? AND rejected_at IS NOT NULL`, sigID,
-		).Scan(&rejectedCount); err != nil {
+			`SELECT rejected_at FROM signatures WHERE id = ?`, sigID,
+		).Scan(&rejectedAt); err != nil {
 			return fmt.Errorf("check rejected status: %w", err)
 		}
-		if rejectedCount == 0 {
+		if !rejectedAt.Valid {
 			if _, err = tx.Exec(
 				`UPDATE petitions SET confirmed_count = confirmed_count - 1 WHERE id = ?`,
 				petitionID,
@@ -312,13 +310,13 @@ func (s *PetitionStore) ConfirmSignature(sigID int64, tokenHash string, now time
 	defer tx.Rollback() //nolint:errcheck
 
 	// Check rejection status before confirming
-	var rejectedNull int
+	var rejectedAt sql.NullTime
 	if err := tx.QueryRow(
-		`SELECT CASE WHEN rejected_at IS NULL THEN 1 ELSE 0 END FROM signatures WHERE id = ?`, sigID,
-	).Scan(&rejectedNull); err != nil {
+		`SELECT rejected_at FROM signatures WHERE id = ?`, sigID,
+	).Scan(&rejectedAt); err != nil {
 		return fmt.Errorf("confirm: check rejected: %w", err)
 	}
-	if rejectedNull == 0 {
+	if rejectedAt.Valid {
 		return fmt.Errorf("confirm: signature is rejected")
 	}
 
@@ -355,13 +353,13 @@ func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, ne
 	defer tx.Rollback() //nolint:errcheck
 
 	// Check rejection status
-	var rejectedNull int
+	var rejectedAt sql.NullTime
 	if err := tx.QueryRow(
-		`SELECT CASE WHEN rejected_at IS NULL THEN 1 ELSE 0 END FROM signatures WHERE id = ?`, sigID,
-	).Scan(&rejectedNull); err != nil {
+		`SELECT rejected_at FROM signatures WHERE id = ?`, sigID,
+	).Scan(&rejectedAt); err != nil {
 		return fmt.Errorf("reissue: check rejected: %w", err)
 	}
-	if rejectedNull == 0 {
+	if rejectedAt.Valid {
 		return fmt.Errorf("reissue: signature is rejected")
 	}
 
@@ -436,13 +434,13 @@ func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHa
 	defer tx.Rollback() //nolint:errcheck
 
 	// Check rejection status
-	var rejectedNull int
+	var rejectedAt sql.NullTime
 	if err := tx.QueryRow(
-		`SELECT CASE WHEN rejected_at IS NULL THEN 1 ELSE 0 END FROM signatures WHERE id = ?`, sigID,
-	).Scan(&rejectedNull); err != nil {
+		`SELECT rejected_at FROM signatures WHERE id = ?`, sigID,
+	).Scan(&rejectedAt); err != nil {
 		return false, fmt.Errorf("resend: check rejected: %w", err)
 	}
-	if rejectedNull == 0 {
+	if rejectedAt.Valid {
 		return false, fmt.Errorf("resend: signature is rejected")
 	}
 

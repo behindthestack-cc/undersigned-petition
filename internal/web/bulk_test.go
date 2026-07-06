@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -173,14 +174,14 @@ func TestBulk_reject(t *testing.T) {
 		t.Errorf("bulk reject: status = %d, want 303", rr.Code)
 	}
 
-	var aliceRejected, bobRejected interface{}
+	var aliceRejected, bobRejected sql.NullTime
 	app.DB.QueryRow(`SELECT rejected_at FROM signatures WHERE id = ?`, aliceID).Scan(&aliceRejected) //nolint:errcheck
 	app.DB.QueryRow(`SELECT rejected_at FROM signatures WHERE id = ?`, bobID).Scan(&bobRejected)     //nolint:errcheck
 
-	if aliceRejected == nil {
+	if !aliceRejected.Valid {
 		t.Errorf("alice.rejected_at = nil, want non-nil")
 	}
-	if bobRejected == nil {
+	if !bobRejected.Valid {
 		t.Errorf("bob.rejected_at = nil, want non-nil")
 	}
 

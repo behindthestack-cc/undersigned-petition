@@ -17,12 +17,13 @@ var ErrCannotPublish = errors.New("signature is not confirmed and not rejected")
 // and writes an audit entry.
 func (s *PetitionStore) PublishSignature(sigID int64, actor string, now time.Time) error {
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		var consent, confirmed, rejectedNull int
+		var consent int
+		var confirmed int
+		var rejectedAt sql.NullTime
 		err := tx.QueryRow(
-			`SELECT publish_consent, CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END,
-			        CASE WHEN rejected_at IS NULL THEN 1 ELSE 0 END
+			`SELECT publish_consent, CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END, rejected_at
 			 FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID,
-		).Scan(&consent, &confirmed, &rejectedNull)
+		).Scan(&consent, &confirmed, &rejectedAt)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrSigNotFound
 		}
@@ -32,7 +33,7 @@ func (s *PetitionStore) PublishSignature(sigID int64, actor string, now time.Tim
 		if consent == 0 {
 			return AuditEntry{}, ErrNoConsent
 		}
-		if confirmed == 0 || rejectedNull == 0 {
+		if confirmed == 0 || rejectedAt.Valid {
 			return AuditEntry{}, ErrCannotPublish
 		}
 		if _, err := tx.Exec(`UPDATE signatures SET published = 1 WHERE id = ?`, sigID); err != nil {
@@ -63,18 +64,18 @@ func (s *PetitionStore) RejectSignature(sigID int64, actor string, now time.Time
 	err := s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		var currentStatus string
 		var petitionID int64
-		var rejectedNull int
+		var rejectedAt sql.NullTime
 		err := tx.QueryRow(
-			`SELECT status, petition_id, CASE WHEN rejected_at IS NULL THEN 1 ELSE 0 END
+			`SELECT status, petition_id, rejected_at
 			 FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID,
-		).Scan(&currentStatus, &petitionID, &rejectedNull)
+		).Scan(&currentStatus, &petitionID, &rejectedAt)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrSigNotFound
 		}
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("reject: query: %w", err)
 		}
-		if rejectedNull == 0 {
+		if rejectedAt.Valid {
 			return AuditEntry{}, errNoOp
 		}
 		if _, err := tx.Exec(`UPDATE signatures SET rejected_at = ?, published = 0 WHERE id = ?`, now, sigID); err != nil {
@@ -170,4 +171,3 @@ func (s *PetitionStore) ListPublishedNames(page, perPage int) ([]domain.PublicSi
 	}
 	return names, total, rows.Err()
 }
-
