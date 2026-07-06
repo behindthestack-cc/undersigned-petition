@@ -314,7 +314,7 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 			Excerpt: truncateStr(stripHTMLTags(a.Body), 160),
 		}
 	}
-	h.renderTemplate(w, "public_news.html", publicNewsData{
+	data := publicNewsData{
 		ActiveNav:  "news",
 		Articles:   views,
 		Total:      total,
@@ -323,7 +323,8 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 		NextPage:   pg.NextPage,
 		TotalPages: pg.TotalPages,
 		SiteURL:    h.siteURL,
-	})
+	}
+	h.renderBoostedOrFull(w, r, "public_news.html", data)
 }
 
 func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
@@ -341,10 +342,10 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	h.renderTemplate(w, "public_article.html", publicArticleData{
+	h.renderBoostedOrFull(w, r, "public_article.html", publicArticleData{
 		ActiveNav:       "news",
 		Article:         a,
-		Body:            template.HTML(a.Body), // safe: sanitized on save
+		Body:            template.HTML(a.Body),
 		SiteURL:         h.siteURL,
 		MetaDescription: truncateStr(stripHTMLTags(a.Body), 160),
 	})

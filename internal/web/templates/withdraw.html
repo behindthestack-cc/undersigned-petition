@@ -9,6 +9,7 @@
   <meta name="twitter:description" content="Withdraw your petition signature and permanently erase your personal data.">
 {{end}}
 {{define "content"}}
+  <div id="main-content" data-page-title="Withdraw Signature">
   <div class="min-h-screen bg-stone-50 flex items-start justify-center pt-16 px-4">
     <div class="w-full max-w-md">
       {{if eq .Outcome "confirm"}}
@@ -49,4 +50,5 @@
       {{end}}
     </div>
   </div>
+</div>
 {{end}}

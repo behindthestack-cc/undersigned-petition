@@ -9,6 +9,7 @@
   <meta name="twitter:description" content="Confirm your petition signature via the link sent to your email.">
 {{end}}
 {{define "content"}}
+  <div id="main-content" data-page-title="Confirm Signature">
   <div class="min-h-screen bg-stone-50 flex items-start justify-center pt-16 px-4">
     <div class="w-full max-w-md">
       {{if eq .Outcome "success"}}
@@ -56,4 +57,5 @@
       {{end}}
     </div>
   </div>
+</div>
 {{end}}

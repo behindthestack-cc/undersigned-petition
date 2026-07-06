@@ -1,6 +1,5 @@
 {{define "base"}}
 {{$adminNavClass := "flex items-center px-3.5 text-neutral-300 no-underline text-[0.8125rem] border-r border-neutral-800 whitespace-nowrap hover:text-white hover:bg-[#222] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]"}}
-{{$navLinkBase := "inline-flex items-center min-h-[44px] text-stone-900 no-underline border-b-[3px] border-transparent hover:text-gray-700 focus-visible:outline-none focus-visible:shadow-focus aria-[current=page]:border-b-accent aria-[current=page]:text-[#111] aria-[current=page]:font-bold"}}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -34,19 +33,26 @@
     </div>
   </nav>
   {{else if not .AdminPage}}
-  <header class="bg-white border-b border-black">
-    <nav class="flex items-center justify-between flex-wrap gap-y-2 gap-x-6 px-5 max-w-[42rem] mx-auto max-sm:px-4 max-sm:gap-y-1 max-sm:gap-x-4" aria-label="Primary navigation">
-      <a href="/" class="{{$navLinkBase}} font-bold text-[1.0625rem]"{{if eq .ActiveNav "petition"}} aria-current="page"{{end}}>Petition</a>
-      <ul class="flex items-center gap-6 list-none m-0 p-0 max-sm:gap-4">
-        <li><a href="/news" class="{{$navLinkBase}} text-[0.9375rem] font-medium"{{if eq .ActiveNav "news"}} aria-current="page"{{end}}>News</a></li>
-        <li><a href="/contact" class="{{$navLinkBase}} text-[0.9375rem] font-medium"{{if eq .ActiveNav "contact"}} aria-current="page"{{end}}>Contact</a></li>
-      </ul>
-    </nav>
-  </header>
+  {{block "site_nav" .}}
+  {{end}}
   {{end}}
   {{block "content" .}}{{end}}
   <script src="/static/js/alpine-ajax.min.js" defer></script>
+  <script src="/static/js/boost.js" defer></script>
   <script src="/static/js/alpine.min.js" defer></script>
 </body>
 </html>
+{{end}}
+
+{{define "site_nav"}}
+{{$navLinkBase := "inline-flex items-center min-h-[44px] text-stone-900 no-underline border-b-[3px] border-transparent hover:text-gray-700 focus-visible:outline-none focus-visible:shadow-focus aria-[current=page]:border-b-accent aria-[current=page]:text-[#111] aria-[current=page]:font-bold"}}
+<header id="site-nav" class="bg-white border-b border-black">
+  <nav class="flex items-center justify-between flex-wrap gap-y-2 gap-x-6 px-5 max-w-[42rem] mx-auto max-sm:px-4 max-sm:gap-y-1 max-sm:gap-x-4" aria-label="Primary navigation">
+    <a href="/" x-target.push="main-content site-nav" class="{{$navLinkBase}} font-bold text-[1.0625rem]"{{if eq .ActiveNav "petition"}} aria-current="page"{{end}}>Petition</a>
+    <ul class="flex items-center gap-6 list-none m-0 p-0 max-sm:gap-4">
+      <li><a href="/news" x-target.push="main-content site-nav" class="{{$navLinkBase}} text-[0.9375rem] font-medium"{{if eq .ActiveNav "news"}} aria-current="page"{{end}}>News</a></li>
+      <li><a href="/contact" x-target.push="main-content site-nav" class="{{$navLinkBase}} text-[0.9375rem] font-medium"{{if eq .ActiveNav "contact"}} aria-current="page"{{end}}>Contact</a></li>
+    </ul>
+  </nav>
+</header>
 {{end}}

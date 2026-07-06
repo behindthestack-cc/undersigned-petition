@@ -171,10 +171,10 @@ func TestSeam_csrfPost_CSRF(t *testing.T) {
 // calls ParseMultipartForm instead of ParseForm.
 //
 // The four exclusions are:
-//   1. POST /sign           — honeypot must run before CSRF (Uniform Sign Response, ADR-0007)
-//   2. POST /admin/login    — the authentication step; cannot require an existing session
-//   3. POST /admin/articles — uses ParseMultipartForm, not ParseForm
-//   4. POST /admin/articles/{id}/image — uses ParseMultipartForm, not ParseForm
+//  1. POST /sign           — honeypot must run before CSRF (Uniform Sign Response, ADR-0007)
+//  2. POST /admin/login    — the authentication step; cannot require an existing session
+//  3. POST /admin/articles — uses ParseMultipartForm, not ParseForm
+//  4. POST /admin/articles/{id}/image — uses ParseMultipartForm, not ParseForm
 func TestSeam_exclusions(t *testing.T) {
 	t.Run("sign", func(t *testing.T) {
 		app := testhelper.NewApp(t)
@@ -403,7 +403,6 @@ func TestSeam_uploadedFileServed(t *testing.T) {
 		t.Errorf("uploaded file bytes mismatch: got %q, want %q", got, imgContent)
 	}
 }
-
 // TestSeam_adminArticleSave_multipart asserts that a multipart/form-data Save
 // (as sent by the edit form) succeeds: returns 200 with "Saved." and persists
 // the edit. This is a regression test for #99, where the adminPost decorator

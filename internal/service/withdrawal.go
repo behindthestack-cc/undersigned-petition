@@ -17,9 +17,9 @@ type withdrawalStore interface {
 type WithdrawOutcome int
 
 const (
-	WithdrawOutcomeSuccess   WithdrawOutcome = iota
-	WithdrawOutcomeAlready                   // already withdrawn (PII already gone)
-	WithdrawOutcomeInvalid                   // unknown token
+	WithdrawOutcomeSuccess WithdrawOutcome = iota
+	WithdrawOutcomeAlready                 // already withdrawn (PII already gone)
+	WithdrawOutcomeInvalid                 // unknown token
 )
 
 type WithdrawalService struct {

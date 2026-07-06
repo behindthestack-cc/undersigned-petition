@@ -44,21 +44,21 @@ type SignatureStats struct {
 
 // FullSignatureDetail is the complete record shown on the detail page.
 type FullSignatureDetail struct {
-	ID                 int64
-	Name               string
-	Email              string
-	Country            string
-	Profession         string
-	Comment            string
-	PublishConsent     bool
-	Published          bool
-	Status             string
-	RejectedAt         sql.NullTime
-	VerificationMethod string
-	CreatedAt          time.Time
-	PetitionVersionID  int64
+	ID                  int64
+	Name                string
+	Email               string
+	Country             string
+	Profession          string
+	Comment             string
+	PublishConsent      bool
+	Published           bool
+	Status              string
+	RejectedAt          sql.NullTime
+	VerificationMethod  string
+	CreatedAt           time.Time
+	PetitionVersionID   int64
 	PetitionVersionBody string
-	AuditHistory       []AuditEntry
+	AuditHistory        []AuditEntry
 }
 
 // ListSignatures returns a paginated, filtered list of signatures.

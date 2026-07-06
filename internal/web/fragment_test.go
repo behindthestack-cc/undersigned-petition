@@ -82,7 +82,7 @@ func TestSign_fragment_validationError(t *testing.T) {
 	app := testhelper.NewApp(t)
 	csrfToken, cookies := getCSRFToken(t, app)
 	form := url.Values{
-		"name":       {""},              // required field left empty
+		"name":       {""}, // required field left empty
 		"email":      {"alice@example.com"},
 		"country":    {"DE"},
 		"csrf_token": {csrfToken},
@@ -115,7 +115,7 @@ func TestSign_fullPage_validationError(t *testing.T) {
 	app := testhelper.NewApp(t)
 	csrfToken, cookies := getCSRFToken(t, app)
 	form := url.Values{
-		"name":       {""},              // required field left empty
+		"name":       {""}, // required field left empty
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken},
 	}
