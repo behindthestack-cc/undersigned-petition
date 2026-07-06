@@ -225,20 +225,6 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
-	a, err := h.articles.GetByID(id)
-	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	if a == nil {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
-	if !domain.BodyHasVisibleText(a.Body) {
-		http.Error(w, "cannot publish article with empty body", http.StatusUnprocessableEntity)
-		return
-	}
-
 	if err := h.articles.Publish(id, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
