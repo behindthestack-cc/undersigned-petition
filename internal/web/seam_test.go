@@ -403,3 +403,46 @@ func TestSeam_uploadedFileServed(t *testing.T) {
 		t.Errorf("uploaded file bytes mismatch: got %q, want %q", got, imgContent)
 	}
 }
+
+// TestSeam_adminArticleSave_multipart asserts that a multipart/form-data Save
+// (as sent by the edit form) succeeds: returns 200 with "Saved." and persists
+// the edit. This is a regression test for #99, where the adminPost decorator
+// only called ParseForm, missing the multipart csrf_token.
+func TestSeam_adminArticleSave_multipart(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	articleID := seedDraftArticle(t, app, cookies)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+
+	body, contentType, _ := multipartFileUpload("", "", nil, url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Multipart Save"},
+		"body":       {"<p>Saved via multipart</p>"},
+	})
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d", articleID), body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("multipart save: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "Saved.") {
+		t.Errorf("multipart save response missing 'Saved.'\ngot: %s", rr.Body.String())
+	}
+
+	var storedTitle, storedBody string
+	app.DB.QueryRow(`SELECT title, body FROM articles WHERE id = ?`, articleID).Scan(&storedTitle, &storedBody) //nolint:errcheck
+	if storedTitle != "Multipart Save" {
+		t.Errorf("stored title = %q, want 'Multipart Save'", storedTitle)
+	}
+	if storedBody != "<p>Saved via multipart</p>" {
+		t.Errorf("stored body = %q, want '<p>Saved via multipart</p>'", storedBody)
+	}
+}
