@@ -95,8 +95,21 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   public list (**frozen** — see **Rejected**), and it can be un-rejected. Audit-logged. Distinct
   from **Withdrawal**.
 - **Publish / Unpublish** — toggles the published flag (subject to the consent gate).
+- **Publishability** — the **derived predicate** "may this Signature be published *now*":
+  `publish_consent AND status='confirmed' AND rejected_at IS NULL`. When false it carries a
+  **reason** from a small closed set (`no-consent | pending | rejected`). Defined **once** (a
+  shared helper) so the server guard and the admin templates can't disagree — the historic
+  doomed-Publish-button bug was exactly this predicate drifting between SQL and template. The
+  admin surfaces non-publishability instead of failing on it: a **faux-disabled** Publish button
+  (grayed, `aria-disabled`, no form so it can't submit) with the reason as a **tooltip**
+  (hover/focus/click) — rendered only for the two non-frozen reasons (`no-consent`, `pending`).
+  A **rejected** Signature stays **frozen** (see **Rejected**): Un-reject only, no Publish button.
+  A single-publish request that still reaches the guard (only possible by circumventing the grayed
+  UI) gets **one clear error**; **Bulk Actions** publish is lenient instead — it **skips**
+  ineligible rows, publishes the rest, and **reports** published/skipped counts. See ADR-0020.
 - **Bulk Actions** — publish/unpublish and reject/un-reject across a selection. Each row's change
-  is written as its own audit-log entry.
+  is written as its own audit-log entry. Bulk publish skips rows that fail **Publishability** and
+  reports the published/skipped tally rather than failing the whole batch.
 
 ### Supporter rights (GDPR)
 
@@ -238,7 +251,8 @@ projection type (Email can't leak to the public list) · 0014 email-kind vocabul
 (refines 0008: styling moves into templates as Tailwind utilities; tokens in `@theme`;
 buttons/badges/`.article-body` stay) · 0016 boosted public navigation · 0017 rejection is a
 separate axis from status · 0018 admin decorator parses multipart · 0019 staged Article content
-(Working Copy vs Published Copy; commit-on-every-action).
+(Working Copy vs Published Copy; commit-on-every-action) · 0020 Publishability is one shared
+predicate (guard + templates), surfaced as a faux-disabled button + reason, not a doomed control.
 
 ## Deferred (decided: later, not unknown)
 
