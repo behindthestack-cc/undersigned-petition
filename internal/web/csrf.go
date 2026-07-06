@@ -6,7 +6,7 @@ import (
 )
 
 // checkCSRF compares the form csrf_token against the cookie csrf_token.
-// Assumes r.ParseForm() has already been called.
+// Assumes the request body has already been parsed.
 func checkCSRF(w http.ResponseWriter, r *http.Request) bool {
 	formToken := r.FormValue("csrf_token")
 	cookie, err := r.Cookie("csrf_token")
@@ -17,11 +17,9 @@ func checkCSRF(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// adminPost wraps an admin POST handler with requireAdmin → parse body (sniffing
-// Content-Type) → checkCSRF. Sniffs multipart/form-data so the edit Save form
-// (which has enctype=multipart/form-data for optional image upload) can submit
-// its csrf_token, title, and body correctly. The public csrfPost stays
-// urlencoded-only on purpose (ADR-0018).
+// adminPost wraps an admin POST handler with requireAdmin → parse body → checkCSRF.
+// If the request is multipart/form-data it calls ParseMultipartForm so the edit
+// Save form (with enctype=multipart/form-data for optional image upload) works.
 func (h *Handler) adminPost(next func(w http.ResponseWriter, r *http.Request, adminEmail string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		adminEmail, ok := h.requireAdmin(w, r)
