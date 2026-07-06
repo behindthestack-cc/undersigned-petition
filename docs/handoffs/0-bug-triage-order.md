@@ -13,5 +13,3 @@ Ordered by (structural root cause → priority). Each row links a handoff doc.
 ## Dependencies
 - #3 and #4 both live in the article edit page/editor; fix together.
 - #2 and #5 are independent.
-
-Also open (pre-existing): [6-article-update-filename-drift.md](6-article-update-filename-drift.md).
