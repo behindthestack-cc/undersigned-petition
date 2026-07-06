@@ -230,7 +230,11 @@ and ADR-0023 (mechanism).
 - **Export** — admin CSV of Signatures (full fields incl. Email). Default scope = `confirmed`,
   not `rejected`, Verification Method `email`. The petition's deliverable. Audited.
 - **Mailer** — the interface all transactional email goes through. Implementation: **Amazon
-  SES** (EU region). The interface exists so the provider can be swapped without code churn.
+  SES** (EU region) reached over its **SMTP** endpoint (Go `net/smtp`, STARTTLS), configured from
+  the environment. The interface exists so the provider can be swapped without code churn. When SMTP
+  is **unconfigured**, a no-op **logMailer** logs instead of sending, so local dev works without a
+  real provider; a **partial** configuration fails startup rather than silently dropping mail. See
+  ADR-0024.
 - **Email Job** — a durable row in a SQLite-backed job queue, enqueued in the same transaction as
   the Signature it serves, processed by a background goroutine **Worker** with retries, so a
   process restart never loses a confirmation email. Also load-bearing for the **Uniform Sign
@@ -292,12 +296,19 @@ separate axis from status · 0018 admin decorator parses multipart · 0019 stage
 predicate (guard + templates), surfaced as a faux-disabled button + reason, not a doomed control ·
 0022 multilingual UI: URL-prefix routing + per-request locale resolution (app strings translate,
 entities deferred; en/de/fr; `/` redirect, 404 bad prefix; admin+email locale) · 0023 UI translation
-mechanism (go-i18n + per-locale YAML catalog; embedded `Loc`/`$.T`; loud-on-missing coverage check).
+mechanism (go-i18n + per-locale YAML catalog; embedded `Loc`/`$.T`; loud-on-missing coverage check) ·
+0024 real Mailer: SES over SMTP (`net/smtp`, STARTTLS-only), env-configured all-or-nothing with
+logMailer fallback and hard-fail on partial config; multipart HTML+text bodies · 0025 `.env` loading
+via godotenv (non-override: real env wins; `.env` git-ignored, optional).
 
 ## Deferred (decided: later, not unknown)
 
 CAPTCHA · PDF deliverable · RSS feed · scheduled Articles · admin 2FA · SES bounce/complaint
-(SNS) handling · multiple images per Article · admin IP allowlist · **entity translation** (Petition
+(SNS) handling · **admin-editable SMTP config** (set-once infra config; env-only for now, DB-backed
+source can be added later behind the Mailer interface, see ADR-0024) · **email-job max-attempts /
+dead-letter** (the queue retries forever today; a genuinely-undeliverable address or full SES sandbox
+loops indefinitely — a give-up policy is a queue concern, see ADR-0024) · multiple images per
+Article · admin IP allowlist · **entity translation** (Petition
 Body, Articles, Signature free-text — firmly on the roadmap; UI routing is URL-prefixed *now* so it
 lands without a URL migration, see ADR-0022) · **multiple admins** (a stated
 future direction; makes the single mutable Article **Working Copy** a concurrent-edit hazard —
