@@ -49,10 +49,19 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 
 ### Signature lifecycle
 
-- **Signature Status** — one of:
+- **Signature Status** — the **verification lifecycle**, one of:
   - **pending** — created, awaiting email confirmation. Not counted.
-  - **confirmed** — email verified (or bypassed; see Verification Method). Counted.
-  - **rejected** — excluded by the admin via **Reject**. Not counted.
+  - **confirmed** — email verified (or bypassed; see Verification Method). Counted (unless
+    rejected).
+  - Rejection is **not** a status value — it is a separate axis (see **Rejected**). Status and
+    rejection are orthogonal: a Signature can be rejected while `pending` *or* `confirmed`. See
+    ADR-0017.
+- **Rejected** — the **moderation axis**, independent of Signature Status: a nullable
+  `rejected_at` timestamp (`NULL` = not rejected). Set by **Reject**, cleared by **Un-reject** —
+  the lifecycle status underneath is never touched, so Un-reject needs no guessing. A rejected
+  Signature is **frozen**: excluded from the Confirmed Count and public list, its confirmation
+  link is inert (a no-op), and re-signing gets the *already-on-file* notice — but its `status` and
+  tokens are preserved so Un-reject cleanly **thaws** it.
 - **Email Verification** — double opt-in. A Signature is created `pending` and a
   **Confirmation Token** is emailed; clicking it makes the Signature `confirmed`.
 - **Signature Dedupe** — **email is the dedupe key**: one address yields at most one live
@@ -73,15 +82,18 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   Works in any environment, defaults OFF. While on: Signatures are created directly as
   `confirmed` with Verification Method = bypassed, the action is **audit-logged**, and a loud
   warning banner is shown in the admin.
-- **Confirmed Count** — the public headline number = Signatures that are `confirmed` and not
-  `rejected`. Cached in memory (not a live `COUNT(*)` per request). Always **≥** the number of
-  publicly shown names (which is the consented + published subset).
+- **Confirmed Count** — the public headline number. Invariant:
+  `confirmed_count == COUNT(status='confirmed' AND rejected_at IS NULL)`. Cached in memory (not a
+  live `COUNT(*)` per request), so **every** count-mutating path (confirm, reject, un-reject,
+  withdraw, purge, bypass-create) must adjust it respecting **both** axes. Always **≥** the number
+  of publicly shown names (which is the consented + published subset). See ADR-0017.
 
 ### Admin actions on a Signature
 
-- **Reject** — admin moderation. A **reversible soft-delete**: PII is retained, the Signature is
-  excluded from the Confirmed Count and public list, and it can be un-rejected. Audit-logged.
-  Distinct from **Withdrawal**.
+- **Reject** — admin moderation. A **reversible soft-delete**: sets `rejected_at`, PII and the
+  underlying Signature Status are retained, the Signature is excluded from the Confirmed Count and
+  public list (**frozen** — see **Rejected**), and it can be un-rejected. Audit-logged. Distinct
+  from **Withdrawal**.
 - **Publish / Unpublish** — toggles the published flag (subject to the consent gate).
 - **Bulk Actions** — publish/unpublish and reject/un-reject across a selection. Each row's change
   is written as its own audit-log entry.
