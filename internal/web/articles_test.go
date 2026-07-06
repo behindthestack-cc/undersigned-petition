@@ -95,6 +95,8 @@ func TestArticles_publish(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Published Article"},
+		"body":       {"<p>This is now live</p>"},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("POST /admin/articles/%d/publish: status = %d, want 303\nbody: %s", id, rr.Code, rr.Body.String())
@@ -125,6 +127,8 @@ func TestArticles_slugFrozenOnPublish(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Slug Test Article"},
+		"body":       {"<p>Content</p>"},
 	}, allCookies)
 
 	var slug string
@@ -146,6 +150,8 @@ func TestArticles_slugFrozenOnPublish(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Different Title Now"},
+		"body":       {"<p>Updated content</p>"},
 	}, allCookies)
 
 	var slugAfterEdit string
@@ -173,6 +179,8 @@ func TestArticles_publicIndexShowsPublished(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Public News"},
+		"body":       {"<p>Something happened</p>"},
 	}, allCookies)
 
 	rr := adminGetPage(t, app, "/news", nil)
@@ -203,6 +211,8 @@ func TestArticles_publicIndexShowsExcerpt(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Excerpt Test"},
+		"body":       {longBody},
 	}, allCookies)
 
 	rr := adminGetPage(t, app, "/news", nil)
@@ -252,6 +262,8 @@ func TestArticles_publicDetail(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Detail Test"},
+		"body":       {"<p>Article body text</p>"},
 	}, allCookies)
 
 	var slug string
@@ -288,6 +300,8 @@ func TestArticles_publicDetail_articleBodyTypography(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Typography Test"},
+		"body":       {"<p>Article body text</p>"},
 	}, allCookies)
 
 	var slug string
@@ -326,6 +340,8 @@ func TestArticles_sanitizationStripsScript(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"XSS Test"},
+		"body":       {xssBody},
 	}, allCookies)
 
 	var slug string
@@ -368,6 +384,8 @@ func TestArticles_auditLog(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Audit Article"},
+		"body":       {"<p>Audited</p>"},
 	}, allCookies)
 
 	var publishCount int
@@ -558,9 +576,11 @@ func TestArticles_publishEmptyBodyRejected(t *testing.T) {
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Empty Publish"},
+		"body":       {""},
 	}, allCookies)
 	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("publish with empty stored body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+		t.Errorf("publish with empty body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
 	}
 
 	var status string
@@ -589,6 +609,125 @@ func TestArticles_scriptOnlyBodyIsEmpty(t *testing.T) {
 	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'Script Only Test'`).Scan(&count) //nolint:errcheck
 	if count != 0 {
 		t.Errorf("script-only body create wrote %d rows, want 0", count)
+	}
+}
+
+func TestArticles_publishCommitsEditorContent(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Original Title"},
+		"body":       {"<p>Original body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Original Title'`).Scan(&id) //nolint:errcheck
+	if id == 0 {
+		t.Fatal("article not created")
+	}
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Original Title"},
+		"body":       {"<p>Editor content typed just before publish</p>"},
+	}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	var storedBody string
+	app.DB.QueryRow(`SELECT body FROM articles WHERE id = ?`, id).Scan(&storedBody) //nolint:errcheck
+	if storedBody != "<p>Editor content typed just before publish</p>" {
+		t.Errorf("publish did not commit editor content: body = %q, want %q",
+			storedBody, "<p>Editor content typed just before publish</p>")
+	}
+
+	var status string
+	app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status) //nolint:errcheck
+	if status != "published" {
+		t.Errorf("article status = %q, want 'published'", status)
+	}
+}
+
+func TestArticles_publishRejectsEmptyBody(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Valid Title"},
+		"body":       {"<p>Valid body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Valid Title'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Valid Title"},
+		"body":       {""},
+	}, allCookies)
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Errorf("publish with empty body: status = %d, want 422", rr.Code)
+	}
+
+	var storedBody string
+	app.DB.QueryRow(`SELECT body FROM articles WHERE id = ?`, id).Scan(&storedBody) //nolint:errcheck
+	if storedBody != "<p>Valid body</p>" {
+		t.Errorf("body changed after rejected publish: got %q, want %q", storedBody, "<p>Valid body</p>")
+	}
+}
+
+func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Image Upload Test"},
+		"body":       {"<p>Original body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Image Upload Test'`).Scan(&id) //nolint:errcheck
+	if id == 0 {
+		t.Fatal("article not created")
+	}
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	imgContent := []byte("fake-png-bytes")
+	body, contentType, _ := multipartFileUpload("image", "photo.png", imgContent, url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Image Upload Test"},
+		"body":       {"<p>Editor content typed just before image upload</p>"},
+	})
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", id), body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("image upload: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	var storedBody string
+	app.DB.QueryRow(`SELECT body FROM articles WHERE id = ?`, id).Scan(&storedBody) //nolint:errcheck
+	if storedBody != "<p>Editor content typed just before image upload</p>" {
+		t.Errorf("image upload did not commit editor content: body = %q, want %q",
+			storedBody, "<p>Editor content typed just before image upload</p>")
 	}
 }
 

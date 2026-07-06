@@ -28,6 +28,8 @@ func publishTestArticle(t *testing.T, app *testhelper.App, cookies []*http.Cooki
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {title},
+		"body":       {body},
 	}, allCookies)
 
 	var slug string

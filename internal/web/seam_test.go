@@ -284,6 +284,8 @@ func TestSeam_uploadedFileServed(t *testing.T) {
 
 	body, contentType, _ := multipartFileUpload("image", "photo.png", imgContent, url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Seam Draft"},
+		"body":       {"<p>seam</p>"},
 	})
 
 	rr := httptest.NewRecorder()

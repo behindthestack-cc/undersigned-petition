@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"petition/internal/domain"
 	"petition/internal/store"
@@ -66,7 +67,7 @@ func (h *Handler) registerArticleRoutes() {
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
 	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
 	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
-	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminPost(h.adminArticleImage))
+	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminArticleImage)
 	// Public routes
 	h.mux.HandleFunc("GET /news", h.publicNewsIndex)
 	h.mux.HandleFunc("GET /news/{slug}", h.publicArticleDetail)
@@ -193,17 +194,15 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
-	a, err := h.articles.GetByID(id)
-	if err != nil {
+	title := r.FormValue("title")
+	body := r.FormValue("body")
+	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
+		http.Error(w, errMsg, code)
+		return
+	}
+
+	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	if a == nil {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
-	if !domain.BodyHasVisibleText(a.Body) {
-		http.Error(w, "cannot publish article with empty body", http.StatusUnprocessableEntity)
 		return
 	}
 
@@ -214,9 +213,40 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
-func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request, adminEmail string) {
+func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
+	adminEmail, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	contentType := r.Header.Get("Content-Type")
+	var parseErr error
+	if strings.HasPrefix(contentType, "multipart/form-data") {
+		parseErr = r.ParseMultipartForm(10 << 20)
+	} else {
+		parseErr = r.ParseForm()
+	}
+	if parseErr != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if !checkCSRF(w, r) {
+		return
+	}
+
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
+		return
+	}
+
+	title := r.FormValue("title")
+	body := r.FormValue("body")
+	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
+		http.Error(w, errMsg, code)
+		return
+	}
+
+	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
