@@ -290,6 +290,25 @@ func TestBoostedNav_privacyPage_hasMainContent(t *testing.T) {
 	}
 }
 
+// TestBoostedNav_articleHeadlinesHaveXTargetPush asserts that article headline links on
+// the /news page carry x-target.push="main-content site-nav" for boosted navigation.
+func TestBoostedNav_articleHeadlinesHaveXTargetPush(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+	publishTestArticle(t, app, cookies, "Boosted Article Headline", "<p>Body</p>")
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/news", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	body := rr.Body.String()
+	// 3 nav links already have x-target.push; article headline should add a 4th
+	if got, want := strings.Count(body, `x-target.push="main-content site-nav"`), 4; got != want {
+		t.Errorf("x-target.push count = %d, want %d (3 nav + 1 article headline):\n%s", got, want, body)
+	}
+}
+
 // TestBoostedNav_siteNavRendersActiveLink asserts that the site_nav block rendered via
 // renderBoostedFragment correctly sets aria-current based on ActiveNav data.
 func TestBoostedNav_siteNavRendersActiveLink(t *testing.T) {

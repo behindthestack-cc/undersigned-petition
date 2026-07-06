@@ -21,7 +21,7 @@
         <li class="border border-black bg-white shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-[box-shadow,transform] duration-100">
           {{if .ImagePath}}<img src="{{.ImagePath}}" alt="" class="block w-full h-auto border-b border-black">{{end}}
           <div class="p-[1.25rem_1.5rem] max-[480px]:p-[1rem_1.25rem]">
-            <h2 class="mb-1.5 text-xl font-bold m-0"><a href="/news/{{.Slug}}" class="text-stone-900 underline underline-offset-[2px] hover:text-stone-600">{{.Title}}</a></h2>
+            <h2 class="mb-1.5 text-xl font-bold m-0"><a href="/news/{{.Slug}}" x-target.push="main-content site-nav" class="text-stone-900 underline underline-offset-[2px] hover:text-stone-600">{{.Title}}</a></h2>
             {{if .PublishedAt}}<p class="mb-2 text-[0.8125rem] text-stone-500 m-0"><time>{{.PublishedAt.Format "2 January 2006"}}</time></p>{{end}}
             {{if .Excerpt}}<p class="text-[0.9375rem] leading-relaxed text-stone-700 m-0">{{.Excerpt}}</p>{{end}}
           </div>
