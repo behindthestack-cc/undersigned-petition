@@ -52,6 +52,8 @@
     <!-- Publish form -->
     <form method="POST" action="/admin/articles/{{.Article.ID}}/publish">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="title" value="{{.Article.Title}}">
+      <textarea name="body" class="hidden">{{.Article.Body}}</textarea>
       <button type="submit" class="btn-primary">
         {{if eq .Article.Status "published"}}Re-publish{{else}}Publish{{end}}
       </button>
@@ -62,6 +64,8 @@
   <div class="bg-white border border-black shadow-card p-5 max-w-[500px]">
     <form method="POST" action="/admin/articles/{{.Article.ID}}/image" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="title" value="{{.Article.Title}}">
+      <textarea name="body" class="hidden">{{.Article.Body}}</textarea>
       <div class="form-field">
         <label class="form-label" for="image">Featured image:</label>
         <input type="file" id="image" name="image" accept="image/*">
@@ -78,14 +82,21 @@
 <script>
   var editor = document.getElementById('editor');
   var textarea = document.getElementById('body');
+  var titleInput = document.getElementById('title');
   if (editor && textarea) {
     editor.innerHTML = textarea.value;
-    var saveForm = textarea.closest('form');
-    if (saveForm) {
-      saveForm.addEventListener('submit', function() {
-        textarea.value = editor.innerHTML;
+    document.querySelectorAll('form').forEach(function(form) {
+      form.addEventListener('submit', function() {
+        document.querySelectorAll('[name="body"]').forEach(function(el) {
+          el.value = editor.innerHTML;
+        });
+        document.querySelectorAll('[name="title"]').forEach(function(el) {
+          if (el !== titleInput) {
+            el.value = titleInput.value;
+          }
+        });
       });
-    }
+    });
     editor.addEventListener('blur', function() {
       textarea.value = editor.innerHTML;
     });

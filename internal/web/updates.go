@@ -213,6 +213,18 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
+	title := r.FormValue("title")
+	body := r.FormValue("body")
+	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
+		http.Error(w, errMsg, code)
+		return
+	}
+
+	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
 	a, err := h.articles.GetByID(id)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -235,7 +247,8 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 }
 
 func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireAdmin(w, r); !ok {
+	adminEmail, ok := h.requireAdmin(w, r)
+	if !ok {
 		return
 	}
 	if err := r.ParseMultipartForm(10 << 20); err != nil {
@@ -248,6 +261,18 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
+		return
+	}
+
+	title := r.FormValue("title")
+	body := r.FormValue("body")
+	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
+		http.Error(w, errMsg, code)
+		return
+	}
+
+	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
