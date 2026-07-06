@@ -1061,7 +1061,6 @@ func TestArticles_staging_firstPublishedAtFrozen(t *testing.T) {
 		t.Fatal("first published_at should be set")
 	}
 
-	// Advance clock and re-publish
 	app.Clock.Advance(1 * time.Hour)
 
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
@@ -1110,7 +1109,6 @@ func TestArticles_staging_listShowsUnpublishedMarker(t *testing.T) {
 		"body":       {"<p>Original</p>"},
 	}, allCookies)
 
-	// Edit working copy (makes it dirty without re-publishing)
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id), url.Values{
 		"csrf_token": {csrfToken},
@@ -1204,7 +1202,6 @@ func TestArticles_staging_editScreenShowsBadgeForDirty(t *testing.T) {
 		"body":       {"<p>Original</p>"},
 	}, allCookies)
 
-	// Edit working copy (makes it dirty)
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id), url.Values{
 		"csrf_token": {csrfToken},
