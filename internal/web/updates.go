@@ -107,7 +107,6 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adminEmail string) {
-
 	title := r.FormValue("title")
 	body := r.FormValue("body")
 	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
@@ -216,7 +215,6 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 }
 
 func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request, adminEmail string) {
-
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
