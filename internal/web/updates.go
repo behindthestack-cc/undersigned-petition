@@ -154,13 +154,12 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	unpublished := a.Status == "published" && (a.Title != a.PublishedTitle || a.Body != a.PublishedBody || a.ImagePath != a.PublishedImagePath)
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
 		AdminEmail:         adminEmail,
 		CSRFToken:          csrfToken,
 		BypassActive:       h.bypassActive(),
 		Article:            a,
-		UnpublishedChanges: unpublished,
+		UnpublishedChanges: a.HasUnpublishedChanges(),
 	})
 }
 
@@ -184,14 +183,13 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 
 	a, _ := h.articles.GetByID(id)
 	csrfToken := h.ensureCSRFCookie(w, r)
-	unpublished := a.Status == "published" && (a.Title != a.PublishedTitle || a.Body != a.PublishedBody || a.ImagePath != a.PublishedImagePath)
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
 		AdminEmail:         adminEmail,
 		CSRFToken:          csrfToken,
 		BypassActive:       h.bypassActive(),
 		Article:            a,
 		Saved:              true,
-		UnpublishedChanges: unpublished,
+		UnpublishedChanges: a.HasUnpublishedChanges(),
 	})
 }
 
@@ -354,7 +352,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		Body:            template.HTML(a.Body),
 		SiteURL:         h.siteURL,
 		MetaDescription: truncateStr(stripHTMLTags(a.Body), 160),
-		ShowUpdatedDate: a.LastPublishedAt != nil && a.PublishedAt != nil && !a.LastPublishedAt.Equal(*a.PublishedAt),
+		ShowUpdatedDate: a.ShowUpdatedDate(),
 		UpdatedDate:     a.LastPublishedAt.Format("2 January 2006"),
 	})
 }

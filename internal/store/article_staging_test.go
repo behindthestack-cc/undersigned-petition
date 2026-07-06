@@ -265,7 +265,7 @@ func TestArticleStaging_rePublishDoesNotChangeNewsOrder(t *testing.T) {
 	}
 }
 
-func TestArticleStaging_publishRejectsEmptyPublishedSlug(t *testing.T) {
+func TestArticleStaging_publishRejectsEmptySlug(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
 	id, err := s.CreateArticle("No Slug", "<p>Body</p>", "admin@example.com", clock.Now())
@@ -540,18 +540,5 @@ func TestArticleStaging_unpublishedChangesDetection(t *testing.T) {
 	}
 	if a.PublishedTitle != "Original" {
 		t.Errorf("published title should still be 'Original' after edit, got %q", a.PublishedTitle)
-	}
-}
-
-func TestArticleStaging_publishValidatesSlug(t *testing.T) {
-	s, _, clock := newArticleStagingTestStore(t)
-
-	id, err := s.CreateArticle("Slug Test", "<p>Body</p>", "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
-
-	if err := s.PublishArticle(id, "", "admin@example.com", clock.Now()); err == nil {
-		t.Fatal("PublishArticle with empty slug should fail")
 	}
 }

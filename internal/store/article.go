@@ -12,18 +12,26 @@ import (
 // are snapshots promoted on Publish. Public queries return the Published Copy.
 type Article struct {
 	ID                 int64
-	Title              string // Working Copy
+	Title              string
 	Slug               string
-	Body               string // Working Copy
-	ImagePath          string // Working Copy
-	Status             string // "draft" or "published"
+	Body               string
+	ImagePath          string
+	Status             string
 	CreatedAt          time.Time
-	PublishedAt        *time.Time // first-published-at (frozen on first publish)
+	PublishedAt        *time.Time
 
-	PublishedTitle     string     // Published Copy
-	PublishedBody      string     // Published Copy
-	PublishedImagePath string     // Published Copy
-	LastPublishedAt    *time.Time // moves on every promotion
+	PublishedTitle     string
+	PublishedBody      string
+	PublishedImagePath string
+	LastPublishedAt    *time.Time
+}
+
+func (a *Article) HasUnpublishedChanges() bool {
+	return a.Status == "published" && (a.Title != a.PublishedTitle || a.Body != a.PublishedBody || a.ImagePath != a.PublishedImagePath)
+}
+
+func (a *Article) ShowUpdatedDate() bool {
+	return a.LastPublishedAt != nil && a.PublishedAt != nil && !a.LastPublishedAt.Equal(*a.PublishedAt)
 }
 
 // CreateArticle inserts a new draft Article and writes an audit entry.
@@ -110,14 +118,8 @@ func (s *PetitionStore) GetArticleByID(id int64) (*Article, error) {
 	if err != nil {
 		return nil, fmt.Errorf("get article by id: %w", err)
 	}
-	if publishedAt.Valid {
-		t := publishedAt.Time
-		a.PublishedAt = &t
-	}
-	if lastPublishedAt.Valid {
-		t := lastPublishedAt.Time
-		a.LastPublishedAt = &t
-	}
+	a.PublishedAt = nullTimeToPointer(publishedAt)
+	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
 	return &a, nil
 }
 
@@ -139,14 +141,8 @@ func (s *PetitionStore) GetArticleBySlug(slug string) (*Article, error) {
 	if err != nil {
 		return nil, fmt.Errorf("get article by slug: %w", err)
 	}
-	if publishedAt.Valid {
-		t := publishedAt.Time
-		a.PublishedAt = &t
-	}
-	if lastPublishedAt.Valid {
-		t := lastPublishedAt.Time
-		a.LastPublishedAt = &t
-	}
+	a.PublishedAt = nullTimeToPointer(publishedAt)
+	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
 	return &a, nil
 }
 
@@ -183,21 +179,14 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int) ([]Article, int
 			&a.PublishedTitle, &a.PublishedBody, &a.PublishedImagePath, &lastPublishedAt); err != nil {
 			return nil, 0, fmt.Errorf("scan article: %w", err)
 		}
-		if publishedAt.Valid {
-			t := publishedAt.Time
-			a.PublishedAt = &t
-		}
-		if lastPublishedAt.Valid {
-			t := lastPublishedAt.Time
-			a.LastPublishedAt = &t
-		}
+		a.PublishedAt = nullTimeToPointer(publishedAt)
+		a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
 		articles = append(articles, a)
 	}
 	return articles, total, rows.Err()
 }
 
 // ListAllArticles returns all Articles (draft and published) for the admin, newest first.
-// Includes both Working Copy and Published Copy fields.
 func (s *PetitionStore) ListAllArticles() ([]Article, error) {
 	rows, err := s.db.Query(
 		`SELECT id, title, COALESCE(slug,''), body, COALESCE(image_path,''), status, created_at, published_at,
@@ -217,14 +206,8 @@ func (s *PetitionStore) ListAllArticles() ([]Article, error) {
 			&a.PublishedTitle, &a.PublishedBody, &a.PublishedImagePath, &lastPublishedAt); err != nil {
 			return nil, fmt.Errorf("scan article: %w", err)
 		}
-		if publishedAt.Valid {
-			t := publishedAt.Time
-			a.PublishedAt = &t
-		}
-		if lastPublishedAt.Valid {
-			t := lastPublishedAt.Time
-			a.LastPublishedAt = &t
-		}
+		a.PublishedAt = nullTimeToPointer(publishedAt)
+		a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
 		articles = append(articles, a)
 	}
 	return articles, rows.Err()
@@ -253,3 +236,10 @@ func (s *PetitionStore) SlugExists(slug string, excludeID int64) (bool, error) {
 
 // ErrArticleNotFound is returned when an article does not exist.
 var ErrArticleNotFound = fmt.Errorf("article not found")
+
+func nullTimeToPointer(nt sql.NullTime) *time.Time {
+	if nt.Valid {
+		return &nt.Time
+	}
+	return nil
+}

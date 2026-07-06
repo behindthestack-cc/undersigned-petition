@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"petition/internal/domain"
 
@@ -68,9 +69,8 @@ func migrateArticlesStaging(db *sql.DB) error {
 		`ALTER TABLE articles ADD COLUMN last_published_at DATETIME`,
 	}
 	for _, m := range migrations {
-		if _, err := db.Exec(m); err != nil {
-			// Ignore "duplicate column" errors so Migrate is idempotent.
-			// Column may already exist on re-run.
+		if _, err := db.Exec(m); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			return err
 		}
 	}
 
