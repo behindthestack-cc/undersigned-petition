@@ -124,12 +124,36 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 - **Article** — a single published piece tied to the petition topic ("how it's going," related
   content). WYSIWYG-authored (sanitized on save and render), supports **one optional image**
   (served from `/uploads/`). Has a **draft / published** state and a **slug**-based URL frozen on
-  publish. **No public comments.** The **Body is required**: it must contain visible text after
-  sanitizing — whitespace- or markup-only (e.g. `<br>`, `&nbsp;`) does not count. An Article
-  **cannot be saved or published with an empty Body**, so a published Article always has content.
-  (Named **Article**, not "Update" or "Post" — "update" collides with the software sense of
-  updating a record / an **audited mutation**'s "content edit," and "Post" collides with HTTP
-  POST. Article collides with neither.)
+  publish. Its content is **staged**: an editable **Working Copy** the admin edits vs. a
+  **Published Copy** the public renders (see below). **No public comments.** The **Body is
+  required**: it must contain visible text after sanitizing — whitespace- or markup-only (e.g.
+  `<br>`, `&nbsp;`) does not count. An Article **cannot be saved or published with an empty Body**,
+  so a published Article always has content. (Named **Article**, not "Update" or "Post" — "update"
+  collides with the software sense of updating a record / an **audited mutation**'s "content edit,"
+  and "Post" collides with HTTP POST. Article collides with neither.)
+- **Working Copy** — the editable content of an Article (title + body + image) the admin edits.
+  Every editor action mutates it; it is **invisible to the public**. See **Commit-on-every-action**.
+- **Published Copy** — the snapshot of an Article's content the public renders by slug. Overwritten
+  **atomically and whole** (title + body + image together) on **Publish** — never partially. A
+  Draft has no Published Copy yet. See ADR-0019.
+- **Publish / Publish changes** — promotes the Working Copy → Published Copy as one whole-content
+  unit (validating title + visible body). On **first** publish it also freezes the **slug** and
+  **first-published-at**. Button reads *Publish* for a Draft, *Publish changes* when Published +
+  dirty, and is inert when Published + up-to-date (nothing to promote).
+- **Unpublished changes** — a **derived axis**, not a status value: `Working Copy ≠ Published
+  Copy`. `status` stays `draft | published`; "dirty" is computed, surfaced with a badge/marker so
+  the admin knows the public still sees the older Published Copy. Orthogonal to status, the same
+  way **Rejected** is (ADR-0017).
+- **Discard changes** — resets the Working Copy ← Published Copy (whole content), returning the
+  Article to Published + up-to-date. Available **only** when Published + dirty (a Draft has nothing
+  to revert to). Light confirm; an **audited mutation**.
+- **Commit-on-every-action** — the edit-screen invariant that **every** action (Save, Publish,
+  image upload) first commits the current Working Copy, so there is never unsaved-but-visible
+  editor content after an action — no action can silently discard edits. See ADR-0019.
+- **first-published-at / last-published-at** — an Article's two publish timestamps.
+  **first-published-at** freezes on first publish and drives **News** order (+ the slug freeze);
+  **last-published-at** moves on every promotion, for an "updated on" display. Publishing a
+  correction does **not** re-order News.
 - **News** — the public, reverse-chronological, paginated **index of Articles** (the `/news`
   section). "News" is the section; an **Article** is one entry in it.
 - **Site Header** — the single global public navigation bar in `base.html`, shown on every
@@ -212,12 +236,16 @@ narrowing · 0012 authenticated/CSRF POST behind a registration-time decorator �
 projection type (Email can't leak to the public list) · 0014 email-kind vocabulary (typed
 `EmailKind` in `domain`, one enqueue path) · 0015 utility-first templates + minimal `@apply` core
 (refines 0008: styling moves into templates as Tailwind utilities; tokens in `@theme`;
-buttons/badges/`.article-body` stay).
+buttons/badges/`.article-body` stay) · 0016 boosted public navigation · 0017 rejection is a
+separate axis from status · 0018 admin decorator parses multipart · 0019 staged Article content
+(Working Copy vs Published Copy; commit-on-every-action).
 
 ## Deferred (decided: later, not unknown)
 
 CAPTCHA · PDF deliverable · RSS feed · scheduled Articles · admin 2FA · SES bounce/complaint
-(SNS) handling · multiple images per Article · admin IP allowlist.
+(SNS) handling · multiple images per Article · admin IP allowlist · **multiple admins** (a stated
+future direction; makes the single mutable Article **Working Copy** a concurrent-edit hazard —
+needs optimistic concurrency/locking, see ADR-0019; the Audit Log already records `actor`).
 
 ## Open Questions
 
