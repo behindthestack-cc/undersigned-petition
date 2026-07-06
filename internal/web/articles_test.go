@@ -1087,3 +1087,203 @@ func TestArticles_staging_firstPublishedAtFrozen(t *testing.T) {
 		t.Errorf("last_published_at should differ from first-published-at after re-publish")
 	}
 }
+
+func TestArticles_staging_listShowsUnpublishedMarker(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Dirty Article"},
+		"body":       {"<p>Original</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Dirty Article'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Dirty Article"},
+		"body":       {"<p>Original</p>"},
+	}, allCookies)
+
+	// Edit working copy (makes it dirty without re-publishing)
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Edited Title"},
+		"body":       {"<p>Edited body</p>"},
+	}, allCookies)
+
+	rr := adminGetPage(t, app, "/admin/articles", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/articles: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "Unpublished changes") {
+		t.Errorf("admin list page should show 'Unpublished changes' marker for dirty article\ngot: %s", body)
+	}
+}
+
+func TestArticles_staging_listNoMarkerForCleanPublished(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Clean Article"},
+		"body":       {"<p>Clean</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Clean Article'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Clean Article"},
+		"body":       {"<p>Clean</p>"},
+	}, allCookies)
+
+	rr := adminGetPage(t, app, "/admin/articles", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/articles: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+	if strings.Contains(body, "Unpublished changes") {
+		t.Errorf("admin list page should NOT show 'Unpublished changes' marker for clean published article\ngot: %s", body)
+	}
+}
+
+func TestArticles_staging_listNoMarkerForDraft(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Draft Only"},
+		"body":       {"<p>Draft</p>"},
+	}, allCookies)
+
+	rr := adminGetPage(t, app, "/admin/articles", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/articles: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+	if strings.Contains(body, "Unpublished changes") {
+		t.Errorf("admin list page should NOT show 'Unpublished changes' marker for draft article\ngot: %s", body)
+	}
+}
+
+func TestArticles_staging_editScreenShowsBadgeForDirty(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Dirty Edit"},
+		"body":       {"<p>Original</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Dirty Edit'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Dirty Edit"},
+		"body":       {"<p>Original</p>"},
+	}, allCookies)
+
+	// Edit working copy (makes it dirty)
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Dirty Edit"},
+		"body":       {"<p>Edited body</p>"},
+	}, allCookies)
+
+	rr := adminGetPage(t, app, "/admin/articles/"+itoa(id)+"/edit", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/articles/%d/edit: status = %d, want 200", id, rr.Code)
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "Unpublished changes") {
+		t.Errorf("edit page should show 'Unpublished changes' badge for dirty article\ngot: %s", body)
+	}
+	if !strings.Contains(body, "Publish changes") {
+		t.Errorf("publish button should read 'Publish changes' for dirty published article\ngot: %s", body)
+	}
+}
+
+func TestArticles_staging_editScreenUpToDate(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Clean Edit"},
+		"body":       {"<p>Clean</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Clean Edit'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Clean Edit"},
+		"body":       {"<p>Clean</p>"},
+	}, allCookies)
+
+	rr := adminGetPage(t, app, "/admin/articles/"+itoa(id)+"/edit", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/articles/%d/edit: status = %d, want 200", id, rr.Code)
+	}
+	body := rr.Body.String()
+	if strings.Contains(body, "Unpublished changes") {
+		t.Errorf("edit page should NOT show 'Unpublished changes' badge for clean published article\ngot: %s", body)
+	}
+	if !strings.Contains(body, "Up to date") {
+		t.Errorf("publish button should read 'Up to date' for clean published article\ngot: %s", body)
+	}
+}
+
+func TestArticles_staging_editScreenDraftShowsPublishLabel(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Draft Publish"},
+		"body":       {"<p>Draft body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Draft Publish'`).Scan(&id) //nolint:errcheck
+
+	rr := adminGetPage(t, app, "/admin/articles/"+itoa(id)+"/edit", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/articles/%d/edit: status = %d, want 200", id, rr.Code)
+	}
+	body := rr.Body.String()
+	if strings.Contains(body, "Unpublished changes") {
+		t.Errorf("edit page should NOT show 'Unpublished changes' badge for draft\ngot: %s", body)
+	}
+	if strings.Contains(body, "Publish changes") || strings.Contains(body, "Up to date") {
+		t.Errorf("publish button should read 'Publish' for draft, got: %s", body)
+	}
+}

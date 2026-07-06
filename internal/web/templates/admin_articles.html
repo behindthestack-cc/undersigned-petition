@@ -14,6 +14,7 @@
           <th>Slug</th>
           <th>Created</th>
           <th>Actions</th>
+          <th>Changes</th>
         </tr>
       </thead>
       <tbody>
@@ -24,6 +25,7 @@
           <td>{{if .Slug}}<a href="/news/{{.Slug}}">{{.Slug}}</a>{{else}}<span class="text-gray-500">—</span>{{end}}</td>
           <td>{{.CreatedAt.Format "2006-01-02"}}</td>
           <td><a href="/admin/articles/{{.ID}}/edit">Edit</a></td>
+          <td>{{if .HasUnpublishedChanges}}<span class="badge badge-dirty">Unpublished changes</span>{{end}}</td>
         </tr>
         {{end}}
       </tbody>
