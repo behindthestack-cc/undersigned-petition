@@ -492,7 +492,7 @@ func TestArticleStaging_discardResetsWorkingCopyToPublishedCopy(t *testing.T) {
 	}
 }
 
-func TestArticleStaging_discardOnDraftIsNoOp(t *testing.T) {
+func TestArticleStaging_discardOnDraftFails(t *testing.T) {
 	s, db, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
@@ -538,7 +538,7 @@ func TestArticleStaging_discardAuditEntry(t *testing.T) {
 	}
 }
 
-func TestArticleStaging_discardOnCleanPublishIsNoOp(t *testing.T) {
+func TestArticleStaging_discardOnCleanPublishFails(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
@@ -557,7 +557,7 @@ func TestArticleStaging_discardOnCleanPublishIsNoOp(t *testing.T) {
 	}
 
 	err = s.DiscardArticleChanges(id, "admin@example.com", now)
-if err == nil {
+	if err == nil {
 		t.Fatal("DiscardArticleChanges on a clean published article should return an error")
 	}
 }

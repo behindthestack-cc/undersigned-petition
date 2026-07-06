@@ -250,7 +250,7 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 			return AuditEntry{}, ErrArticleNotFound
 		}
 		if err != nil {
-			return AuditEntry{}, fmt.Errorf("discard article changes read: %w", err)
+			return AuditEntry{}, fmt.Errorf("discard article changes: %w", err)
 		}
 		if status != "published" {
 			return AuditEntry{}, fmt.Errorf("discard article changes: article %d is not published (status=%q)", id, status)
@@ -264,7 +264,7 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 			id,
 		)
 		if err != nil {
-			return AuditEntry{}, fmt.Errorf("discard article changes update: %w", err)
+			return AuditEntry{}, fmt.Errorf("discard article changes: %w", err)
 		}
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_changes_discarded", TargetID: &id}, nil
 	})
