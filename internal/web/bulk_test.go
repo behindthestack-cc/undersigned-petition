@@ -173,15 +173,15 @@ func TestBulk_reject(t *testing.T) {
 		t.Errorf("bulk reject: status = %d, want 303", rr.Code)
 	}
 
-	var aliceStatus, bobStatus string
-	app.DB.QueryRow(`SELECT status FROM signatures WHERE id = ?`, aliceID).Scan(&aliceStatus) //nolint:errcheck
-	app.DB.QueryRow(`SELECT status FROM signatures WHERE id = ?`, bobID).Scan(&bobStatus)     //nolint:errcheck
+	var aliceRejected, bobRejected interface{}
+	app.DB.QueryRow(`SELECT rejected_at FROM signatures WHERE id = ?`, aliceID).Scan(&aliceRejected) //nolint:errcheck
+	app.DB.QueryRow(`SELECT rejected_at FROM signatures WHERE id = ?`, bobID).Scan(&bobRejected)     //nolint:errcheck
 
-	if aliceStatus != "rejected" {
-		t.Errorf("alice.status = %q, want 'rejected'", aliceStatus)
+	if aliceRejected == nil {
+		t.Errorf("alice.rejected_at = nil, want non-nil")
 	}
-	if bobStatus != "rejected" {
-		t.Errorf("bob.status = %q, want 'rejected'", bobStatus)
+	if bobRejected == nil {
+		t.Errorf("bob.rejected_at = nil, want non-nil")
 	}
 
 	var countAfter int

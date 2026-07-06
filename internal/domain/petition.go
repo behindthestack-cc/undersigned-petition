@@ -20,7 +20,6 @@ type SignatureStatus string
 const (
 	StatusPending   SignatureStatus = "pending"
 	StatusConfirmed SignatureStatus = "confirmed"
-	StatusRejected  SignatureStatus = "rejected"
 )
 
 type VerificationMethod string
@@ -55,6 +54,7 @@ type Signature struct {
 	PublishConsent     bool
 	Published          bool
 	Status             SignatureStatus
+	RejectedAt         *time.Time
 	VerificationMethod VerificationMethod
 	CreatedAt          time.Time
 }

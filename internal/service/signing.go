@@ -111,8 +111,13 @@ func (s *SigningService) createBypassed(cmd SignCommand, now time.Time) error {
 func (s *SigningService) handleDuplicate(existing *store.SignatureSummary, now time.Time) error {
 	cooldownSince := now.Add(-NoticeCooldown)
 
-	switch existing.Status {
-	case string(domain.StatusPending):
+	switch {
+	case existing.RejectedAt.Valid:
+		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadyOnFile, cooldownSince, now); err != nil {
+			return fmt.Errorf("sign: enqueue already-on-file: %w", err)
+		}
+
+	case existing.Status == string(domain.StatusPending):
 		// Resend the confirmation email (new token, suppressed within cooldown).
 		plain, hashed, err := domain.GenerateToken()
 		if err != nil {
@@ -125,14 +130,9 @@ func (s *SigningService) handleDuplicate(existing *store.SignatureSummary, now t
 			return fmt.Errorf("sign: resend pending: %w", err)
 		}
 
-	case string(domain.StatusConfirmed):
+	case existing.Status == string(domain.StatusConfirmed):
 		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadySigned, cooldownSince, now); err != nil {
 			return fmt.Errorf("sign: enqueue already-signed: %w", err)
-		}
-
-	case string(domain.StatusRejected):
-		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadyOnFile, cooldownSince, now); err != nil {
-			return fmt.Errorf("sign: enqueue already-on-file: %w", err)
 		}
 	}
 

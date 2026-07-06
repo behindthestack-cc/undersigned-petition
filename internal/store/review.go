@@ -28,6 +28,7 @@ type SignatureRow struct {
 	PublishConsent     bool
 	Published          bool
 	Status             string
+	RejectedAt         sql.NullTime
 	VerificationMethod string
 	CreatedAt          time.Time
 }
@@ -52,6 +53,7 @@ type FullSignatureDetail struct {
 	PublishConsent     bool
 	Published          bool
 	Status             string
+	RejectedAt         sql.NullTime
 	VerificationMethod string
 	CreatedAt          time.Time
 	PetitionVersionID  int64
@@ -83,7 +85,7 @@ func (s *PetitionStore) ListSignatures(f SignatureFilter) ([]SignatureRow, int, 
 	// Fetch page
 	listQuery := `
 		SELECT id, COALESCE(name,''), COALESCE(email,''), COALESCE(country,''), COALESCE(profession,''),
-		       COALESCE(comment,''), publish_consent, published, status, verification_method, created_at
+		       COALESCE(comment,''), publish_consent, published, status, rejected_at, verification_method, created_at
 		FROM signatures
 		WHERE email IS NOT NULL`
 	if where != "" {
@@ -105,7 +107,7 @@ func (s *PetitionStore) ListSignatures(f SignatureFilter) ([]SignatureRow, int, 
 		var publishConsent, published int
 		if err := rows.Scan(
 			&sig.ID, &sig.Name, &sig.Email, &sig.Country, &sig.Profession, &sig.Comment,
-			&publishConsent, &published, &sig.Status, &sig.VerificationMethod, &sig.CreatedAt,
+			&publishConsent, &published, &sig.Status, &sig.RejectedAt, &sig.VerificationMethod, &sig.CreatedAt,
 		); err != nil {
 			return nil, 0, fmt.Errorf("scan signature row: %w", err)
 		}
@@ -121,10 +123,14 @@ func buildSignatureWhere(f SignatureFilter) (string, []interface{}) {
 	var args []interface{}
 
 	if f.PublishQueue {
-		clauses = append(clauses, "status = 'confirmed' AND publish_consent = 1 AND published = 0")
+		clauses = append(clauses, "status = 'confirmed' AND rejected_at IS NULL AND publish_consent = 1 AND published = 0")
 	} else if f.Status != "" {
-		clauses = append(clauses, "status = ?")
-		args = append(args, f.Status)
+		if f.Status == "rejected" {
+			clauses = append(clauses, "rejected_at IS NOT NULL")
+		} else {
+			clauses = append(clauses, "status = ? AND rejected_at IS NULL")
+			args = append(args, f.Status)
+		}
 	}
 
 	if f.VerificationMethod != "" {
@@ -145,9 +151,9 @@ func buildSignatureWhere(f SignatureFilter) (string, []interface{}) {
 func (s *PetitionStore) GetSignatureStats() (SignatureStats, error) {
 	const q = `
 		SELECT
-			COALESCE(SUM(CASE WHEN status = 'confirmed' AND email IS NOT NULL THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN status = 'pending'   AND email IS NOT NULL THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN status = 'rejected'  AND email IS NOT NULL THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN status = 'confirmed' AND rejected_at IS NULL AND email IS NOT NULL THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN status = 'pending'   AND rejected_at IS NULL AND email IS NOT NULL THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN rejected_at IS NOT NULL AND email IS NOT NULL THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN published = 1        AND email IS NOT NULL THEN 1 ELSE 0 END), 0),
 			(SELECT COUNT(*) FROM tombstones)
 		FROM signatures
@@ -167,10 +173,11 @@ func (s *PetitionStore) GetSignatureStats() (SignatureStats, error) {
 func (s *PetitionStore) ExportSignatures() ([]SignatureRow, error) {
 	const q = `
 		SELECT id, COALESCE(name,''), COALESCE(email,''), COALESCE(country,''), COALESCE(profession,''),
-		       COALESCE(comment,''), publish_consent, published, status, verification_method, created_at
+		       COALESCE(comment,''), publish_consent, published, status, rejected_at, verification_method, created_at
 		FROM signatures
 		WHERE email IS NOT NULL
 		  AND status = 'confirmed'
+		  AND rejected_at IS NULL
 		  AND verification_method = 'email'
 		ORDER BY id ASC
 	`
@@ -186,7 +193,7 @@ func (s *PetitionStore) ExportSignatures() ([]SignatureRow, error) {
 		var publishConsent, published int
 		if err := rows.Scan(
 			&sig.ID, &sig.Name, &sig.Email, &sig.Country, &sig.Profession, &sig.Comment,
-			&publishConsent, &published, &sig.Status, &sig.VerificationMethod, &sig.CreatedAt,
+			&publishConsent, &published, &sig.Status, &sig.RejectedAt, &sig.VerificationMethod, &sig.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan export row: %w", err)
 		}
@@ -204,14 +211,14 @@ func (s *PetitionStore) GetSignatureDetail(sigID int64) (*FullSignatureDetail, e
 	var email, name, country, profession, comment sql.NullString
 	err := s.db.QueryRow(`
 		SELECT sig.id, sig.name, sig.email, sig.country, sig.profession, sig.comment,
-		       sig.publish_consent, sig.published, sig.status, sig.verification_method, sig.created_at,
+		       sig.publish_consent, sig.published, sig.status, sig.rejected_at, sig.verification_method, sig.created_at,
 		       sig.petition_version_id, pv.body
 		FROM signatures sig
 		JOIN petition_versions pv ON pv.id = sig.petition_version_id
 		WHERE sig.id = ?`, sigID,
 	).Scan(
 		&d.ID, &name, &email, &country, &profession, &comment,
-		&publishConsent, &published, &d.Status, &d.VerificationMethod, &d.CreatedAt,
+		&publishConsent, &published, &d.Status, &d.RejectedAt, &d.VerificationMethod, &d.CreatedAt,
 		&d.PetitionVersionID, &d.PetitionVersionBody,
 	)
 	if err == sql.ErrNoRows {

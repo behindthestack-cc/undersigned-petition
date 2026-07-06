@@ -9,7 +9,7 @@
       <tr><th class="detail-th">Country</th><td class="detail-td">{{.Detail.Country}}</td></tr>
       <tr><th class="detail-th">Profession</th><td class="detail-td">{{.Detail.Profession}}</td></tr>
       <tr><th class="detail-th">Comment</th><td class="detail-td">{{.Detail.Comment}}</td></tr>
-      <tr><th class="detail-th">Status</th><td class="detail-td"><span class="badge badge-{{.Detail.Status}}">{{.Detail.Status}}</span></td></tr>
+      <tr><th class="detail-th">Status</th><td class="detail-td"><span class="badge badge-{{.DetailDisplayStatus}}">{{.DetailDisplayStatus}}</span></td></tr>
       <tr><th class="detail-th">Verification</th><td class="detail-td">{{if eq .Detail.VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.Detail.VerificationMethod}}{{end}}</td></tr>
       <tr><th class="detail-th">Publish Consent</th><td class="detail-td">{{if .Detail.PublishConsent}}yes{{else}}no{{end}}</td></tr>
       <tr><th class="detail-th">Published</th><td class="detail-td">{{if .Detail.Published}}yes{{else}}no{{end}}</td></tr>
@@ -19,7 +19,7 @@
 
   <h2 class="section-heading">Actions</h2>
   <div class="flex gap-2 items-center flex-wrap">
-    {{if eq .Detail.Status "rejected"}}
+    {{if eq .DetailDisplayStatus "rejected"}}
       <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unreject">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <button type="submit" class="btn">Un-reject</button>

@@ -181,10 +181,10 @@ func TestModeration_reject_decrementsConfirmedCount(t *testing.T) {
 		t.Errorf("confirmed_count after reject = %d, want %d", countAfter, countBefore-1)
 	}
 
-	var status string
-	app.DB.QueryRow(`SELECT status FROM signatures WHERE id = ?`, sigID).Scan(&status) //nolint:errcheck
-	if status != "rejected" {
-		t.Errorf("status = %q, want 'rejected'", status)
+	var rejectedAt interface{}
+	app.DB.QueryRow(`SELECT rejected_at FROM signatures WHERE id = ?`, sigID).Scan(&rejectedAt) //nolint:errcheck
+	if rejectedAt == nil {
+		t.Errorf("rejected_at should be set after reject, got nil")
 	}
 }
 

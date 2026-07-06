@@ -47,7 +47,7 @@ func TestSign_uniformResponseAllCases(t *testing.T) {
 	// Case 3: Manually put another email into rejected state and re-submit
 	const rejEmail = "rejected@example.com"
 	signWithEmail(t, app, rejEmail)
-	app.DB.Exec(`UPDATE signatures SET status = 'rejected' WHERE email = ?`, rejEmail) //nolint:errcheck
+	app.DB.Exec(`UPDATE signatures SET rejected_at = datetime('now') WHERE email = ?`, rejEmail) //nolint:errcheck
 	body3 := signWithEmail(t, app, rejEmail)
 
 	// Case 4: Pending re-submit
