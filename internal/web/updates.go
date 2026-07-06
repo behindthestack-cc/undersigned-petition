@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"petition/internal/domain"
 	"petition/internal/store"
@@ -63,11 +62,11 @@ func (h *Handler) registerArticleRoutes() {
 	// Admin routes
 	h.mux.HandleFunc("GET /admin/articles", h.adminArticleList)
 	h.mux.HandleFunc("GET /admin/articles/new", h.adminArticleNew)
-	h.mux.HandleFunc("POST /admin/articles", h.adminArticleCreate)
+	h.mux.HandleFunc("POST /admin/articles", h.adminPost(h.adminArticleCreate))
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
 	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
 	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
-	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminArticleImage)
+	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminPost(h.adminArticleImage))
 	// Public routes
 	h.mux.HandleFunc("GET /news", h.publicNewsIndex)
 	h.mux.HandleFunc("GET /news/{slug}", h.publicArticleDetail)
@@ -107,25 +106,7 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	contentType := r.Header.Get("Content-Type")
-	var parseErr error
-	if strings.HasPrefix(contentType, "multipart/form-data") {
-		parseErr = r.ParseMultipartForm(10 << 20)
-	} else {
-		parseErr = r.ParseForm()
-	}
-	if parseErr != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if !checkCSRF(w, r) {
-		return
-	}
+func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adminEmail string) {
 
 	title := r.FormValue("title")
 	body := r.FormValue("body")
@@ -234,17 +215,7 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
-func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireAdmin(w, r); !ok {
-		return
-	}
-	if err := r.ParseMultipartForm(10 << 20); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if !checkCSRF(w, r) {
-		return
-	}
+func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request, adminEmail string) {
 
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
