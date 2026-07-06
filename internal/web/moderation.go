@@ -23,10 +23,12 @@ func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string) sigRowData
 			PublishConsent:     d.PublishConsent,
 			Published:          d.Published,
 			Status:             d.Status,
+			RejectedAt:         d.RejectedAt,
 			VerificationMethod: d.VerificationMethod,
 			CreatedAt:          d.CreatedAt,
 		},
-		CSRFToken: csrfToken,
+		CSRFToken:     csrfToken,
+		DisplayStatus: displayStatus(d.Status, d.RejectedAt),
 	}
 }
 
@@ -168,6 +170,10 @@ func (h *Handler) adminModerationAction(w http.ResponseWriter, r *http.Request, 
 	if err := action(sigID, adminEmail); err != nil {
 		if errors.Is(err, store.ErrNoConsent) {
 			http.Error(w, "signature lacks publish consent", http.StatusUnprocessableEntity)
+			return
+		}
+		if errors.Is(err, store.ErrCannotPublish) {
+			http.Error(w, "signature must be confirmed and not rejected to publish", http.StatusUnprocessableEntity)
 			return
 		}
 		if errors.Is(err, store.ErrSigNotFound) {

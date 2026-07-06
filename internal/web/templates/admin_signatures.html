@@ -76,13 +76,13 @@
   <td><a href="/admin/signatures/{{.ID}}" x-target="sig-detail-pane">{{.ID}}</a></td>
   <td>{{.Name}}</td>
   <td>{{.Email}}</td>
-  <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
+  <td><span class="badge badge-{{.DisplayStatus}}">{{.DisplayStatus}}</span></td>
   <td>{{if eq .VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.VerificationMethod}}{{end}}</td>
   <td>{{if .PublishConsent}}yes{{else}}no{{end}}</td>
   <td>{{if .Published}}yes{{else}}no{{end}}</td>
   <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
   <td class="row-actions">
-    {{if eq .Status "rejected"}}
+    {{if eq .DisplayStatus "rejected"}}
       <form method="POST" action="/admin/signatures/{{.ID}}/unreject" x-target="sig-row-{{.ID}}">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <button type="submit" class="btn">Un-reject</button>

@@ -11,12 +11,19 @@ import (
 
 var ErrNoConsent = errors.New("signature lacks publish consent")
 var ErrSigNotFound = errors.New("signature not found")
+var ErrCannotPublish = errors.New("signature is not confirmed and not rejected")
 
-// PublishSignature sets published=1 iff publish_consent=1 and writes an audit entry.
+// PublishSignature sets published=1 iff publish_consent=1 AND status='confirmed' AND rejected_at IS NULL,
+// and writes an audit entry.
 func (s *PetitionStore) PublishSignature(sigID int64, actor string, now time.Time) error {
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		var consent int
-		err := tx.QueryRow(`SELECT publish_consent FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID).Scan(&consent)
+		var confirmed int
+		var rejectedAt sql.NullTime
+		err := tx.QueryRow(
+			`SELECT publish_consent, CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END, rejected_at
+			 FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID,
+		).Scan(&consent, &confirmed, &rejectedAt)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrSigNotFound
 		}
@@ -25,6 +32,9 @@ func (s *PetitionStore) PublishSignature(sigID int64, actor string, now time.Tim
 		}
 		if consent == 0 {
 			return AuditEntry{}, ErrNoConsent
+		}
+		if confirmed == 0 || rejectedAt.Valid {
+			return AuditEntry{}, ErrCannotPublish
 		}
 		if _, err := tx.Exec(`UPDATE signatures SET published = 1 WHERE id = ?`, sigID); err != nil {
 			return AuditEntry{}, fmt.Errorf("publish: update: %w", err)
@@ -47,25 +57,28 @@ func (s *PetitionStore) UnpublishSignature(sigID int64, actor string, now time.T
 	})
 }
 
-// RejectSignature soft-deletes the signature: sets status='rejected', clears published,
-// decrements confirmed_count if the signature was confirmed, and writes an audit entry.
+// RejectSignature soft-deletes the signature: sets rejected_at, clears published,
+// decrements confirmed_count if the signature was confirmed (and not already rejected),
+// and writes an audit entry.
 func (s *PetitionStore) RejectSignature(sigID int64, actor string, now time.Time) error {
 	err := s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		var currentStatus string
 		var petitionID int64
+		var rejectedAt sql.NullTime
 		err := tx.QueryRow(
-			`SELECT status, petition_id FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID,
-		).Scan(&currentStatus, &petitionID)
+			`SELECT status, petition_id, rejected_at
+			 FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID,
+		).Scan(&currentStatus, &petitionID, &rejectedAt)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrSigNotFound
 		}
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("reject: query: %w", err)
 		}
-		if currentStatus == "rejected" {
+		if rejectedAt.Valid {
 			return AuditEntry{}, errNoOp
 		}
-		if _, err := tx.Exec(`UPDATE signatures SET status = 'rejected', published = 0 WHERE id = ?`, sigID); err != nil {
+		if _, err := tx.Exec(`UPDATE signatures SET rejected_at = ?, published = 0 WHERE id = ?`, now, sigID); err != nil {
 			return AuditEntry{}, fmt.Errorf("reject: update: %w", err)
 		}
 		if currentStatus == "confirmed" {
@@ -83,42 +96,31 @@ func (s *PetitionStore) RejectSignature(sigID int64, actor string, now time.Time
 	return err
 }
 
-// UnrejectSignature reverses a rejection. It infers the pre-rejection status from
-// whether a used confirmation token exists (confirmed) or not (pending).
+// UnrejectSignature reverses a rejection: clears rejected_at, restores published=0,
+// increments confirmed_count iff the signature was confirmed (status = 'confirmed'),
+// and writes an audit entry.
 func (s *PetitionStore) UnrejectSignature(sigID int64, actor string, now time.Time) error {
 	err := s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		var currentStatus string
 		var petitionID int64
+		var rejectedAt sql.NullTime
 		err := tx.QueryRow(
-			`SELECT status, petition_id FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID,
-		).Scan(&currentStatus, &petitionID)
+			`SELECT status, petition_id, rejected_at FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID,
+		).Scan(&currentStatus, &petitionID, &rejectedAt)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrSigNotFound
 		}
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("unreject: query: %w", err)
 		}
-		if currentStatus != "rejected" {
+		if !rejectedAt.Valid {
 			return AuditEntry{}, errNoOp
 		}
 
-		// Infer pre-rejection status from confirmation history.
-		var usedTokens int
-		if err := tx.QueryRow(
-			`SELECT COUNT(*) FROM confirmation_tokens WHERE signature_id = ? AND used_at IS NOT NULL`, sigID,
-		).Scan(&usedTokens); err != nil {
-			return AuditEntry{}, fmt.Errorf("unreject: check tokens: %w", err)
-		}
-
-		restoreStatus := "pending"
-		if usedTokens > 0 {
-			restoreStatus = "confirmed"
-		}
-
-		if _, err := tx.Exec(`UPDATE signatures SET status = ? WHERE id = ?`, restoreStatus, sigID); err != nil {
+		if _, err := tx.Exec(`UPDATE signatures SET rejected_at = NULL WHERE id = ?`, sigID); err != nil {
 			return AuditEntry{}, fmt.Errorf("unreject: update: %w", err)
 		}
-		if restoreStatus == "confirmed" {
+		if currentStatus == "confirmed" {
 			if _, err := tx.Exec(
 				`UPDATE petitions SET confirmed_count = confirmed_count + 1 WHERE id = ?`, petitionID,
 			); err != nil {
@@ -142,7 +144,7 @@ func (s *PetitionStore) ListPublishedNames(page, perPage int) ([]domain.PublicSi
 		perPage = 20
 	}
 
-	const base = `FROM signatures WHERE publish_consent = 1 AND published = 1 AND status = 'confirmed' AND email IS NOT NULL`
+	const base = `FROM signatures WHERE publish_consent = 1 AND published = 1 AND status = 'confirmed' AND rejected_at IS NULL AND email IS NOT NULL`
 
 	var total int
 	if err := s.db.QueryRow(`SELECT COUNT(*) ` + base).Scan(&total); err != nil {
@@ -169,4 +171,3 @@ func (s *PetitionStore) ListPublishedNames(page, perPage int) ([]domain.PublicSi
 	}
 	return names, total, rows.Err()
 }
-

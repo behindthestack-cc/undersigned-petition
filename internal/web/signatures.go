@@ -1,6 +1,7 @@
 package web
 
 import (
+	"database/sql"
 	"encoding/csv"
 	"fmt"
 	"net/http"
@@ -13,7 +14,8 @@ import (
 // action forms can include it without a separate lookup.
 type sigRowData struct {
 	store.SignatureRow
-	CSRFToken string
+	CSRFToken     string
+	DisplayStatus string
 }
 
 type signaturesPageData struct {
@@ -32,10 +34,11 @@ type signaturesPageData struct {
 }
 
 type signatureDetailData struct {
-	AdminEmail   string
-	CSRFToken    string
-	BypassActive bool
-	Detail       *store.FullSignatureDetail
+	AdminEmail      string
+	CSRFToken       string
+	BypassActive    bool
+	Detail          *store.FullSignatureDetail
+	DetailDisplayStatus string
 }
 
 func (h *Handler) registerSignatureRoutes() {
@@ -58,7 +61,8 @@ func (h *Handler) assembleSignaturesPage(f store.SignatureFilter, csrfToken stri
 	pg := paginate(total, f.Page, f.PerPage)
 	sigRows := make([]sigRowData, len(rows))
 	for i, row := range rows {
-		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken}
+		ds := displayStatus(row.Status, row.RejectedAt)
+		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken, DisplayStatus: ds}
 	}
 	return signaturesPageData{
 		CSRFToken:  csrfToken,
@@ -107,6 +111,14 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 	h.renderTemplate(w, "admin_signatures.html", data)
 }
 
+// displayStatus returns "rejected" when rejected_at is set, otherwise the lifecycle status.
+func displayStatus(status string, rejectedAt sql.NullTime) string {
+	if rejectedAt.Valid {
+		return "rejected"
+	}
+	return status
+}
+
 func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 	adminEmail, ok := h.requireAdmin(w, r)
 	if !ok {
@@ -132,10 +144,11 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	detailData := signatureDetailData{
-		AdminEmail:   adminEmail,
-		CSRFToken:    csrfToken,
-		BypassActive: h.bypassActive(),
-		Detail:       detail,
+		AdminEmail:      adminEmail,
+		CSRFToken:       csrfToken,
+		BypassActive:    h.bypassActive(),
+		Detail:          detail,
+		DetailDisplayStatus: displayStatus(detail.Status, detail.RejectedAt),
 	}
 	if isFragmentRequest(r) {
 		h.renderFragment(w, "admin_signature_detail.html", "sig_detail_fragment", detailData)

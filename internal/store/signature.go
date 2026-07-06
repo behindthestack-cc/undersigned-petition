@@ -30,10 +30,10 @@ type CreateSignatureInput struct {
 	PublishConsent bool
 	CreatedAt      time.Time
 
-	TokenHash           string
-	TokenExpiresAt      time.Time
-	PlainToken          string // goes into the email job payload; never stored directly
-	WithdrawalTokenHash string
+	TokenHash            string
+	TokenExpiresAt       time.Time
+	PlainToken           string // goes into the email job payload; never stored directly
+	WithdrawalTokenHash  string
 	PlainWithdrawalToken string // goes into the email job payload; never stored directly
 }
 
@@ -185,13 +185,21 @@ func (s *PetitionStore) WithdrawSignature(sigID, petitionID int64, wasConfirmed 
 		return fmt.Errorf("insert tombstone: %w", err)
 	}
 
-	// Decrement count if it was a confirmed signature
+	// Decrement count if it was a confirmed, non-rejected signature
 	if wasConfirmed {
-		if _, err = tx.Exec(
-			`UPDATE petitions SET confirmed_count = confirmed_count - 1 WHERE id = ?`,
-			petitionID,
-		); err != nil {
-			return fmt.Errorf("decrement confirmed count: %w", err)
+		var rejectedAt sql.NullTime
+		if err := tx.QueryRow(
+			`SELECT rejected_at FROM signatures WHERE id = ?`, sigID,
+		).Scan(&rejectedAt); err != nil {
+			return fmt.Errorf("check rejected status: %w", err)
+		}
+		if !rejectedAt.Valid {
+			if _, err = tx.Exec(
+				`UPDATE petitions SET confirmed_count = confirmed_count - 1 WHERE id = ?`,
+				petitionID,
+			); err != nil {
+				return fmt.Errorf("decrement confirmed count: %w", err)
+			}
 		}
 	}
 
@@ -268,6 +276,7 @@ type TokenLookup struct {
 	ExpiresAt   time.Time
 	SigStatus   string
 	SigEmail    string
+	RejectedAt  sql.NullTime
 }
 
 // LookupConfirmationToken finds a confirmation token row by its hash.
@@ -275,11 +284,11 @@ type TokenLookup struct {
 func (s *PetitionStore) LookupConfirmationToken(tokenHash string) (TokenLookup, error) {
 	var result TokenLookup
 	err := s.db.QueryRow(`
-		SELECT ct.signature_id, ct.used_at, ct.expires_at, sig.status, sig.email
+		SELECT ct.signature_id, ct.used_at, ct.expires_at, sig.status, sig.email, sig.rejected_at
 		FROM confirmation_tokens ct
 		JOIN signatures sig ON sig.id = ct.signature_id
 		WHERE ct.token_hash = ?`, tokenHash).
-		Scan(&result.SignatureID, &result.UsedAt, &result.ExpiresAt, &result.SigStatus, &result.SigEmail)
+		Scan(&result.SignatureID, &result.UsedAt, &result.ExpiresAt, &result.SigStatus, &result.SigEmail, &result.RejectedAt)
 	if err == sql.ErrNoRows {
 		return TokenLookup{}, nil
 	}
@@ -292,12 +301,24 @@ func (s *PetitionStore) LookupConfirmationToken(tokenHash string) (TokenLookup, 
 
 // ConfirmSignature atomically marks the confirmation token used, sets the signature to
 // confirmed, and increments the petition's cached confirmed_count.
+// Returns an error if the signature is rejected (rejected_at IS NOT NULL).
 func (s *PetitionStore) ConfirmSignature(sigID int64, tokenHash string, now time.Time) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
+
+	// Check rejection status before confirming
+	var rejectedAt sql.NullTime
+	if err := tx.QueryRow(
+		`SELECT rejected_at FROM signatures WHERE id = ?`, sigID,
+	).Scan(&rejectedAt); err != nil {
+		return fmt.Errorf("confirm: check rejected: %w", err)
+	}
+	if rejectedAt.Valid {
+		return fmt.Errorf("confirm: signature is rejected")
+	}
 
 	if _, err = tx.Exec(
 		`UPDATE confirmation_tokens SET used_at = ? WHERE token_hash = ?`, now, tokenHash,
@@ -323,12 +344,24 @@ func (s *PetitionStore) ConfirmSignature(sigID int64, tokenHash string, now time
 
 // ReissueConfirmation inserts a new confirmation token and email job for a signature.
 // Used when the original token was expired.
+// Returns an error if the signature is rejected.
 func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, now time.Time) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
+
+	// Check rejection status
+	var rejectedAt sql.NullTime
+	if err := tx.QueryRow(
+		`SELECT rejected_at FROM signatures WHERE id = ?`, sigID,
+	).Scan(&rejectedAt); err != nil {
+		return fmt.Errorf("reissue: check rejected: %w", err)
+	}
+	if rejectedAt.Valid {
+		return fmt.Errorf("reissue: signature is rejected")
+	}
 
 	if _, err = tx.Exec(
 		`INSERT INTO confirmation_tokens (signature_id, token_hash, expires_at) VALUES (?, ?, ?)`,
@@ -346,17 +379,18 @@ func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, ne
 
 // SignatureSummary is the minimal signature data needed for dedupe decisions.
 type SignatureSummary struct {
-	ID     int64
-	Email  string
-	Status string
+	ID         int64
+	Email      string
+	Status     string
+	RejectedAt sql.NullTime
 }
 
 // FindSignatureByEmail returns the active (non-tombstoned) signature for an email, or nil if not found.
 func (s *PetitionStore) FindSignatureByEmail(email string) (*SignatureSummary, error) {
 	var sig SignatureSummary
 	err := s.db.QueryRow(
-		`SELECT id, email, status FROM signatures WHERE email = ? LIMIT 1`, email,
-	).Scan(&sig.ID, &sig.Email, &sig.Status)
+		`SELECT id, email, status, rejected_at FROM signatures WHERE email = ? LIMIT 1`, email,
+	).Scan(&sig.ID, &sig.Email, &sig.Status, &sig.RejectedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -391,12 +425,24 @@ func upsertSuppression(tx *sql.Tx, email, kind string, now time.Time) error {
 
 // ResendPendingConfirmation atomically checks suppression, generates a new confirmation token,
 // inserts it and an email job, and updates notice_suppression. Returns true if the email was sent.
+// Returns an error if the signature is rejected.
 func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback() //nolint:errcheck
+
+	// Check rejection status
+	var rejectedAt sql.NullTime
+	if err := tx.QueryRow(
+		`SELECT rejected_at FROM signatures WHERE id = ?`, sigID,
+	).Scan(&rejectedAt); err != nil {
+		return false, fmt.Errorf("resend: check rejected: %w", err)
+	}
+	if rejectedAt.Valid {
+		return false, fmt.Errorf("resend: signature is rejected")
+	}
 
 	suppressed, err := isNoticeSuppressed(tx, email, "confirmation_resend", cooldownSince)
 	if err != nil {

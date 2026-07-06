@@ -52,7 +52,7 @@ func (s *ModerationService) BulkPublish(ids []int64, actor string) (published, s
 	now := s.clock.Now()
 	for _, id := range ids {
 		if e := s.store.PublishSignature(id, actor, now); e != nil {
-			if errors.Is(e, store.ErrNoConsent) || errors.Is(e, store.ErrSigNotFound) {
+			if errors.Is(e, store.ErrNoConsent) || errors.Is(e, store.ErrCannotPublish) || errors.Is(e, store.ErrSigNotFound) {
 				skipped++
 				continue
 			}

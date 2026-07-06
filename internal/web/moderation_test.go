@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -181,10 +182,10 @@ func TestModeration_reject_decrementsConfirmedCount(t *testing.T) {
 		t.Errorf("confirmed_count after reject = %d, want %d", countAfter, countBefore-1)
 	}
 
-	var status string
-	app.DB.QueryRow(`SELECT status FROM signatures WHERE id = ?`, sigID).Scan(&status) //nolint:errcheck
-	if status != "rejected" {
-		t.Errorf("status = %q, want 'rejected'", status)
+	var rejectedAt sql.NullTime
+	app.DB.QueryRow(`SELECT rejected_at FROM signatures WHERE id = ?`, sigID).Scan(&rejectedAt) //nolint:errcheck
+	if !rejectedAt.Valid {
+		t.Errorf("rejected_at should be set after reject, got nil")
 	}
 }
 
@@ -194,8 +195,8 @@ func TestModeration_reject_clearsPublished(t *testing.T) {
 	cookies := adminLogin(t, app)
 
 	sigID := seedConfirmedSig(t, app, "Alice", "alice@example.com")
-	postAdminAction(t, app, sigID, "publish", cookies)  //nolint:errcheck
-	postAdminAction(t, app, sigID, "reject", cookies)   //nolint:errcheck
+	postAdminAction(t, app, sigID, "publish", cookies) //nolint:errcheck
+	postAdminAction(t, app, sigID, "reject", cookies)  //nolint:errcheck
 
 	var published int
 	app.DB.QueryRow(`SELECT published FROM signatures WHERE id = ?`, sigID).Scan(&published) //nolint:errcheck
@@ -275,10 +276,10 @@ func TestModeration_auditLog(t *testing.T) {
 
 	sigID := seedConfirmedSig(t, app, "Alice", "alice@example.com")
 
-	postAdminAction(t, app, sigID, "publish", cookies)  //nolint:errcheck
+	postAdminAction(t, app, sigID, "publish", cookies)   //nolint:errcheck
 	postAdminAction(t, app, sigID, "unpublish", cookies) //nolint:errcheck
-	postAdminAction(t, app, sigID, "reject", cookies)   //nolint:errcheck
-	postAdminAction(t, app, sigID, "unreject", cookies) //nolint:errcheck
+	postAdminAction(t, app, sigID, "reject", cookies)    //nolint:errcheck
+	postAdminAction(t, app, sigID, "unreject", cookies)  //nolint:errcheck
 
 	for _, action := range []string{"sig_published", "sig_unpublished", "sig_rejected", "sig_unrejected"} {
 		var count int

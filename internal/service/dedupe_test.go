@@ -125,7 +125,8 @@ func TestSign_dedupeRejected_sendsAlreadyOnFileNotice(t *testing.T) {
 	}
 
 	// Manually reject the signature (simulating admin rejection)
-	if _, err := app.DB.Exec(`UPDATE signatures SET status = 'rejected' WHERE email = ?`, "alice@example.com"); err != nil {
+	now := app.Clock.Now()
+	if _, err := app.DB.Exec(`UPDATE signatures SET rejected_at = ? WHERE email = ?`, now, "alice@example.com"); err != nil {
 		t.Fatalf("reject: %v", err)
 	}
 

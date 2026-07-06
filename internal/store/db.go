@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS signatures (
     publish_consent     INTEGER NOT NULL DEFAULT 0,
     published           INTEGER NOT NULL DEFAULT 0,
     status              TEXT    NOT NULL DEFAULT 'pending',
+    rejected_at         DATETIME,
     verification_method TEXT    NOT NULL DEFAULT 'email',
     created_at          DATETIME NOT NULL
 );

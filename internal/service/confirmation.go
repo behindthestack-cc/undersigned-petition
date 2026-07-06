@@ -55,6 +55,11 @@ func (s *ConfirmationService) Confirm(plainToken string) (ConfirmOutcome, error)
 	if now.After(lookup.ExpiresAt) {
 		return ConfirmOutcomeExpired, nil
 	}
+	// Rejected signatures are inert — confirm is a no-op that preserves the token
+	// so it works after un-reject.
+	if lookup.RejectedAt.Valid {
+		return ConfirmOutcomeAlreadyConfirmed, nil
+	}
 
 	if err := s.store.ConfirmSignature(lookup.SignatureID, tokenHash, now); err != nil {
 		return ConfirmOutcomeInvalid, fmt.Errorf("confirm: %w", err)
@@ -63,8 +68,8 @@ func (s *ConfirmationService) Confirm(plainToken string) (ConfirmOutcome, error)
 }
 
 // Resend issues a new confirmation token and email for the signature associated with
-// the given (expired) token. Returns nil silently for unknown tokens or already-confirmed
-// signatures to avoid enumeration.
+// the given (expired) token. Returns nil silently for unknown tokens, already-confirmed
+// signatures, or rejected signatures to avoid enumeration.
 func (s *ConfirmationService) Resend(plainToken string) error {
 	tokenHash := domain.HashToken(plainToken)
 	now := s.clock.Now()
@@ -73,7 +78,7 @@ func (s *ConfirmationService) Resend(plainToken string) error {
 	if err != nil {
 		return fmt.Errorf("resend lookup: %w", err)
 	}
-	if !lookup.Found || lookup.SigStatus == string(domain.StatusConfirmed) {
+	if !lookup.Found || lookup.SigStatus == string(domain.StatusConfirmed) || lookup.RejectedAt.Valid {
 		return nil
 	}
 
