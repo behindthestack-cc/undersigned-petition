@@ -111,7 +111,7 @@ func TestAudited_blankEntry(t *testing.T) {
 
 	err := s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		tx.Exec(`UPDATE petitions SET open = 0 WHERE id = (SELECT id FROM petitions ORDER BY id LIMIT 1)`) //nolint:errcheck
-		return AuditEntry{}, nil // blank: zero Timestamp, empty Actor, empty Action
+		return AuditEntry{}, nil                                                                           // blank: zero Timestamp, empty Actor, empty Action
 	})
 	if err == nil {
 		t.Fatal("audited expected entry guard error, got nil")

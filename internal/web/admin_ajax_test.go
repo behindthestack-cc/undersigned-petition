@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"petition/internal/testhelper"
 	"golang.org/x/net/html"
+	"petition/internal/testhelper"
 )
 
 // adminGetPageWithHeader sends a GET request to path with an extra header.

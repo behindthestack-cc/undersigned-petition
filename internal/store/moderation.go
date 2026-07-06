@@ -169,4 +169,3 @@ func (s *PetitionStore) ListPublishedNames(page, perPage int) ([]domain.PublicSi
 	}
 	return names, total, rows.Err()
 }
-

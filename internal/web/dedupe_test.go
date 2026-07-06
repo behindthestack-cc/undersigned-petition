@@ -100,9 +100,9 @@ func TestSign_confirmedCount_notOracleOnResubmit(t *testing.T) {
 
 	// Sign and confirm
 	signWithEmail(t, app, email)
-	app.Worker.Step(context.Background())                                  //nolint:errcheck
+	app.Worker.Step(context.Background()) //nolint:errcheck
 	token := app.Mailer.CallsTo(email)[0].Token
-	app.ConfirmationService.Confirm(token)                                 //nolint:errcheck,gosimple
+	app.ConfirmationService.Confirm(token) //nolint:errcheck,gosimple
 
 	var countBefore int
 	app.DB.QueryRow(`SELECT confirmed_count FROM petitions`).Scan(&countBefore) //nolint:errcheck

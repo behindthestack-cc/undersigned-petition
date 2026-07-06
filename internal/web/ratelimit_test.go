@@ -16,14 +16,14 @@ import (
 // tightLimits returns a RateLimitConfig with very small limits to trigger throttling quickly.
 func tightLimits() web.RateLimitConfig {
 	return web.RateLimitConfig{
-		SignIPLimit:       3,
-		SignIPWindow:      time.Minute,
-		SignEmailLimit:    2,
-		SignEmailWindow:   time.Minute,
-		LoginIPLimit:      3,
-		LoginIPWindow:     time.Minute,
-		LoginEmailLimit:   2,
-		LoginEmailWindow:  time.Minute,
+		SignIPLimit:      3,
+		SignIPWindow:     time.Minute,
+		SignEmailLimit:   2,
+		SignEmailWindow:  time.Minute,
+		LoginIPLimit:     3,
+		LoginIPWindow:    time.Minute,
+		LoginEmailLimit:  2,
+		LoginEmailWindow: time.Minute,
 	}
 }
 

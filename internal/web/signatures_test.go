@@ -27,10 +27,10 @@ func signAndConfirm(t *testing.T, app *testhelper.App, name, email string) {
 	t.Helper()
 	csrfToken, cookies := getCSRFToken(t, app)
 	form := url.Values{
-		"name":           {name},
-		"email":          {email},
+		"name":            {name},
+		"email":           {email},
 		"publish_consent": {"on"},
-		"csrf_token":     {csrfToken},
+		"csrf_token":      {csrfToken},
 	}
 	rr := postForm(app, "/sign", form, cookies)
 	if rr.Code != http.StatusOK {

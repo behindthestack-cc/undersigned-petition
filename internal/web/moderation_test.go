@@ -194,8 +194,8 @@ func TestModeration_reject_clearsPublished(t *testing.T) {
 	cookies := adminLogin(t, app)
 
 	sigID := seedConfirmedSig(t, app, "Alice", "alice@example.com")
-	postAdminAction(t, app, sigID, "publish", cookies)  //nolint:errcheck
-	postAdminAction(t, app, sigID, "reject", cookies)   //nolint:errcheck
+	postAdminAction(t, app, sigID, "publish", cookies) //nolint:errcheck
+	postAdminAction(t, app, sigID, "reject", cookies)  //nolint:errcheck
 
 	var published int
 	app.DB.QueryRow(`SELECT published FROM signatures WHERE id = ?`, sigID).Scan(&published) //nolint:errcheck
@@ -275,10 +275,10 @@ func TestModeration_auditLog(t *testing.T) {
 
 	sigID := seedConfirmedSig(t, app, "Alice", "alice@example.com")
 
-	postAdminAction(t, app, sigID, "publish", cookies)  //nolint:errcheck
+	postAdminAction(t, app, sigID, "publish", cookies)   //nolint:errcheck
 	postAdminAction(t, app, sigID, "unpublish", cookies) //nolint:errcheck
-	postAdminAction(t, app, sigID, "reject", cookies)   //nolint:errcheck
-	postAdminAction(t, app, sigID, "unreject", cookies) //nolint:errcheck
+	postAdminAction(t, app, sigID, "reject", cookies)    //nolint:errcheck
+	postAdminAction(t, app, sigID, "unreject", cookies)  //nolint:errcheck
 
 	for _, action := range []string{"sig_published", "sig_unpublished", "sig_rejected", "sig_unrejected"} {
 		var count int

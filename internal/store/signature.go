@@ -30,10 +30,10 @@ type CreateSignatureInput struct {
 	PublishConsent bool
 	CreatedAt      time.Time
 
-	TokenHash           string
-	TokenExpiresAt      time.Time
-	PlainToken          string // goes into the email job payload; never stored directly
-	WithdrawalTokenHash string
+	TokenHash            string
+	TokenExpiresAt       time.Time
+	PlainToken           string // goes into the email job payload; never stored directly
+	WithdrawalTokenHash  string
 	PlainWithdrawalToken string // goes into the email job payload; never stored directly
 }
 

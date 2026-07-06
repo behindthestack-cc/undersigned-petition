@@ -19,14 +19,14 @@ import (
 
 // RateLimitConfig holds per-endpoint rate limit parameters.
 type RateLimitConfig struct {
-	SignIPLimit       int
-	SignIPWindow      time.Duration
-	SignEmailLimit    int
-	SignEmailWindow   time.Duration
-	LoginIPLimit      int
-	LoginIPWindow     time.Duration
-	LoginEmailLimit   int
-	LoginEmailWindow  time.Duration
+	SignIPLimit      int
+	SignIPWindow     time.Duration
+	SignEmailLimit   int
+	SignEmailWindow  time.Duration
+	LoginIPLimit     int
+	LoginIPWindow    time.Duration
+	LoginEmailLimit  int
+	LoginEmailWindow time.Duration
 }
 
 // DefaultRateLimitConfig returns production-suitable rate limit defaults.
@@ -179,12 +179,53 @@ func (h *Handler) renderFragment(w http.ResponseWriter, tmplName, blockName stri
 	w.Write(buf.Bytes()) //nolint:errcheck
 }
 
+// renderBoostedFragment renders multiple named blocks from the named page template and concatenates
+// them. Used for alpine-ajax boosted nav responses that swap both #main-content and #site-nav.
+func (h *Handler) renderBoostedFragment(w http.ResponseWriter, tmplName string, blockNames []string, data interface{}) {
+	t, ok := h.tmpls[tmplName]
+	if !ok {
+		http.Error(w, "template not found: "+tmplName, http.StatusInternalServerError)
+		return
+	}
+	var buf bytes.Buffer
+	for _, name := range blockNames {
+		if err := t.ExecuteTemplate(&buf, name, data); err != nil {
+			http.Error(w, "template error: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(buf.Bytes()) //nolint:errcheck
+}
+
 // alpineAjaxHeader is the request header set by the alpine-ajax library for AJAX swaps.
 const alpineAjaxHeader = "X-Alpine-Request"
+
+// alpineTargetHeader carries the space-separated element IDs alpine-ajax will swap.
+const alpineTargetHeader = "X-Alpine-Target"
 
 // isFragmentRequest reports whether r was made by alpine-ajax (fragment swap, not full navigation).
 func isFragmentRequest(r *http.Request) bool {
 	return r.Header.Get(alpineAjaxHeader) != ""
+}
+
+// parseTargets returns the space-separated target IDs from X-Alpine-Target, or nil.
+func parseTargets(r *http.Request) []string {
+	v := r.Header.Get(alpineTargetHeader)
+	if v == "" {
+		return nil
+	}
+	return strings.Fields(v)
+}
+
+// hasTarget reports whether id is present in targets.
+func hasTarget(targets []string, id string) bool {
+	for _, t := range targets {
+		if t == id {
+			return true
+		}
+	}
+	return false
 }
 
 type publicPageData struct {
@@ -256,6 +297,15 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 	data, err := h.assemblePublicPage(namesPage, csrfToken)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	targets := parseTargets(r)
+	if hasTarget(targets, "names-list") {
+		h.renderFragment(w, "public.html", "names_list", data)
+		return
+	}
+	if hasTarget(targets, "main-content") {
+		h.renderBoostedFragment(w, "public.html", []string{"site_nav", "content"}, data)
 		return
 	}
 	if isFragmentRequest(r) {
@@ -469,7 +519,7 @@ func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
-if err := r.ParseForm(); err != nil {
+	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
