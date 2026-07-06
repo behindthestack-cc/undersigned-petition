@@ -13,6 +13,7 @@ type articleStore interface {
 	CreateArticle(title, body, actor string, now time.Time) (int64, error)
 	EditArticle(id int64, title, body, actor string, now time.Time) error
 	PublishArticle(id int64, slug, actor string, now time.Time) error
+	DiscardArticleChanges(id int64, actor string, now time.Time) error
 	GetArticleByID(id int64) (*store.Article, error)
 	GetArticleBySlug(slug string) (*store.Article, error)
 	ListPublishedArticles(page, perPage int) ([]store.Article, int, error)
@@ -87,6 +88,13 @@ func (s *ArticleService) ListAll() ([]store.Article, error) {
 // SetImagePath stores the path of an uploaded image for an Article.
 func (s *ArticleService) SetImagePath(id int64, imagePath string) error {
 	return s.store.UpdateImagePath(id, imagePath)
+}
+
+// Discard resets the Working Copy to equal the Published Copy for a published Article
+// that has unpublished changes. Returns an error if the Article is not found, is a draft,
+// or has no unpublished changes.
+func (s *ArticleService) Discard(id int64, actor string) error {
+	return s.store.DiscardArticleChanges(id, actor, s.clock.Now())
 }
 
 // makeSlug converts a title to a URL-safe slug.

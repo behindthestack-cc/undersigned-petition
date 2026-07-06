@@ -70,6 +70,7 @@ func (h *Handler) registerArticleRoutes() {
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
 	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
 	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
+	h.mux.HandleFunc("POST /admin/articles/{id}/discard", h.adminPost(h.adminArticleDiscard))
 	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminArticleImage)
 	// Public routes
 	h.mux.HandleFunc("GET /news", h.publicNewsIndex)
@@ -212,6 +213,19 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 	}
 
 	if err := h.articles.Publish(id, adminEmail); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
+}
+
+func (h *Handler) adminArticleDiscard(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	id, ok2 := parseArticleID(w, r)
+	if !ok2 {
+		return
+	}
+
+	if err := h.articles.Discard(id, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}

@@ -43,6 +43,7 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 		{name: "petition_open", path: "/admin/petition/open", extraForm: url.Values{"action": {"close"}}},
 		{name: "article_save", path: fmt.Sprintf("/admin/articles/%d", articleID), extraForm: url.Values{"title": {"Seam"}, "body": {"body"}}},
 		{name: "article_publish", path: fmt.Sprintf("/admin/articles/%d/publish", articleID)},
+		{name: "article_discard", path: fmt.Sprintf("/admin/articles/%d/discard", articleID)},
 		{name: "article_create", path: "/admin/articles", extraForm: url.Values{"title": {"test"}, "body": {"body"}}},
 		{name: "article_image", path: "/admin/articles/1/image"},
 	}

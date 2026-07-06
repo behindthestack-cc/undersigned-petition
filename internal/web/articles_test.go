@@ -1284,3 +1284,98 @@ func TestArticles_staging_editScreenDraftShowsPublishLabel(t *testing.T) {
 		t.Errorf("publish button should read 'Publish' for draft, got: %s", body)
 	}
 }
+
+func TestArticles_staging_discardResetsWorkingCopy(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Discard Test"},
+		"body":       {"<p>Original body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Discard Test'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Discard Test"},
+		"body":       {"<p>Original body</p>"},
+	}, allCookies)
+
+	// Edit working copy
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Edited Title"},
+		"body":       {"<p>Edited body</p>"},
+	}, allCookies)
+
+	// Verify working copy changed
+	var workingTitle string
+	app.DB.QueryRow(`SELECT title FROM articles WHERE id = ?`, id).Scan(&workingTitle) //nolint:errcheck
+	if workingTitle != "Edited Title" {
+		t.Fatalf("working title = %q, want 'Edited Title' before discard", workingTitle)
+	}
+
+	// Discard changes
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{
+		"csrf_token": {csrfToken},
+	}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("discard: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	// Working copy should be reset to published copy
+	var title, body, publishedTitle, publishedBody string
+	app.DB.QueryRow(`SELECT title, body, COALESCE(published_title,''), COALESCE(published_body,'') FROM articles WHERE id = ?`, id).
+		Scan(&title, &body, &publishedTitle, &publishedBody) //nolint:errcheck
+	if title != "Discard Test" {
+		t.Errorf("title after discard = %q, want 'Discard Test' (published copy)", title)
+	}
+	if body != "<p>Original body</p>" {
+		t.Errorf("body after discard = %q, want '<p>Original body</p>' (published copy)", body)
+	}
+	if title != publishedTitle {
+		t.Errorf("title should equal published_title after discard: %q vs %q", title, publishedTitle)
+	}
+	if body != publishedBody {
+		t.Errorf("body should equal published_body after discard: %q vs %q", body, publishedBody)
+	}
+
+	// Audit entry written
+	var discardCount int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_changes_discarded'`).Scan(&discardCount) //nolint:errcheck
+	if discardCount != 1 {
+		t.Errorf("audit_log discard count = %d, want 1", discardCount)
+	}
+}
+
+func TestArticles_staging_discardOnDraftFails(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Draft No Discard"},
+		"body":       {"<p>Body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Draft No Discard'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{
+		"csrf_token": {csrfToken},
+	}, allCookies)
+	if rr.Code != http.StatusInternalServerError {
+		t.Errorf("discard on draft: status = %d, want 500\nbody: %s", rr.Code, rr.Body.String())
+	}
+}
