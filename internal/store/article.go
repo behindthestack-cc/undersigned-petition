@@ -234,7 +234,42 @@ func (s *PetitionStore) SlugExists(slug string, excludeID int64) (bool, error) {
 	return count > 0, nil
 }
 
-// ErrArticleNotFound is returned when an article does not exist.
+// DiscardArticleChanges resets the Working Copy fields (Title, Body, ImagePath)
+// to equal the Published Copy for a published Article that has unpublished changes.
+// Returns an error if the Article is not found, is a draft, or has no unpublished changes.
+func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.Time) error {
+	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		var status, title, body, imagePath string
+		var publishedTitle, publishedBody, publishedImagePath string
+		err := tx.QueryRow(
+			`SELECT COALESCE(status,''), COALESCE(title,''), COALESCE(body,''), COALESCE(image_path,''),
+			        COALESCE(published_title,''), COALESCE(published_body,''), COALESCE(published_image_path,'')
+			 FROM articles WHERE id = ?`, id,
+		).Scan(&status, &title, &body, &imagePath, &publishedTitle, &publishedBody, &publishedImagePath)
+		if err == sql.ErrNoRows {
+			return AuditEntry{}, ErrArticleNotFound
+		}
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("discard article changes read: %w", err)
+		}
+		if status != "published" {
+			return AuditEntry{}, fmt.Errorf("discard article changes: article %d is not published (status=%q)", id, status)
+		}
+		if title == publishedTitle && body == publishedBody && imagePath == publishedImagePath {
+			return AuditEntry{}, fmt.Errorf("discard article changes: article %d has no unpublished changes", id)
+		}
+
+		_, err = tx.Exec(
+			`UPDATE articles SET title = published_title, body = published_body, image_path = published_image_path WHERE id = ?`,
+			id,
+		)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("discard article changes update: %w", err)
+		}
+		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_changes_discarded", TargetID: &id}, nil
+	})
+}
+
 var ErrArticleNotFound = fmt.Errorf("article not found")
 
 func nullTimeToPointer(nt sql.NullTime) *time.Time {

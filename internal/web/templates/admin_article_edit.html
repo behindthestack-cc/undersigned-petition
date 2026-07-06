@@ -63,6 +63,13 @@
         {{if eq .Article.Status "published"}}{{if .UnpublishedChanges}}Publish changes{{else}}Up to date{{end}}{{else}}Publish{{end}}
       </button>
     </form>
+    {{if and (eq .Article.Status "published") .UnpublishedChanges}}
+    <!-- Discard changes form -->
+    <form method="POST" action="/admin/articles/{{.Article.ID}}/discard" onsubmit="return confirm('Discard unpublished changes?');">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <button type="submit" class="btn-danger">Discard changes</button>
+    </form>
+    {{end}}
   </div>
 
   <!-- Image upload form -->

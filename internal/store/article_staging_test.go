@@ -439,9 +439,131 @@ func TestArticleStaging_backfill(t *testing.T) {
 	}
 }
 
+func TestArticleStaging_discardResetsWorkingCopyToPublishedCopy(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, err := s.CreateArticle("Original Title", "<p>Original body</p>", "admin@example.com", now)
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+	s.UpdateImagePath(id, "/uploads/orig.jpg")
+
+	if err := s.PublishArticle(id, "original", "admin@example.com", now); err != nil {
+		t.Fatalf("PublishArticle: %v", err)
+	}
+
+	// Edit Working Copy to different values
+	clock.t = clock.t.Add(1 * time.Hour)
+	later := clock.Now()
+	if err := s.EditArticle(id, "Edited Title", "<p>Edited body</p>", "admin@example.com", later); err != nil {
+		t.Fatalf("EditArticle: %v", err)
+	}
+	s.UpdateImagePath(id, "/uploads/edited.jpg")
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if !a.HasUnpublishedChanges() {
+		t.Fatal("article should have unpublished changes before discard")
+	}
+
+	// Discard changes
+	if err := s.DiscardArticleChanges(id, "admin@example.com", later); err != nil {
+		t.Fatalf("DiscardArticleChanges: %v", err)
+	}
+
+	a, err = s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID after discard: %v", err)
+	}
+	if a.Title != "Original Title" {
+		t.Errorf("working title after discard = %q, want 'Original Title'", a.Title)
+	}
+	if a.Body != "<p>Original body</p>" {
+		t.Errorf("working body after discard = %q, want '<p>Original body</p>'", a.Body)
+	}
+	if a.ImagePath != "/uploads/orig.jpg" {
+		t.Errorf("working image_path after discard = %q, want '/uploads/orig.jpg'", a.ImagePath)
+	}
+	if a.HasUnpublishedChanges() {
+		t.Error("article should not have unpublished changes after discard")
+	}
+}
+
+func TestArticleStaging_discardOnDraftIsNoOp(t *testing.T) {
+	s, db, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, err := s.CreateArticle("Draft Title", "<p>Draft body</p>", "admin@example.com", now)
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	err = s.DiscardArticleChanges(id, "admin@example.com", now)
+	if err == nil {
+		t.Fatal("DiscardArticleChanges on a draft should return an error")
+	}
+
+	var discardCount int
+	db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_changes_discarded'`).Scan(&discardCount)
+	if discardCount != 0 {
+		t.Errorf("audit_log discard count = %d, want 0 (no-op for draft)", discardCount)
+	}
+}
+
+func TestArticleStaging_discardAuditEntry(t *testing.T) {
+	s, db, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, err := s.CreateArticle("Audit Discard", "<p>Body</p>", "admin@example.com", now)
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+	s.PublishArticle(id, "audit-discard", "admin@example.com", now)
+
+	clock.t = clock.t.Add(1 * time.Hour)
+	later := clock.Now()
+	s.EditArticle(id, "Changed Title", "<p>Changed body</p>", "admin@example.com", later)
+
+	if err := s.DiscardArticleChanges(id, "admin@example.com", later); err != nil {
+		t.Fatalf("DiscardArticleChanges: %v", err)
+	}
+
+	var discardCount int
+	db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_changes_discarded'`).Scan(&discardCount)
+	if discardCount != 1 {
+		t.Errorf("audit_log article_changes_discarded count = %d, want 1", discardCount)
+	}
+}
+
+func TestArticleStaging_discardOnCleanPublishIsNoOp(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, err := s.CreateArticle("Clean Publish", "<p>Body</p>", "admin@example.com", now)
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+	s.PublishArticle(id, "clean-publish", "admin@example.com", now)
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.HasUnpublishedChanges() {
+		t.Fatal("article should be clean immediately after publish")
+	}
+
+	err = s.DiscardArticleChanges(id, "admin@example.com", now)
+if err == nil {
+		t.Fatal("DiscardArticleChanges on a clean published article should return an error")
+	}
+}
+
 func TestArticleStaging_draftHasNoSlugOrPublishedAt(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
-
 	id, err := s.CreateArticle("Draft Only", "<p>Draft body</p>", "admin@example.com", clock.Now())
 	if err != nil {
 		t.Fatalf("CreateArticle: %v", err)
