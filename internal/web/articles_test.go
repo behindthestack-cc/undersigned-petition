@@ -377,6 +377,82 @@ func TestArticles_auditLog(t *testing.T) {
 	}
 }
 
+func TestArticles_fileInputNewPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	rr := adminGetPage(t, app, "/admin/articles/new", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/articles/new: status = %d, want 200", rr.Code)
+	}
+
+	body := rr.Body.String()
+
+	if !strings.Contains(body, `x-data="{ fileName: 'No image selected' }"`) {
+		t.Error("new article form missing x-data with 'No image selected' default")
+	}
+	if !strings.Contains(body, `class="sr-only"`) {
+		t.Error("file input missing sr-only class")
+	}
+	if !strings.Contains(body, `type="file"`) {
+		t.Error("file input missing")
+	}
+	if !strings.Contains(body, `x-on:change="fileName = $event.target.files[0] ? $event.target.files[0].name : 'No image selected'"`) {
+		t.Error("file input missing x-on:change handler")
+	}
+	if !strings.Contains(body, `x-text="fileName"`) {
+		t.Error("missing x-text readout for file name")
+	}
+	if !strings.Contains(body, `for="image"`) {
+		t.Error("missing label for='image'")
+	}
+	if !strings.Contains(body, "Choose image") {
+		t.Error("missing 'Choose image' button label")
+	}
+}
+
+func TestArticles_fileInputEditPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Edit Image Test"},
+		"body":       {"<p>Has an image</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Edit Image Test'`).Scan(&id)
+
+	app.DB.Exec(`UPDATE articles SET image_path = '/uploads/1.jpg' WHERE id = ?`, id)
+
+	rr := adminGetPage(t, app, "/admin/articles/"+itoa(id)+"/edit", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/articles/%d/edit: status = %d, want 200", id, rr.Code)
+	}
+
+	body := rr.Body.String()
+
+	if !strings.Contains(body, `x-data="{ fileName: 'Keep current image' }"`) {
+		t.Error("edit page missing x-data with 'Keep current image' default")
+	}
+	if !strings.Contains(body, `class="sr-only"`) {
+		t.Error("edit page file input missing sr-only class")
+	}
+	if !strings.Contains(body, `x-text="fileName"`) {
+		t.Error("edit page missing x-text readout for file name")
+	}
+	if !strings.Contains(body, "Choose image") {
+		t.Error("edit page missing 'Choose image' button label")
+	}
+	if !strings.Contains(body, `<img src="/uploads/1.jpg"`) {
+		t.Error("edit page missing existing image thumbnail")
+	}
+}
+
 func TestArticles_adminListPage(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)

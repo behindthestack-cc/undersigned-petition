@@ -38,9 +38,13 @@
         <textarea id="body" name="body" class="hidden">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
       </div>
       {{if not .Article}}
-      <div class="form-field">
-        <label class="form-label" for="image">Featured image (optional):</label>
-        <input type="file" id="image" name="image" accept="image/*">
+      <div class="form-field" x-data="{ fileName: 'No image selected' }">
+        <label class="form-label">Featured image (optional):</label>
+        <div class="flex items-center gap-2">
+          <input type="file" id="image" name="image" accept="image/*" class="sr-only" x-on:change="fileName = $event.target.files[0] ? $event.target.files[0].name : 'No image selected'">
+          <label for="image" class="btn cursor-pointer inline-block">Choose image</label>
+          <span class="text-sm text-gray-600" x-text="fileName"></span>
+        </div>
       </div>
       {{end}}
       <button type="submit" class="btn">Save draft</button>
@@ -62,9 +66,13 @@
   <div class="bg-white border border-black shadow-card p-5 max-w-[500px]">
     <form method="POST" action="/admin/articles/{{.Article.ID}}/image" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <div class="form-field">
-        <label class="form-label" for="image">Featured image:</label>
-        <input type="file" id="image" name="image" accept="image/*">
+      <div class="form-field" x-data="{ fileName: 'Keep current image' }">
+        <label class="form-label">Featured image:</label>
+        <div class="flex items-center gap-2">
+          <input type="file" id="edit-image" name="image" accept="image/*" class="sr-only" x-on:change="fileName = $event.target.files[0] ? $event.target.files[0].name : 'Keep current image'">
+          <label for="edit-image" class="btn cursor-pointer inline-block">Choose image</label>
+          <span class="text-sm text-gray-600" x-text="fileName"></span>
+        </div>
       </div>
       {{if .Article.ImagePath}}
       <p class="m-0 mb-2"><img src="{{.Article.ImagePath}}" alt="" class="max-w-[200px] block border border-black"></p>
