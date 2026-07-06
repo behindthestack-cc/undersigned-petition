@@ -54,6 +54,9 @@ would break something if folded in:
 - **`adminLoginSubmit`.** It *is* the authentication step, so it cannot require an existing session
   (`requireAdmin`), and it renders its own rate-limit / bad-credential HTML error pages.
 - **`adminArticleImage`.** Uses `ParseMultipartForm(10 MB)` for the image upload, not `ParseForm`.
+  *(Revised by [ADR-0018]: the admin decorator is now Content-Type-aware, so `adminArticleImage`
+  and the multipart create path fold back onto `adminPost`. This exclusion no longer holds; the
+  other two below do.)*
 
 All three still call the shared `checkCSRF` primitive, so CSRF logic lives in one place even for the
 handlers that sit outside the decorator.
