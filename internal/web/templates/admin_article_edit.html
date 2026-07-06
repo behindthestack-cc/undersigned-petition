@@ -42,7 +42,7 @@
         <label class="form-label">Featured image (optional):</label>
         <div class="flex items-center gap-2">
           <input type="file" id="image" name="image" accept="image/*" class="sr-only" x-on:change="fileName = $event.target.files[0] ? $event.target.files[0].name : 'No image selected'">
-          <label for="image" class="btn cursor-pointer inline-block">Choose image</label>
+          <label for="image" class="btn">Choose image</label>
           <span class="text-sm text-gray-600" x-text="fileName"></span>
         </div>
       </div>
@@ -70,7 +70,7 @@
         <label class="form-label">Featured image:</label>
         <div class="flex items-center gap-2">
           <input type="file" id="edit-image" name="image" accept="image/*" class="sr-only" x-on:change="fileName = $event.target.files[0] ? $event.target.files[0].name : 'Keep current image'">
-          <label for="edit-image" class="btn cursor-pointer inline-block">Choose image</label>
+          <label for="edit-image" class="btn">Choose image</label>
           <span class="text-sm text-gray-600" x-text="fileName"></span>
         </div>
       </div>
