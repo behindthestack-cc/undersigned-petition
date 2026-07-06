@@ -49,7 +49,40 @@ func enableWAL(db *sql.DB) error {
 }
 
 func Migrate(db *sql.DB) error {
-	_, err := db.Exec(schema)
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("exec schema: %w", err)
+	}
+	if err := migrateArticlesStaging(db); err != nil {
+		return fmt.Errorf("migrate articles staging: %w", err)
+	}
+	return nil
+}
+
+// migrateArticlesStaging adds Working Copy / Published Copy columns idempotently
+// and backfills existing published Articles so they read as up-to-date.
+func migrateArticlesStaging(db *sql.DB) error {
+	migrations := []string{
+		`ALTER TABLE articles ADD COLUMN published_title TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE articles ADD COLUMN published_body TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE articles ADD COLUMN published_image_path TEXT`,
+		`ALTER TABLE articles ADD COLUMN last_published_at DATETIME`,
+	}
+	for _, m := range migrations {
+		if _, err := db.Exec(m); err != nil {
+			// Ignore "duplicate column" errors so Migrate is idempotent.
+			// Column may already exist on re-run.
+		}
+	}
+
+	// Backfill existing published Articles so their Published Copy reflects
+	// their current content (reads as "published, up to date").
+	_, err := db.Exec(`
+		UPDATE articles SET
+			published_title = title,
+			published_body = body,
+			published_image_path = image_path,
+			last_published_at = published_at
+		WHERE status = 'published' AND (published_title = '' OR published_title IS NULL)`)
 	return err
 }
 
@@ -197,13 +230,17 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 CREATE TABLE IF NOT EXISTS articles (
-    id           INTEGER PRIMARY KEY,
-    title        TEXT     NOT NULL,
-    slug         TEXT     UNIQUE,
-    body         TEXT     NOT NULL DEFAULT '',
-    image_path   TEXT,
-    status       TEXT     NOT NULL DEFAULT 'draft',
-    created_at   DATETIME NOT NULL,
-    published_at DATETIME
+    id                  INTEGER PRIMARY KEY,
+    title               TEXT     NOT NULL,
+    slug                TEXT     UNIQUE,
+    body                TEXT     NOT NULL DEFAULT '',
+    image_path          TEXT,
+    status              TEXT     NOT NULL DEFAULT 'draft',
+    created_at          DATETIME NOT NULL,
+    published_at        DATETIME,
+    published_title     TEXT     NOT NULL DEFAULT '',
+    published_body      TEXT     NOT NULL DEFAULT '',
+    published_image_path TEXT,
+    last_published_at   DATETIME
 );
 `

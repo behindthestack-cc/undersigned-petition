@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"bytes"
+	"database/sql"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"petition/internal/testhelper"
 )
@@ -836,5 +838,252 @@ func TestArticles_createUrlEncodedBackwardsCompat(t *testing.T) {
 	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'URL Encoded Create' AND status = 'draft'`).Scan(&count) //nolint:errcheck
 	if count != 1 {
 		t.Errorf("articles draft count = %d, want 1", count)
+	}
+}
+
+func TestArticles_staging_editAfterPublishDoesNotChangePublicView(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Original Published"},
+		"body":       {"<p>Original body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Original Published'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Original Published"},
+		"body":       {"<p>Original body</p>"},
+	}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303", rr.Code)
+	}
+
+	// Edit the working copy (without re-publishing)
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Edited Title"},
+		"body":       {"<p>Edited body</p>"},
+	}, allCookies)
+
+	// Public page should still show the published copy
+	var slug string
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+
+	rr = adminGetPage(t, app, "/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "Original Published") {
+		t.Errorf("public page should show published title 'Original Published', not edited one\ngot: %s", body)
+	}
+	if !strings.Contains(body, "Original body") {
+		t.Errorf("public page should show published body 'Original body'\ngot: %s", body)
+	}
+	if strings.Contains(body, "Edited Title") {
+		t.Errorf("public page should NOT show edited working copy title 'Edited Title'\ngot: %s", body)
+	}
+	if strings.Contains(body, "Edited body") {
+		t.Errorf("public page should NOT show edited working copy body\ngot: %s", body)
+	}
+
+	// News index should also show the published copy
+	rr = adminGetPage(t, app, "/news", nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
+	}
+	body = rr.Body.String()
+	if !strings.Contains(body, "Original Published") {
+		t.Errorf("/news should show published title, got: %s", body)
+	}
+}
+
+func TestArticles_staging_publishChangesPromotesWorkingCopy(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"First Publish"},
+		"body":       {"<p>First body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'First Publish'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"First Publish"},
+		"body":       {"<p>First body</p>"},
+	}, allCookies)
+
+	// Edit working copy
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Updated Title"},
+		"body":       {"<p>Updated body</p>"},
+	}, allCookies)
+
+	// Publish changes (re-publish)
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Updated Title"},
+		"body":       {"<p>Updated body</p>"},
+	}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("re-publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	// Public page should now show the updated content
+	var slug string
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+
+	rr = adminGetPage(t, app, "/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "Updated Title") {
+		t.Errorf("public page should show promoted title 'Updated Title'\ngot: %s", body)
+	}
+	if !strings.Contains(body, "Updated body") {
+		t.Errorf("public page should show promoted body 'Updated body'\ngot: %s", body)
+	}
+}
+
+func TestArticles_staging_promotionIsWholeContent(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Original T"},
+		"body":       {"<p>Original B</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Original T'`).Scan(&id) //nolint:errcheck
+
+	// Publish
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Original T"},
+		"body":       {"<p>Original B</p>"},
+	}, allCookies)
+
+	// Edit: change title but NOT body
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"New Title"},
+		"body":       {"<p>Original B</p>"},
+	}, allCookies)
+
+	// Publish changes
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"New Title"},
+		"body":       {"<p>Original B</p>"},
+	}, allCookies)
+
+	// Both title and body should be promoted atomically
+	var publishedTitle, publishedBody string
+	app.DB.QueryRow(`SELECT published_title, published_body FROM articles WHERE id = ?`, id).Scan(&publishedTitle, &publishedBody) //nolint:errcheck
+	if publishedTitle != "New Title" {
+		t.Errorf("published_title = %q, want 'New Title'", publishedTitle)
+	}
+	if publishedBody != "<p>Original B</p>" {
+		t.Errorf("published_body = %q, want '<p>Original B</p>'", publishedBody)
+	}
+}
+
+func TestArticles_staging_draftNotVisibleToPublic(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Draft Only Article"},
+		"body":       {"<p>Draft content</p>"},
+	}, allCookies)
+
+	rr := adminGetPage(t, app, "/news", nil)
+	if strings.Contains(rr.Body.String(), "Draft Only Article") {
+		t.Errorf("draft article should not appear on /news")
+	}
+}
+
+func TestArticles_staging_firstPublishedAtFrozen(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Frozen Time"},
+		"body":       {"<p>Body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Frozen Time'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Frozen Time"},
+		"body":       {"<p>Body</p>"},
+	}, allCookies)
+
+	var firstPublishedAt time.Time
+	app.DB.QueryRow(`SELECT published_at FROM articles WHERE id = ?`, id).Scan(&firstPublishedAt) //nolint:errcheck
+	if firstPublishedAt.IsZero() {
+		t.Fatal("first published_at should be set")
+	}
+
+	// Advance clock and re-publish
+	app.Clock.Advance(1 * time.Hour)
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Frozen Time"},
+		"body":       {"<p>Updated body</p>"},
+	}, allCookies)
+
+	var afterRePublish time.Time
+	app.DB.QueryRow(`SELECT published_at FROM articles WHERE id = ?`, id).Scan(&afterRePublish) //nolint:errcheck
+	if !afterRePublish.Equal(firstPublishedAt) {
+		t.Errorf("first-published-at changed after re-publish: before=%v after=%v", firstPublishedAt, afterRePublish)
+	}
+
+	// Last published at should advance
+	var lastPublishedAt sql.NullTime
+	app.DB.QueryRow(`SELECT last_published_at FROM articles WHERE id = ?`, id).Scan(&lastPublishedAt) //nolint:errcheck
+	if !lastPublishedAt.Valid {
+		t.Fatal("last_published_at should be set after re-publish")
+	}
+	if lastPublishedAt.Time.Equal(firstPublishedAt) {
+		t.Errorf("last_published_at should differ from first-published-at after re-publish")
 	}
 }

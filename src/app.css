@@ -152,6 +152,7 @@
   .badge-rejected   { @apply text-[#991b1b] bg-[#fee2e2]; }
   .badge-withdrawn  { @apply text-[#374151] bg-gray-100; }
   .badge-bypassed   { @apply text-[#6b21a8] bg-[#f3e8ff]; }
+  .badge-dirty      { @apply text-[#92400e] bg-[#fef3c7]; }
 
   /* ── SIGNATURE DETAIL TABLE ───────────────────────────────────────────────── */
   .detail-th {

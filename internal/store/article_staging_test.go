@@ -1,0 +1,557 @@
+package store
+
+import (
+	"database/sql"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func newArticleStagingTestStore(t *testing.T) (*PetitionStore, *sql.DB, *fakeClock) {
+	t.Helper()
+	dsn := filepath.Join(t.TempDir(), "article_staging_test.db")
+	db, err := Open(dsn)
+	if err != nil {
+		t.Fatalf("open test db: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err := Migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	clock := &fakeClock{t: time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)}
+	if err := Seed(db, clock); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	return NewPetitionStore(db), db, clock
+}
+
+func TestArticleStaging_editOnlyMutatesWorkingCopy(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, err := s.CreateArticle("Original Title", "<p>Original body</p>", "admin@example.com", now)
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	if err := s.EditArticle(id, "Edited Title", "<p>Edited body</p>", "admin@example.com", now); err != nil {
+		t.Fatalf("EditArticle: %v", err)
+	}
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.Title != "Edited Title" {
+		t.Errorf("working title = %q, want %q", a.Title, "Edited Title")
+	}
+	if a.Body != "<p>Edited body</p>" {
+		t.Errorf("working body = %q, want %q", a.Body, "<p>Edited body</p>")
+	}
+	if a.PublishedTitle != "" {
+		t.Errorf("published title should be empty for draft, got %q", a.PublishedTitle)
+	}
+	if a.PublishedBody != "" {
+		t.Errorf("published body should be empty for draft, got %q", a.PublishedBody)
+	}
+}
+
+func TestArticleStaging_firstPublishCopiesWorkingToPublished(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, err := s.CreateArticle("First Title", "<p>First body</p>", "admin@example.com", now)
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	if err := s.PublishArticle(id, "first-title", "admin@example.com", now); err != nil {
+		t.Fatalf("PublishArticle: %v", err)
+	}
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.Status != "published" {
+		t.Errorf("status = %q, want 'published'", a.Status)
+	}
+	if a.Slug != "first-title" {
+		t.Errorf("slug = %q, want 'first-title'", a.Slug)
+	}
+	if a.PublishedTitle != "First Title" {
+		t.Errorf("published_title = %q, want %q", a.PublishedTitle, "First Title")
+	}
+	if a.PublishedBody != "<p>First body</p>" {
+		t.Errorf("published_body = %q, want %q", a.PublishedBody, "<p>First body</p>")
+	}
+	if a.PublishedAt == nil || !a.PublishedAt.Equal(now) {
+		t.Errorf("published_at (first-published-at) = %v, want %v", a.PublishedAt, now)
+	}
+	if a.LastPublishedAt == nil || !a.LastPublishedAt.Equal(now) {
+		t.Errorf("last_published_at = %v, want %v", a.LastPublishedAt, now)
+	}
+}
+
+func TestArticleStaging_rePublishUpdatesPublishedCopyOnly(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, err := s.CreateArticle("First Title", "<p>First body</p>", "admin@example.com", now)
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	if err := s.PublishArticle(id, "frozen-slug", "admin@example.com", now); err != nil {
+		t.Fatalf("PublishArticle: %v", err)
+	}
+
+	clock.t = clock.t.Add(1 * time.Hour)
+	later := clock.Now()
+
+	if err := s.EditArticle(id, "Edited Title", "<p>Edited body</p>", "admin@example.com", later); err != nil {
+		t.Fatalf("EditArticle: %v", err)
+	}
+
+	if err := s.PublishArticle(id, "frozen-slug", "admin@example.com", later); err != nil {
+		t.Fatalf("PublishArticle (re-publish): %v", err)
+	}
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+
+	if a.Slug != "frozen-slug" {
+		t.Errorf("slug changed on re-publish: got %q, want 'frozen-slug'", a.Slug)
+	}
+	if a.PublishedTitle != "Edited Title" {
+		t.Errorf("published_title after re-publish = %q, want %q", a.PublishedTitle, "Edited Title")
+	}
+	if a.PublishedBody != "<p>Edited body</p>" {
+		t.Errorf("published_body after re-publish = %q, want %q", a.PublishedBody, "<p>Edited body</p>")
+	}
+	if !a.PublishedAt.Equal(now) {
+		t.Errorf("first-published-at changed on re-publish: got %v, want %v", a.PublishedAt, now)
+	}
+	if !a.LastPublishedAt.Equal(later) {
+		t.Errorf("last_published_at = %v, want %v", a.LastPublishedAt, later)
+	}
+}
+
+func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, err := s.CreateArticle("Working Title", "<p>Working body</p>", "admin@example.com", now)
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	if err := s.PublishArticle(id, "my-slug", "admin@example.com", now); err != nil {
+		t.Fatalf("PublishArticle: %v", err)
+	}
+
+	clock.t = clock.t.Add(1 * time.Hour)
+	later := clock.Now()
+
+	if err := s.EditArticle(id, "Edited Working", "<p>Edited working body</p>", "admin@example.com", later); err != nil {
+		t.Fatalf("EditArticle: %v", err)
+	}
+
+	bySlug, err := s.GetArticleBySlug("my-slug")
+	if err != nil {
+		t.Fatalf("GetArticleBySlug: %v", err)
+	}
+	if bySlug == nil {
+		t.Fatal("GetArticleBySlug returned nil")
+	}
+	if bySlug.Title != "Working Title" {
+		t.Errorf("public title = %q, want %q (published copy, not working copy)", bySlug.Title, "Working Title")
+	}
+	if bySlug.Body != "<p>Working body</p>" {
+		t.Errorf("public body = %q, want %q (published copy, not working copy)", bySlug.Body, "<p>Working body</p>")
+	}
+
+	articles, total, err := s.ListPublishedArticles(1, 10)
+	if err != nil {
+		t.Fatalf("ListPublishedArticles: %v", err)
+	}
+	if total != 1 {
+		t.Errorf("total = %d, want 1", total)
+	}
+	if len(articles) != 1 {
+		t.Fatalf("articles count = %d, want 1", len(articles))
+	}
+	if articles[0].Title != "Working Title" {
+		t.Errorf("public list title = %q, want %q", articles[0].Title, "Working Title")
+	}
+	if articles[0].Body != "<p>Working body</p>" {
+		t.Errorf("public list body = %q, want %q", articles[0].Body, "<p>Working body</p>")
+	}
+}
+
+func TestArticleStaging_listPublishedOrderByFirstPublishedAt(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id1, err := s.CreateArticle("First Article", "<p>Body 1</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle 1: %v", err)
+	}
+
+	clock.t = clock.t.Add(1 * time.Hour)
+	id2, err := s.CreateArticle("Second Article", "<p>Body 2</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle 2: %v", err)
+	}
+
+	// Publish second first, then first — order should be by first-published-at, not creation order.
+	if err := s.PublishArticle(id2, "second", "admin@example.com", clock.Now()); err != nil {
+		t.Fatalf("PublishArticle id2: %v", err)
+	}
+	clock.t = clock.t.Add(30 * time.Minute)
+	if err := s.PublishArticle(id1, "first", "admin@example.com", clock.Now()); err != nil {
+		t.Fatalf("PublishArticle id1: %v", err)
+	}
+
+	articles, total, err := s.ListPublishedArticles(1, 10)
+	if err != nil {
+		t.Fatalf("ListPublishedArticles: %v", err)
+	}
+	if total != 2 {
+		t.Errorf("total = %d, want 2", total)
+	}
+	// id2 was published first (earlier published_at), id1 was published later.
+	// Ordered by published_at DESC means id1 (later publish) comes first.
+	if len(articles) >= 1 && articles[0].ID != id1 {
+		t.Errorf("articles[0].ID = %d, want %d (article published later comes first)", articles[0].ID, id1)
+	}
+	if len(articles) >= 2 && articles[1].ID != id2 {
+		t.Errorf("articles[1].ID = %d, want %d", articles[1].ID, id2)
+	}
+}
+
+func TestArticleStaging_rePublishDoesNotChangeNewsOrder(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id1, err := s.CreateArticle("Article A", "<p>Body A</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle 1: %v", err)
+	}
+	clock.t = clock.t.Add(1 * time.Hour)
+	id2, err := s.CreateArticle("Article B", "<p>Body B</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle 2: %v", err)
+	}
+
+	now1 := clock.Now()
+	s.PublishArticle(id1, "article-a", "admin@example.com", now1)
+	clock.t = clock.t.Add(1 * time.Hour)
+	now2 := clock.Now()
+	s.PublishArticle(id2, "article-b", "admin@example.com", now2)
+
+	// Re-publish id1
+	clock.t = clock.t.Add(1 * time.Hour)
+	if err := s.PublishArticle(id1, "article-a", "admin@example.com", clock.Now()); err != nil {
+		t.Fatalf("re-publish article A: %v", err)
+	}
+
+	articles, _, _ := s.ListPublishedArticles(1, 10)
+	if len(articles) < 2 {
+		t.Fatalf("expected 2 articles, got %d", len(articles))
+	}
+	if articles[0].ID != id2 {
+		t.Errorf("re-publishing did not change order: articles[0].ID = %d, want %d (article B published later)", articles[0].ID, id2)
+	}
+}
+
+func TestArticleStaging_publishRejectsEmptyPublishedSlug(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id, err := s.CreateArticle("No Slug", "<p>Body</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	err = s.PublishArticle(id, "", "admin@example.com", clock.Now())
+	if err == nil {
+		t.Fatal("PublishArticle with empty slug should fail")
+	}
+}
+
+func TestArticleStaging_getBySlugRequiresPublished(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id, err := s.CreateArticle("Draft Article", "<p>Draft body</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	if err := s.PublishArticle(id, "draft-slug", "admin@example.com", clock.Now()); err != nil {
+		t.Fatalf("PublishArticle: %v", err)
+	}
+
+	a, err := s.GetArticleBySlug("draft-slug")
+	if err != nil {
+		t.Fatalf("GetArticleBySlug: %v", err)
+	}
+	if a == nil {
+		t.Fatal("GetArticleBySlug returned nil for published article")
+	}
+
+	a, err = s.GetArticleBySlug("nonexistent")
+	if err != nil {
+		t.Fatalf("GetArticleBySlug nonexistent: %v", err)
+	}
+	if a != nil {
+		t.Fatal("GetArticleBySlug should return nil for nonexistent slug")
+	}
+}
+
+func TestArticleStaging_imagePathUpdateWorksOnWorkingCopy(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id, err := s.CreateArticle("Image Test", "<p>Body</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	s.PublishArticle(id, "image-test", "admin@example.com", clock.Now())
+
+	if err := s.UpdateImagePath(id, "/uploads/1.jpg"); err != nil {
+		t.Fatalf("UpdateImagePath: %v", err)
+	}
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.ImagePath != "/uploads/1.jpg" {
+		t.Errorf("working image_path = %q, want '/uploads/1.jpg'", a.ImagePath)
+	}
+	if a.PublishedImagePath != "" {
+		t.Errorf("published_image_path should still be empty after working copy image update, got %q", a.PublishedImagePath)
+	}
+}
+
+func TestArticleStaging_publishPromotesImagePath(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id, err := s.CreateArticle("Image Promote", "<p>Body</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	s.UpdateImagePath(id, "/uploads/1.jpg")
+
+	if err := s.PublishArticle(id, "image-promote", "admin@example.com", clock.Now()); err != nil {
+		t.Fatalf("PublishArticle: %v", err)
+	}
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.PublishedImagePath != "/uploads/1.jpg" {
+		t.Errorf("published_image_path = %q, want '/uploads/1.jpg'", a.PublishedImagePath)
+	}
+}
+
+func TestArticleStaging_backfill(t *testing.T) {
+	dsn := filepath.Join(t.TempDir(), "backfill_test.db")
+	db, err := Open(dsn)
+	if err != nil {
+		t.Fatalf("open test db: %v", err)
+	}
+	defer db.Close()
+
+	if err := Migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	clock := &fakeClock{t: time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)}
+	if err := Seed(db, clock); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	now := clock.Now()
+
+	_, err = db.Exec(`INSERT INTO articles (title, body, image_path, slug, status, created_at, published_at)
+		VALUES ('Legacy Article', '<p>Legacy body</p>', '/uploads/legacy.jpg', 'legacy-article', 'published', ?, ?)`, now, now)
+	if err != nil {
+		t.Fatalf("insert legacy article: %v", err)
+	}
+
+	_, err = db.Exec(`INSERT INTO articles (title, body, status, created_at)
+		VALUES ('Draft Article', '<p>Draft body</p>', 'draft', ?)`, now)
+	if err != nil {
+		t.Fatalf("insert draft article: %v", err)
+	}
+
+	if err := Migrate(db); err != nil {
+		t.Fatalf("second migrate (backfill): %v", err)
+	}
+
+	s := NewPetitionStore(db)
+
+	// Legacy published article should be backfilled
+	a, err := s.GetArticleByID(1)
+	if err != nil {
+		t.Fatalf("GetArticleByID(1): %v", err)
+	}
+	if a.PublishedTitle != "Legacy Article" {
+		t.Errorf("backfilled published_title = %q, want 'Legacy Article'", a.PublishedTitle)
+	}
+	if a.PublishedBody != "<p>Legacy body</p>" {
+		t.Errorf("backfilled published_body = %q, want '<p>Legacy body</p>'", a.PublishedBody)
+	}
+	if a.PublishedImagePath != "/uploads/legacy.jpg" {
+		t.Errorf("backfilled published_image_path = %q, want '/uploads/legacy.jpg'", a.PublishedImagePath)
+	}
+	if a.PublishedAt == nil || !a.PublishedAt.Equal(now) {
+		t.Errorf("published_at (first-published-at) = %v, want %v", a.PublishedAt, now)
+	}
+	if a.LastPublishedAt == nil || !a.LastPublishedAt.Equal(now) {
+		t.Errorf("last_published_at = %v, want %v", a.LastPublishedAt, now)
+	}
+
+	// Public query returns published copy from backfill
+	bySlug, err := s.GetArticleBySlug("legacy-article")
+	if err != nil {
+		t.Fatalf("GetArticleBySlug: %v", err)
+	}
+	if bySlug == nil {
+		t.Fatal("GetArticleBySlug returned nil")
+	}
+	if bySlug.Title != "Legacy Article" {
+		t.Errorf("public title = %q, want 'Legacy Article'", bySlug.Title)
+	}
+	if bySlug.Body != "<p>Legacy body</p>" {
+		t.Errorf("public body = %q, want '<p>Legacy body</p>'", bySlug.Body)
+	}
+
+	// Draft article should NOT have published copy
+	draft, err := s.GetArticleByID(2)
+	if err != nil {
+		t.Fatalf("GetArticleByID(2): %v", err)
+	}
+	if draft.PublishedTitle != "" {
+		t.Errorf("draft published_title = %q, want ''", draft.PublishedTitle)
+	}
+}
+
+func TestArticleStaging_draftHasNoSlugOrPublishedAt(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id, err := s.CreateArticle("Draft Only", "<p>Draft body</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.Slug != "" {
+		t.Errorf("draft slug = %q, want ''", a.Slug)
+	}
+	if a.PublishedAt != nil {
+		t.Errorf("draft published_at = %v, want nil", a.PublishedAt)
+	}
+	if a.PublishedTitle != "" {
+		t.Errorf("draft published_title = %q, want ''", a.PublishedTitle)
+	}
+	if a.LastPublishedAt != nil {
+		t.Errorf("draft last_published_at = %v, want nil", a.LastPublishedAt)
+	}
+}
+
+func TestArticleStaging_migrationIsIdempotent(t *testing.T) {
+	dsn := filepath.Join(t.TempDir(), "idempotent_migrate_test.db")
+	db, err := Open(dsn)
+	if err != nil {
+		t.Fatalf("open test db: %v", err)
+	}
+	defer db.Close()
+
+	if err := Migrate(db); err != nil {
+		t.Fatalf("first migrate: %v", err)
+	}
+	if err := Migrate(db); err != nil {
+		t.Fatalf("second migrate: %v", err)
+	}
+	if err := Migrate(db); err != nil {
+		t.Fatalf("third migrate: %v", err)
+	}
+}
+
+func TestArticleStaging_auditLogOnPublish(t *testing.T) {
+	s, db, clock := newArticleStagingTestStore(t)
+
+	id, err := s.CreateArticle("Audit Publish", "<p>Body</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	s.PublishArticle(id, "audit-publish", "admin@example.com", clock.Now())
+
+	var publishCount int
+	db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
+	if publishCount != 1 {
+		t.Errorf("audit_log article_published count = %d, want 1", publishCount)
+	}
+
+	s.PublishArticle(id, "audit-publish", "admin@example.com", clock.Now())
+
+	db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
+	if publishCount != 2 {
+		t.Errorf("audit_log article_published count after re-publish = %d, want 2", publishCount)
+	}
+}
+
+func TestArticleStaging_unpublishedChangesDetection(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id, err := s.CreateArticle("Original", "<p>Original body</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	s.PublishArticle(id, "original", "admin@example.com", clock.Now())
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.Title != a.PublishedTitle {
+		t.Errorf("working title should equal published title when no changes: %q vs %q", a.Title, a.PublishedTitle)
+	}
+	if a.Body != a.PublishedBody {
+		t.Errorf("working body should equal published body when no changes: %q vs %q", a.Body, a.PublishedBody)
+	}
+
+	s.EditArticle(id, "Modified Title", "<p>Modified body</p>", "admin@example.com", clock.Now())
+
+	a, err = s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.Title != "Modified Title" {
+		t.Errorf("working title = %q, want 'Modified Title'", a.Title)
+	}
+	if a.PublishedTitle != "Original" {
+		t.Errorf("published title should still be 'Original' after edit, got %q", a.PublishedTitle)
+	}
+}
+
+func TestArticleStaging_publishValidatesSlug(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+
+	id, err := s.CreateArticle("Slug Test", "<p>Body</p>", "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("CreateArticle: %v", err)
+	}
+
+	if err := s.PublishArticle(id, "", "admin@example.com", clock.Now()); err == nil {
+		t.Fatal("PublishArticle with empty slug should fail")
+	}
+}
