@@ -179,6 +179,43 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 - **Contact** — the `/contact` section. Currently a styled **placeholder** page ("coming soon"); a
   contact form is planned to drop into it later. Present as a real navigable URL, not a dead link.
 
+### Internationalization (i18n)
+
+The **UI** is multilingual: **English (default), German, French**. The scope line is
+*app-authored strings translate; user-authored **entities** don't (yet)*. See ADR-0022 (routing)
+and ADR-0023 (mechanism).
+
+- **Locale** — one of the supported languages (`en` / `de` / `fr`), BCP-47. The set lives in **one
+  ordered registry** in Go (English default); adding a locale = add the tag + its YAML file.
+- **Locale Prefix** — the leading path segment that carries the locale on every public route
+  (`/de/news`). A middleware resolves it into the request context; on a prefixed page the **URL is
+  the sole source of truth** for locale. `/` 302-redirects to the resolved locale (explicit-choice
+  cookie → `Accept-Language` → English); a bad/unknown prefix is **404** (pre-launch, nothing to
+  preserve). **Admin is not prefixed** — it rides a cookie instead.
+- **Translatable UI String** — any string the *app* authors: nav, forms, buttons, validation
+  errors, static copy, transactional email, admin. Localized **only at the web edge** (handlers +
+  templates); domain/service/store stay **language-blind**. The one bare-English exception is the
+  generic `"internal server error"` (500).
+- **Translatable Entity** — content a *human* authored: **Petition Body** (+ versions),
+  **Articles**, **Signature** free-text (name/country/profession/comment). **Deferred** — stays in
+  its original language for now, but firmly on the roadmap (which is *why* routing is URL-prefixed).
+- **Snippet Catalog** — one embedded **YAML file per locale** (`en.yaml`/`de.yaml`/`fr.yaml`),
+  dotted area-namespaced message IDs (`nav.news`, `sign.submit`), rendered via **go-i18n**
+  (CLDR plurals). A **startup coverage check** (+ CI test) makes the app **refuse to start** if any
+  locale is missing a key — missing translations fail loudly, never silently fall back.
+- **`$.T`** — the per-request translate helper. Every page-data struct embeds a **`Loc`** value
+  (request `Lang`, localizer, number printer); templates call `{{$.T "nav.news"}}` and
+  `{{$.Lang}}`, always via `$.` (root) so it survives `{{range}}`. Named interpolation
+  (`{{.count}}`) lets translators reorder variables. Numbers and dates are localized too (numbers
+  via x/text; dates via catalog-driven month names + format string).
+- **Language Switch** — inline endonym links (`Deutsch · English · Français`) in the Site Header
+  (and an analogous one in the admin topbar). A **full-page navigation, not boosted** — switching
+  changes `<html lang>`/title/meta outside the alpine-ajax fragments — pointing at the current path
+  under each prefix, and refreshing the `lang` cookie server-side.
+- **Email Locale** — the supporter's locale, captured at sign time and stored as a first-class
+  **`locale` column on `email_jobs`** (a dispatch axis like **Email Kind**); the **Worker** selects
+  `(kind, locale) → template` and builds locale-prefixed links. English fallback.
+
 ### Operations
 
 - **Audit Log** — append-only, tamper-evident record of every **Audited Action**. Admin-only;
@@ -252,12 +289,17 @@ projection type (Email can't leak to the public list) · 0014 email-kind vocabul
 buttons/badges/`.article-body` stay) · 0016 boosted public navigation · 0017 rejection is a
 separate axis from status · 0018 admin decorator parses multipart · 0019 staged Article content
 (Working Copy vs Published Copy; commit-on-every-action) · 0020 Publishability is one shared
-predicate (guard + templates), surfaced as a faux-disabled button + reason, not a doomed control.
+predicate (guard + templates), surfaced as a faux-disabled button + reason, not a doomed control ·
+0022 multilingual UI: URL-prefix routing + per-request locale resolution (app strings translate,
+entities deferred; en/de/fr; `/` redirect, 404 bad prefix; admin+email locale) · 0023 UI translation
+mechanism (go-i18n + per-locale YAML catalog; embedded `Loc`/`$.T`; loud-on-missing coverage check).
 
 ## Deferred (decided: later, not unknown)
 
 CAPTCHA · PDF deliverable · RSS feed · scheduled Articles · admin 2FA · SES bounce/complaint
-(SNS) handling · multiple images per Article · admin IP allowlist · **multiple admins** (a stated
+(SNS) handling · multiple images per Article · admin IP allowlist · **entity translation** (Petition
+Body, Articles, Signature free-text — firmly on the roadmap; UI routing is URL-prefixed *now* so it
+lands without a URL migration, see ADR-0022) · **multiple admins** (a stated
 future direction; makes the single mutable Article **Working Copy** a concurrent-edit hazard —
 needs optimistic concurrency/locking, see ADR-0019; the Audit Log already records `actor`).
 
@@ -265,9 +307,8 @@ needs optimistic concurrency/locking, see ADR-0019; the Audit Log already record
 
 Everything left unresolved during design. Resolve before the code that depends on it.
 
-1. **Site language / i18n** — single language (which one?) or multilingual? Affects every
-   template and the country display.
-2. **Closed-petition public state** — agreed that an admin can **close** the Petition (freezes
+1. **Closed-petition public state** — agreed that an admin can **close** the Petition (freezes
    signing, shows a delivered state), but the exact UX/copy of the closed page is undefined.
-3. **Transactional email copy** — the actual templates for the confirmation email (with the
-   embedded Withdrawal Token link) and any follow-up mail.
+2. **Transactional email copy** — the actual templates for the confirmation email (with the
+   embedded Withdrawal Token link) and any follow-up mail. Now authored per locale (en/de/fr),
+   selected by **Email Locale** (ADR-0022/0023).
