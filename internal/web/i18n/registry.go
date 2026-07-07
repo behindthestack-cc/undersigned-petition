@@ -17,9 +17,8 @@ type Locale struct {
 }
 
 // Registry is the ordered, single source of truth for supported locales.
-// Consumed by the routing middleware, the Catalog loader, and (once the
-// switch lands) its href builder. Adding a locale means adding an entry here
-// plus its catalog YAML file — nothing else.
+// Consumed by the routing middleware and the Catalog loader. Adding a locale
+// means adding an entry here plus its catalog YAML file — nothing else.
 var Registry = []Locale{
 	{Code: "en", Default: true},
 	{Code: "de"},
