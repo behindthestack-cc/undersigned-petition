@@ -13,6 +13,13 @@ import (
 	"petition/internal/domain"
 )
 
+// EmailRenderer looks up a localized email string by locale and key, optionally
+// interpolating template data passed as key/value pairs (like go-i18n's Loc.T).
+// The caller is responsible for ensuring the key exists in the catalog for every
+// locale; a missing key should panic loudly rather than silently returning a
+// raw ID or empty string.
+type EmailRenderer func(locale, key string, data ...any) string
+
 type SendFunc func(addr string, a smtp.Auth, from string, to []string, msg []byte) error
 
 type Config struct {
@@ -29,15 +36,16 @@ type Config struct {
 type Mailer struct {
 	config   Config
 	sendFunc SendFunc
+	renderer EmailRenderer
 }
 
 var _ domain.Mailer = (*Mailer)(nil)
 
-func New(config Config, sendFunc SendFunc) *Mailer {
-	return &Mailer{config: config, sendFunc: sendFunc}
+func New(config Config, sendFunc SendFunc, renderer EmailRenderer) *Mailer {
+	return &Mailer{config: config, sendFunc: sendFunc, renderer: renderer}
 }
 
-func Select(siteURL string) (domain.Mailer, error) {
+func Select(siteURL string, renderer EmailRenderer) (domain.Mailer, error) {
 	host := os.Getenv("SMTP_HOST")
 	portStr := os.Getenv("SMTP_PORT")
 	username := os.Getenv("SMTP_USERNAME")
@@ -97,7 +105,7 @@ func Select(siteURL string) (domain.Mailer, error) {
 		SiteURL:  siteURL,
 	}
 
-	return New(config, smtp.SendMail), nil
+	return New(config, smtp.SendMail, nil), nil
 }
 
 type logMailer struct{}
@@ -139,37 +147,61 @@ func htmlWrapper(content string) string {
 </html>`
 }
 
-// localePrefix is prepended to every link this mailer builds. The public
-// site requires a locale path prefix (ADR-0022). The locale is captured
-// at sign time (issue #116) and plumbed into the mailer, but locale-aware
-// link generation is not yet implemented — all links fall back to English.
-const localePrefix = "/en"
-
-func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken, _ string) error {
-	subject := "Confirm your signature"
-	textBody := fmt.Sprintf(
-		"Please confirm your signature by clicking this link:\n%s%s/confirm?token=%s\n\nTo withdraw your signature, click this link:\n%s%s/withdraw?token=%s",
-		m.config.SiteURL, localePrefix, confirmToken, m.config.SiteURL, localePrefix, withdrawalToken,
-	)
-	htmlContent := fmt.Sprintf(
-		`<p style="font-size:16px;color:#333;line-height:1.5;">Please confirm your signature by clicking the button below.</p>
+func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken, locale string) error {
+	localePrefix := "/" + locale
+	var subject, textBody, htmlContent string
+	if m.renderer != nil {
+		subject = m.renderer(locale, "email.confirmation.subject")
+		textBody = m.renderer(locale, "email.confirmation.body.text",
+			"SiteURL", m.config.SiteURL, "LocalePrefix", localePrefix,
+			"Token", confirmToken, "WithdrawalToken", withdrawalToken)
+		htmlContent = m.renderer(locale, "email.confirmation.body.html",
+			"SiteURL", m.config.SiteURL, "LocalePrefix", localePrefix,
+			"Token", confirmToken, "WithdrawalToken", withdrawalToken)
+	} else {
+		subject = "Confirm your signature"
+		textBody = fmt.Sprintf(
+			"Please confirm your signature by clicking this link:\n%s%s/confirm?token=%s\n\nTo withdraw your signature, click this link:\n%s%s/withdraw?token=%s",
+			m.config.SiteURL, localePrefix, confirmToken, m.config.SiteURL, localePrefix, withdrawalToken,
+		)
+		htmlContent = fmt.Sprintf(
+			`<p style="font-size:16px;color:#333;line-height:1.5;">Please confirm your signature by clicking the button below.</p>
 <div style="text-align:center;margin:24px 0;">
 <a href="%s%s/confirm?token=%s" style="display:inline-block;background:#bfd7ff;color:#000;padding:12px 32px;text-decoration:none;border-radius:4px;font-size:16px;font-weight:bold;">Confirm signature</a>
 </div>
 <p style="font-size:14px;color:#666;">To withdraw your signature, <a href="%s%s/withdraw?token=%s" style="color:#1f2937;">click here</a>.</p>`,
-		m.config.SiteURL, localePrefix, confirmToken, m.config.SiteURL, localePrefix, withdrawalToken,
-	)
+			m.config.SiteURL, localePrefix, confirmToken, m.config.SiteURL, localePrefix, withdrawalToken,
+		)
+	}
 	return m.sendMessage(address, subject, textBody, htmlContent)
 }
 
-func (m *Mailer) SendAlreadySigned(address, _ string) error {
-	return m.sendMessage(address, "Already signed", "You have already signed this petition.",
-		`<p style="font-size:16px;color:#333;line-height:1.5;">You have already signed this petition.</p>`)
+func (m *Mailer) SendAlreadySigned(address, locale string) error {
+	var sub, text, html string
+	if m.renderer != nil {
+		sub = m.renderer(locale, "email.already_signed.subject")
+		text = m.renderer(locale, "email.already_signed.body.text")
+		html = m.renderer(locale, "email.already_signed.body.html")
+	} else {
+		sub = "Already signed"
+		text = "You have already signed this petition."
+		html = `<p style="font-size:16px;color:#333;line-height:1.5;">You have already signed this petition.</p>`
+	}
+	return m.sendMessage(address, sub, text, html)
 }
 
-func (m *Mailer) SendAlreadyOnFile(address, _ string) error {
-	return m.sendMessage(address, "Signature already on file", "Your signature is already on file.",
-		`<p style="font-size:16px;color:#333;line-height:1.5;">Your signature is already on file.</p>`)
+func (m *Mailer) SendAlreadyOnFile(address, locale string) error {
+	var sub, text, html string
+	if m.renderer != nil {
+		sub = m.renderer(locale, "email.already_on_file.subject")
+		text = m.renderer(locale, "email.already_on_file.body.text")
+		html = m.renderer(locale, "email.already_on_file.body.html")
+	} else {
+		sub = "Signature already on file"
+		text = "Your signature is already on file."
+		html = `<p style="font-size:16px;color:#333;line-height:1.5;">Your signature is already on file.</p>`
+	}
+	return m.sendMessage(address, sub, text, html)
 }
 
 func (m *Mailer) sendMessage(address, subject, textBody, htmlContent string) error {
