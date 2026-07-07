@@ -140,9 +140,9 @@ func htmlWrapper(content string) string {
 }
 
 // localePrefix is prepended to every link this mailer builds. The public
-// site now requires a locale path prefix (ADR-0022); the supporter's actual
-// browsing locale isn't captured yet (that's issue #116), so every email
-// link falls back to English, same as an unknown locale would.
+// site requires a locale path prefix (ADR-0022). The locale is captured
+// at sign time (issue #116) and plumbed into the mailer, but locale-aware
+// link generation is not yet implemented — all links fall back to English.
 const localePrefix = "/en"
 
 func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken, _ string) error {
