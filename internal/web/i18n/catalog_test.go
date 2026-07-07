@@ -93,17 +93,16 @@ func TestLoc_T_pluralAndInterpolation(t *testing.T) {
 	}
 }
 
-func TestLoc_T_frenchPluralRule_zeroAndOneAreSingular(t *testing.T) {
-	// French CLDR: one = n <= 1, other = n > 1
+func TestLoc_T_frenchPlural(t *testing.T) {
 	loc := NewCatalog().NewLoc("fr")
-	if got := loc.T("count.bare", "count", 0); !strings.Contains(got, "personne a signé") {
-		t.Errorf("count.bare(0) = %q, want singular form 'personne a signé'", got)
+	if got, want := loc.T("count.bare", "count", 0), "0 personne a signé"; got != want {
+		t.Errorf("count.bare(0) = %q, want %q", got, want)
 	}
-	if got := loc.T("count.bare", "count", 1); !strings.Contains(got, "personne a signé") {
-		t.Errorf("count.bare(1) = %q, want singular form 'personne a signé'", got)
+	if got, want := loc.T("count.bare", "count", 1), "1 personne a signé"; got != want {
+		t.Errorf("count.bare(1) = %q, want %q", got, want)
 	}
-	if got := loc.T("count.bare", "count", 2); !strings.Contains(got, "personnes ont signé") {
-		t.Errorf("count.bare(2) = %q, want plural form 'personnes ont signé'", got)
+	if got, want := loc.T("count.bare", "count", 2), "2 personnes ont signé"; got != want {
+		t.Errorf("count.bare(2) = %q, want %q", got, want)
 	}
 }
 
