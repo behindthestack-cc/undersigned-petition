@@ -14,6 +14,7 @@ import (
 	"petition/internal/service"
 	"petition/internal/store"
 	"petition/internal/web"
+	"petition/internal/web/i18n"
 	"petition/internal/worker"
 )
 
@@ -72,7 +73,12 @@ func main() {
 
 	siteURL := os.Getenv("SITE_URL")
 
-	mailerImpl, err := mailer.Select(siteURL)
+	cat := i18n.NewCatalog()
+	emailRenderer := func(locale, key string, data ...any) string {
+		return cat.NewLoc(locale).T(key, data...)
+	}
+
+	mailerImpl, err := mailer.Select(siteURL, emailRenderer)
 	if err != nil {
 		log.Fatalf("mailer: %v", err)
 	}

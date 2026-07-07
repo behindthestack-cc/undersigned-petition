@@ -265,3 +265,24 @@ admin.purge.error_wrong_phrase: "Bestätigungsphrase stimmt nicht überein. Es w
 admin.bypass.banner: "⚠ VERIFIZIERUNGSUMGEHUNG IST AKTIV — neue Unterschriften werden ohne E-Mail-Bestätigung bestätigt ⚠"
 
 admin.locale.switch: "Sprache:"
+
+# Email copy — German. See ADR-0022 / ADR-0023.
+email.confirmation.subject: "Bestätigen Sie Ihre Unterschrift"
+email.confirmation.body.text: |-
+  Bitte bestätigen Sie Ihre Unterschrift, indem Sie auf diesen Link klicken:
+  {{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}
+
+  Um Ihre Unterschrift zurückzuziehen, klicken Sie auf diesen Link:
+  {{.SiteURL}}{{.LocalePrefix}}/withdraw?token={{.WithdrawalToken}}
+email.confirmation.body.html: |-
+  <p style="font-size:16px;color:#333;line-height:1.5;">Bitte bestätigen Sie Ihre Unterschrift, indem Sie auf die Schaltfläche unten klicken.</p>
+  <div style="text-align:center;margin:24px 0;">
+  <a href="{{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}" style="display:inline-block;background:#bfd7ff;color:#000;padding:12px 32px;text-decoration:none;border-radius:4px;font-size:16px;font-weight:bold;">Unterschrift bestätigen</a>
+  </div>
+  <p style="font-size:14px;color:#666;">Um Ihre Unterschrift zurückzuziehen, <a href="{{.SiteURL}}{{.LocalePrefix}}/withdraw?token={{.WithdrawalToken}}" style="color:#1f2937;">hier klicken</a>.</p>
+email.already_signed.subject: "Bereits unterschrieben"
+email.already_signed.body.text: "Sie haben diese Petition bereits unterschrieben."
+email.already_signed.body.html: "<p style=\"font-size:16px;color:#333;line-height:1.5;\">Sie haben diese Petition bereits unterschrieben.</p>"
+email.already_on_file.subject: "Unterschrift bereits vorhanden"
+email.already_on_file.body.text: "Ihre Unterschrift ist bereits vorhanden."
+email.already_on_file.body.html: "<p style=\"font-size:16px;color:#333;line-height:1.5;\">Ihre Unterschrift ist bereits vorhanden.</p>"

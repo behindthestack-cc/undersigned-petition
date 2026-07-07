@@ -2,6 +2,7 @@ package mailer
 
 import (
 	"errors"
+	"fmt"
 	"net/smtp"
 	"os"
 	"strings"
@@ -39,7 +40,7 @@ func failSendFunc(_ string, _ smtp.Auth, _ string, _ []string, _ []byte) error {
 
 func TestSelect_zeroOfFive_returnsLogMailer(t *testing.T) {
 	clearEnv(t, smtpEnvKeys()...)
-	m, err := Select("http://example.com")
+	m, err := Select("http://example.com", nil)
 	if err != nil {
 		t.Fatalf("expected nil error, got: %v", err)
 	}
@@ -51,7 +52,7 @@ func TestSelect_zeroOfFive_returnsLogMailer(t *testing.T) {
 func TestSelect_fiveOfFive_valid_returnsSMTPMailer(t *testing.T) {
 	setValidSMTPEnv(t)
 	t.Cleanup(restoreEnv(t))
-	m, err := Select("http://example.com")
+	m, err := Select("http://example.com", nil)
 	if err != nil {
 		t.Fatalf("expected nil error, got: %v", err)
 	}
@@ -73,7 +74,7 @@ func TestSelect_partialConfig_errors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.setup()
 			t.Cleanup(restoreEnv(t))
-			_, err := Select("http://example.com")
+			_, err := Select("http://example.com", nil)
 			if err == nil {
 				t.Fatal("expected error, got nil")
 			}
@@ -88,7 +89,7 @@ func TestSelect_badPort_errors(t *testing.T) {
 	setValidSMTPEnv(t)
 	t.Cleanup(restoreEnv(t))
 	os.Setenv("SMTP_PORT", "not-a-number")
-	_, err := Select("http://example.com")
+	_, err := Select("http://example.com", nil)
 	if err == nil {
 		t.Fatal("expected error for unparseable port")
 	}
@@ -98,7 +99,7 @@ func TestSelect_port465_errors(t *testing.T) {
 	setValidSMTPEnv(t)
 	t.Cleanup(restoreEnv(t))
 	os.Setenv("SMTP_PORT", "465")
-	_, err := Select("http://example.com")
+	_, err := Select("http://example.com", nil)
 	if err == nil {
 		t.Fatal("expected error for port 465")
 	}
@@ -110,7 +111,7 @@ func TestSelect_port465_errors(t *testing.T) {
 func TestSelect_smtpWithEmptySiteURL_errors(t *testing.T) {
 	setValidSMTPEnv(t)
 	t.Cleanup(restoreEnv(t))
-	_, err := Select("")
+	_, err := Select("", nil)
 	if err == nil {
 		t.Fatal("expected error for empty SITE_URL")
 	}
@@ -367,6 +368,126 @@ func TestMailer_multipartAlternative_containsBothParts(t *testing.T) {
 	}
 }
 
+// ---------- Locale-aware rendering ----------
+
+// testRenderer returns hardcoded English for every email.* key, used to verify
+// the mailer calls through the renderer when one is set.
+func testRenderer(_ string, key string, data ...any) string {
+	msgs := map[string]string{
+		"email.confirmation.subject":    "Confirm your signature",
+		"email.confirmation.body.text":  "Please confirm: {{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}",
+		"email.confirmation.body.html":  "<a href=\"{{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}\">confirm</a>",
+		"email.already_signed.subject":  "Already signed",
+		"email.already_signed.body.text": "You have already signed.",
+		"email.already_signed.body.html": "<p>Already signed</p>",
+		"email.already_on_file.subject":  "Already on file",
+		"email.already_on_file.body.text": "Already on file.",
+		"email.already_on_file.body.html": "<p>Already on file</p>",
+	}
+	msg, ok := msgs[key]
+	if !ok {
+		return "[missing:" + key + "]"
+	}
+	if len(data) > 0 {
+		tmplData := make(map[string]any, len(data)/2)
+		for i := 0; i < len(data); i += 2 {
+			if k, ok := data[i].(string); ok {
+				tmplData[k] = data[i+1]
+			}
+		}
+		return simpleRender(msg, tmplData)
+	}
+	return msg
+}
+
+// simpleRender replaces {{.Key}} placeholders with values from data.
+func simpleRender(tmpl string, data map[string]any) string {
+	result := tmpl
+	for k, v := range data {
+		result = strings.ReplaceAll(result, "{{."+k+"}}", fmt.Sprint(v))
+	}
+	return result
+}
+
+func TestMailer_SendConfirmation_localePrefixInLinks(t *testing.T) {
+	cases := []struct {
+		locale string
+		want   string
+	}{
+		{locale: "en", want: "/en/confirm?token="},
+		{locale: "de", want: "/de/confirm?token="},
+		{locale: "fr", want: "/fr/confirm?token="},
+	}
+	for _, c := range cases {
+		t.Run(c.locale, func(t *testing.T) {
+			var captured []captureSend
+			m := &Mailer{
+				config:   Config{Host: "s.example.com", Port: 587, From: "f@e.com", SiteURL: "https://p.org"},
+				sendFunc: captureSendFunc(&captured),
+			}
+			m.SendConfirmation("a@b.com", "tok", "wd", c.locale)
+			msg := string(captured[0].Msg)
+			if !strings.Contains(msg, c.want) {
+				t.Errorf("confirmation link with locale %q: want %q in body\ngot: %s", c.locale, c.want, msg)
+			}
+			if !strings.Contains(msg, "/"+c.locale+"/withdraw?token=wd") {
+				t.Errorf("withdraw link with locale %q missing\ngot: %s", c.locale, msg)
+			}
+		})
+	}
+}
+
+func TestMailer_SendConfirmation_rendererUsedWhenSet(t *testing.T) {
+	var captured []captureSend
+	m := &Mailer{
+		config:   Config{Host: "s.example.com", Port: 587, From: "f@e.com", SiteURL: "https://p.org"},
+		sendFunc: captureSendFunc(&captured),
+		renderer: testRenderer,
+	}
+
+	m.SendConfirmation("a@b.com", "tok", "wd", "de")
+	msg := string(captured[0].Msg)
+
+	if !strings.Contains(msg, "Subject: Confirm your signature") {
+		t.Errorf("subject should come from renderer, got: %s", msg)
+	}
+	if !strings.Contains(msg, "/de/confirm?token=tok") {
+		t.Errorf("link should use de prefix, got: %s", msg)
+	}
+}
+
+func TestMailer_SendAlreadySigned_rendererUsedWhenSet(t *testing.T) {
+	var captured []captureSend
+	m := &Mailer{
+		config:   Config{Host: "s.example.com", Port: 587, From: "f@e.com"},
+		sendFunc: captureSendFunc(&captured),
+		renderer: testRenderer,
+	}
+
+	m.SendAlreadySigned("a@b.com", "fr")
+	msg := string(captured[0].Msg)
+
+	if !strings.Contains(msg, "Subject: Already signed") {
+		t.Errorf("subject should come from renderer, got: %s", msg)
+	}
+}
+
+func TestMailer_SendAlreadyOnFile_rendererUsedWhenSet(t *testing.T) {
+	var captured []captureSend
+	m := &Mailer{
+		config:   Config{Host: "s.example.com", Port: 587, From: "f@e.com"},
+		sendFunc: captureSendFunc(&captured),
+		renderer: testRenderer,
+	}
+
+	m.SendAlreadyOnFile("a@b.com", "de")
+	msg := string(captured[0].Msg)
+
+	if !strings.Contains(msg, "Subject: Already on file") {
+		t.Errorf("subject should come from renderer, got: %s", msg)
+	}
+}
+
 // ---------- Helpers ----------
 
 func smtpEnvKeys() []string {
@@ -414,7 +535,7 @@ func TestSelect_partialWithMissingKeys(t *testing.T) {
 	os.Setenv("SMTP_USERNAME", "user")
 	t.Cleanup(restoreEnv(t))
 
-	_, err := Select("http://example.com")
+	_, err := Select("http://example.com", nil)
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -434,7 +555,7 @@ func TestSelect_withOptionalEnv(t *testing.T) {
 	os.Setenv("SMTP_REPLY_TO", "reply@example.com")
 	t.Cleanup(restoreEnv(t))
 
-	m, err := Select("https://example.com")
+	m, err := Select("https://example.com", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -458,7 +579,7 @@ func TestSelect_allEnvNoSiteURL(t *testing.T) {
 	os.Setenv("SMTP_REPLY_TO", "test@example.com")
 	t.Cleanup(restoreEnv(t))
 
-	_, err := Select("")
+	_, err := Select("", nil)
 	if err == nil {
 		t.Fatal("expected error for empty SITE_URL")
 	}

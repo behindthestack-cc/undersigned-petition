@@ -266,3 +266,24 @@ admin.purge.error_wrong_phrase: "Confirmation phrase does not match. No data was
 admin.bypass.banner: "⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠"
 
 admin.locale.switch: "Language:"
+
+# Email copy — per-locale transactional mail. ADR-0022 / ADR-0023.
+email.confirmation.subject: "Confirm your signature"
+email.confirmation.body.text: |-
+  Please confirm your signature by clicking this link:
+  {{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}
+
+  To withdraw your signature, click this link:
+  {{.SiteURL}}{{.LocalePrefix}}/withdraw?token={{.WithdrawalToken}}
+email.confirmation.body.html: |-
+  <p style="font-size:16px;color:#333;line-height:1.5;">Please confirm your signature by clicking the button below.</p>
+  <div style="text-align:center;margin:24px 0;">
+  <a href="{{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}" style="display:inline-block;background:#bfd7ff;color:#000;padding:12px 32px;text-decoration:none;border-radius:4px;font-size:16px;font-weight:bold;">Confirm signature</a>
+  </div>
+  <p style="font-size:14px;color:#666;">To withdraw your signature, <a href="{{.SiteURL}}{{.LocalePrefix}}/withdraw?token={{.WithdrawalToken}}" style="color:#1f2937;">click here</a>.</p>
+email.already_signed.subject: "Already signed"
+email.already_signed.body.text: "You have already signed this petition."
+email.already_signed.body.html: "<p style=\"font-size:16px;color:#333;line-height:1.5;\">You have already signed this petition.</p>"
+email.already_on_file.subject: "Signature already on file"
+email.already_on_file.body.text: "Your signature is already on file."
+email.already_on_file.body.html: "<p style=\"font-size:16px;color:#333;line-height:1.5;\">Your signature is already on file.</p>"
