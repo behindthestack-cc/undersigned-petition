@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"petition/internal/mailer"
 	"petition/internal/service"
 	"petition/internal/store"
 	"petition/internal/web"
@@ -63,10 +64,16 @@ func main() {
 	articleSvc := service.NewArticleService(petitionStore, clock)
 	purgeSvc := service.NewPurgeService(petitionStore, clock)
 
-	w := worker.NewEmailWorker(petitionStore, logMailer{}, clock, 5*time.Second)
+	siteURL := os.Getenv("SITE_URL")
+
+	mailerImpl, err := mailer.Select(siteURL)
+	if err != nil {
+		log.Fatalf("mailer: %v", err)
+	}
+
+	w := worker.NewEmailWorker(petitionStore, mailerImpl, clock, 5*time.Second)
 	go w.Run(context.Background())
 
-	siteURL := os.Getenv("SITE_URL")
 	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, csrfKey, clock, web.DefaultRateLimitConfig(), siteURL)
 
 	log.Printf("listening on %s", addr)
@@ -89,21 +96,3 @@ func csrfKeyFromEnv() []byte {
 type wallClock struct{}
 
 func (wallClock) Now() time.Time { return time.Now() }
-
-// logMailer is a placeholder Mailer until the SES implementation is wired up.
-type logMailer struct{}
-
-func (logMailer) SendConfirmation(address, _, _ string) error {
-	log.Printf("MAIL confirmation → %s (SES not configured)", address)
-	return nil
-}
-
-func (logMailer) SendAlreadySigned(address string) error {
-	log.Printf("MAIL already_signed → %s (SES not configured)", address)
-	return nil
-}
-
-func (logMailer) SendAlreadyOnFile(address string) error {
-	log.Printf("MAIL already_on_file → %s (SES not configured)", address)
-	return nil
-}
