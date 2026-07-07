@@ -21,16 +21,38 @@ func (h *Handler) handleRobots(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n", h.siteURL)
 }
 
+type sitemapLink struct {
+	Rel      string `xml:"rel,attr"`
+	HrefLang string `xml:"hreflang,attr"`
+	Href     string `xml:"href,attr"`
+}
+
 type sitemapLoc struct {
-	Loc        string `xml:"loc"`
-	ChangeFreq string `xml:"changefreq,omitempty"`
-	Priority   string `xml:"priority,omitempty"`
+	Loc        string        `xml:"loc"`
+	ChangeFreq string        `xml:"changefreq,omitempty"`
+	Priority   string        `xml:"priority,omitempty"`
+	Links      []sitemapLink `xml:"http://www.w3.org/1999/xhtml link"`
 }
 
 type sitemapURLSet struct {
 	XMLName xml.Name     `xml:"urlset"`
 	XMLNS   string       `xml:"xmlns,attr"`
+	XHTMLNS string       `xml:"xmlns:xhtml,attr"`
 	URLs    []sitemapLoc `xml:"url"`
+}
+
+// pageRoute holds a relative path and its sitemap hints.
+type pageRoute struct {
+	Path       string
+	ChangeFreq string
+	Priority   string
+}
+
+var sitemapPageRoutes = []pageRoute{
+	{"/", "daily", "1.0"},
+	{"/news", "weekly", "0.8"},
+	{"/privacy", "monthly", "0.4"},
+	{"/contact", "monthly", "0.4"},
 }
 
 func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
@@ -40,27 +62,44 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// URLs are prefixed with the default locale for now — the full per-locale
-	// sitemap (one <url> per locale with hreflang annotations) lands in
-	// ADR-0022's SEO follow-up once German and French exist to list.
-	prefix := "/" + i18n.DefaultLocale().Code
-	locs := []sitemapLoc{
-		{Loc: h.siteURL + prefix + "/", ChangeFreq: "daily", Priority: "1.0"},
-		{Loc: h.siteURL + prefix + "/news", ChangeFreq: "weekly", Priority: "0.8"},
-	}
+	routes := make([]pageRoute, len(sitemapPageRoutes), len(sitemapPageRoutes)+len(articles))
+	copy(routes, sitemapPageRoutes)
 	for _, a := range articles {
 		if a.Slug != "" {
-			locs = append(locs, sitemapLoc{
-				Loc:        h.siteURL + prefix + "/news/" + a.Slug,
-				ChangeFreq: "monthly",
-				Priority:   "0.6",
+			routes = append(routes, pageRoute{"/news/" + a.Slug, "monthly", "0.6"})
+		}
+	}
+
+	var urls []sitemapLoc
+	for _, r := range routes {
+		for _, loc := range i18n.Registry {
+			fullURL := h.siteURL + "/" + loc.Code + r.Path
+			var links []sitemapLink
+			for _, alt := range i18n.Registry {
+				links = append(links, sitemapLink{
+					Rel:      "alternate",
+					HrefLang: alt.Code,
+					Href:     h.siteURL + "/" + alt.Code + r.Path,
+				})
+			}
+			links = append(links, sitemapLink{
+				Rel:      "alternate",
+				HrefLang: "x-default",
+				Href:     h.siteURL + "/" + i18n.DefaultLocale().Code + r.Path,
+			})
+			urls = append(urls, sitemapLoc{
+				Loc:        fullURL,
+				ChangeFreq: r.ChangeFreq,
+				Priority:   r.Priority,
+				Links:      links,
 			})
 		}
 	}
 
 	urlset := sitemapURLSet{
-		XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9",
-		URLs:  locs,
+		XMLNS:   "http://www.sitemaps.org/schemas/sitemap/0.9",
+		XHTMLNS: "http://www.w3.org/1999/xhtml",
+		URLs:    urls,
 	}
 
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
