@@ -106,7 +106,7 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   A **rejected** Signature stays **frozen** (see **Rejected**): Un-reject only, no Publish button.
   A single-publish request that still reaches the guard (only possible by circumventing the grayed
   UI) gets **one clear error**; **Bulk Actions** publish is lenient instead — it **skips**
-  ineligible rows, publishes the rest, and **reports** published/skipped counts. See ADR-0020.
+  ineligible rows, publishes the rest, and **reports** published/skipped counts. See ADR-0021.
 - **Bulk Actions** — publish/unpublish and reject/un-reject across a selection. Each row's change
   is written as its own audit-log entry. Bulk publish skips rows that fail **Publishability** and
   reports the published/skipped tally rather than failing the whole batch.
@@ -292,7 +292,7 @@ projection type (Email can't leak to the public list) · 0014 email-kind vocabul
 (refines 0008: styling moves into templates as Tailwind utilities; tokens in `@theme`;
 buttons/badges/`.article-body` stay) · 0016 boosted public navigation · 0017 rejection is a
 separate axis from status · 0018 admin decorator parses multipart · 0019 staged Article content
-(Working Copy vs Published Copy; commit-on-every-action) · 0020 Publishability is one shared
+(Working Copy vs Published Copy; commit-on-every-action) · 0021 Publishability is one shared
 predicate (guard + templates), surfaced as a faux-disabled button + reason, not a doomed control ·
 0022 multilingual UI: URL-prefix routing + per-request locale resolution (app strings translate,
 entities deferred; en/de/fr; `/` redirect, 404 bad prefix; admin+email locale) · 0023 UI translation
