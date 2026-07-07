@@ -9,14 +9,14 @@ import (
 
 type adminPetitionData struct {
 	i18n.Loc
-	AdminEmail      string
-	CSRFToken       string
-	BypassActive    bool
-	CurrentBody     string
-	CurrentGoal     *int64
-	PetitionOpen    bool
-	Saved           bool
-	ActiveAdminNav  string
+	AdminEmail     string
+	CSRFToken      string
+	BypassActive   bool
+	CurrentBody    string
+	CurrentGoal    *int64
+	PetitionOpen   bool
+	Saved          bool
+	ActiveAdminNav string
 }
 
 func (h *Handler) registerPetitionAdminRoutes() {

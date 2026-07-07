@@ -22,7 +22,7 @@ type adminArticlesData struct {
 	BypassActive   bool
 	ActiveAdminNav string
 	Articles       []store.Article
-	DefaultLocale string
+	DefaultLocale  string
 }
 
 type adminArticleEditData struct {

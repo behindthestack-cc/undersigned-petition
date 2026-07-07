@@ -10,12 +10,12 @@ import (
 
 type purgePageData struct {
 	i18n.Loc
-	AdminEmail      string
-	CSRFToken       string
-	ConfirmPhrase   string
-	Error           string
-	BypassActive    bool
-	ActiveAdminNav  string
+	AdminEmail     string
+	CSRFToken      string
+	ConfirmPhrase  string
+	Error          string
+	BypassActive   bool
+	ActiveAdminNav string
 }
 
 func (h *Handler) registerPurgeRoutes() {
@@ -42,11 +42,11 @@ func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request, admin
 			csrfToken := h.ensureCSRFCookie(w, r)
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			h.renderTemplate(w, "admin_purge.html", purgePageData{
-				Loc:           loc,
-				AdminEmail:    adminEmail,
-				CSRFToken:     csrfToken,
-				ConfirmPhrase: service.PurgeConfirmPhrase,
-				Error:         loc.T("admin.purge.error_wrong_phrase"),
+				Loc:            loc,
+				AdminEmail:     adminEmail,
+				CSRFToken:      csrfToken,
+				ConfirmPhrase:  service.PurgeConfirmPhrase,
+				Error:          loc.T("admin.purge.error_wrong_phrase"),
 				ActiveAdminNav: "purge",
 			})
 			return

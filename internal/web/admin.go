@@ -5,22 +5,23 @@ import (
 	"net/http"
 	"strings"
 
+	"golang.org/x/text/language"
 	"petition/internal/service"
 	"petition/internal/web/i18n"
-	"golang.org/x/text/language"
 )
 
-const sessionCookieName = "session"
-const adminLocaleCookieName = "admin_locale"
+const (
+	sessionCookieName     = "session"
+	adminLocaleCookieName = "admin_locale"
+)
 
-// adminLoc resolves the admin locale from the request: cookie → Accept-Language → "en".
+// adminLoc resolves the admin locale from the request: cookie → Accept-Language → default.
 func (h *Handler) adminLoc(r *http.Request) i18n.Loc {
 	if c, err := r.Cookie(adminLocaleCookieName); err == nil && c.Value != "" {
 		if _, ok := i18n.Lookup(c.Value); ok {
 			return h.catalog.NewLoc(c.Value)
 		}
 	}
-	// Fall back to Accept-Language header.
 	if accept := r.Header.Get("Accept-Language"); accept != "" {
 		tags, _, err := language.ParseAcceptLanguage(accept)
 		if err == nil && len(tags) > 0 {
@@ -45,10 +46,10 @@ type adminLoginData struct {
 
 type adminDashboardData struct {
 	i18n.Loc
-	AdminEmail      string
-	CSRFToken       string
-	BypassActive    bool
-	ActiveAdminNav  string
+	AdminEmail     string
+	CSRFToken      string
+	BypassActive   bool
+	ActiveAdminNav string
 }
 
 func (h *Handler) registerAdminRoutes() {
