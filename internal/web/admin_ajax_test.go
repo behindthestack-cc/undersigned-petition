@@ -423,6 +423,99 @@ func TestAdmin_signatureList_cards(t *testing.T) {
 	}
 }
 
+// TestAdmin_signatureList_mobileBulkFooter asserts the mobile sticky footer
+// controls render inside bulk-actions-form when cards are present.
+func TestAdmin_signatureList_mobileBulkFooter(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	seedConfirmedSig(t, app, "Alice", "alice@example.com")
+
+	rr := adminGetPage(t, app, "/admin/signatures", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+
+	doc, err := html.Parse(rr.Body)
+	if err != nil {
+		t.Fatalf("html.Parse: %v", err)
+	}
+
+	bulkForm := findElementByID(doc, "bulk-actions-form")
+	if bulkForm == nil {
+		t.Fatal("bulk-actions-form not found in parsed DOM")
+	}
+
+	// Mobile sticky footer: a div with x-show inside the form.
+	footer := findChildNode(bulkForm, func(n *html.Node) bool {
+		return n.Type == html.ElementNode && n.Data == "div" && getAttr(n, "x-show") != ""
+	})
+	if footer == nil {
+		t.Fatal("mobile sticky footer (div[x-show]) not found inside bulk-actions-form")
+	}
+
+	// Footer contains action <select name="action">.
+	actionSelect := findChildNode(footer, func(n *html.Node) bool {
+		return n.Type == html.ElementNode && n.Data == "select" && getAttr(n, "name") == "action"
+	})
+	if actionSelect == nil {
+		t.Error("mobile footer: missing <select name=\"action\">")
+	}
+
+	// Footer contains Apply submit button.
+	applyBtn := findChildNode(footer, func(n *html.Node) bool {
+		return n.Type == html.ElementNode && n.Data == "button" && getAttr(n, "type") == "submit" && nodeContainsText(n, "Apply")
+	})
+	if applyBtn == nil {
+		t.Error("mobile footer: missing Apply submit button")
+	}
+
+	// Footer contains Clear button.
+	clearBtn := findChildNode(footer, func(n *html.Node) bool {
+		return n.Type == html.ElementNode && n.Data == "button" && getAttr(n, "type") == "button" && nodeContainsText(n, "Clear")
+	})
+	if clearBtn == nil {
+		t.Error("mobile footer: missing Clear button")
+	}
+
+	// Footer contains Select-all checkbox and label.
+	selectAllLabel := findChildNode(footer, func(n *html.Node) bool {
+		return n.Type == html.ElementNode && n.Data == "label" && nodeContainsText(n, "Select all")
+	})
+	if selectAllLabel == nil {
+		t.Error("mobile footer: missing Select-all label")
+	}
+
+	// Footer contains "{n} selected" count element (span with x-text).
+	selectedSpan := findChildNode(footer, func(n *html.Node) bool {
+		return n.Type == html.ElementNode && n.Data == "span" && getAttr(n, "x-text") != ""
+	})
+	if selectedSpan == nil {
+		t.Error("mobile footer: missing x-text span for selected count")
+	}
+
+	// No-nested-forms invariant.
+	checkNoNestedForms(t, bulkForm)
+
+	// Each card checkbox has form="bulk-actions-form".
+	tableArea := findElementByID(doc, "sig-table-area")
+	if tableArea == nil {
+		t.Fatal("sig-table-area not found")
+	}
+	cardCbs := findAllElements(tableArea, func(n *html.Node) bool {
+		return n.Type == html.ElementNode && n.Data == "input" && getAttr(n, "type") == "checkbox" && getAttr(n, "name") == "sig_ids"
+	})
+	if len(cardCbs) == 0 {
+		t.Fatal("no sig_ids checkboxes found")
+	}
+	for _, cb := range cardCbs {
+		if getAttr(cb, "form") != "bulk-actions-form" {
+			t.Errorf("checkbox: form=%q, want \"bulk-actions-form\"", getAttr(cb, "form"))
+		}
+	}
+}
+
 // nodeContainsText returns true if n or any descendant contains text matching substr.
 func nodeContainsText(n *html.Node, substr string) bool {
 	if n.Type == html.TextNode && strings.Contains(n.Data, substr) {

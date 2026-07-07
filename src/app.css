@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @source "../internal/web/templates";
 
+/* Prevent Alpine FOUC — hidden until JS initialises. */
+[x-cloak] { display: none !important; }
+
 /* ─────────────────────────────────────────────────────────────────────────────
    Design system — minimal, compact admin + roomy public.
    Tailwind v4 drives this project. Utility classes come from @import "tailwindcss"
