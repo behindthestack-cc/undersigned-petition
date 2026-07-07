@@ -45,30 +45,32 @@ type newsArticleView struct {
 
 type publicNewsData struct {
 	i18n.Loc
-	AdminEmail   string
-	AdminPage    bool
-	ActiveNav    string
-	Articles     []newsArticleView
-	Total        int
-	Page         int
-	PrevPage     int
-	NextPage     int
-	TotalPages   int
-	SiteURL      string
-	BypassActive bool
+	AdminEmail    string
+	AdminPage     bool
+	ActiveNav     string
+	Articles      []newsArticleView
+	Total         int
+	Page          int
+	PrevPage      int
+	NextPage      int
+	TotalPages    int
+	SiteURL       string
+	BypassActive  bool
+	CanonicalPath string
 }
 
 type publicArticleData struct {
 	i18n.Loc
-	AdminEmail      string
-	AdminPage       bool
-	ActiveNav       string
-	Article         *store.Article
-	Body            template.HTML
-	SiteURL         string
-	MetaDescription string
-	BypassActive    bool
-	ShowUpdatedDate bool
+	AdminEmail       string
+	AdminPage        bool
+	ActiveNav        string
+	Article          *store.Article
+	Body             template.HTML
+	SiteURL          string
+	MetaDescription  string
+	BypassActive     bool
+	ShowUpdatedDate  bool
+	CanonicalPath    string
 }
 
 func (h *Handler) registerArticleRoutes() {
@@ -350,15 +352,16 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := publicNewsData{
-		Loc:        h.loc(r),
-		ActiveNav:  "news",
-		Articles:   views,
-		Total:      total,
-		Page:       pg.Page,
-		PrevPage:   pg.PrevPage,
-		NextPage:   pg.NextPage,
-		TotalPages: pg.TotalPages,
-		SiteURL:    h.siteURL,
+		Loc:           h.loc(r),
+		ActiveNav:     "news",
+		Articles:      views,
+		Total:         total,
+		Page:          pg.Page,
+		PrevPage:      pg.PrevPage,
+		NextPage:      pg.NextPage,
+		TotalPages:    pg.TotalPages,
+		SiteURL:       h.siteURL,
+		CanonicalPath: "/news",
 	}
 	h.renderBoostedOrFull(w, r, "public_news.html", data)
 }
@@ -386,6 +389,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		SiteURL:         h.siteURL,
 		MetaDescription: truncateStr(stripHTMLTags(a.Body), 160),
 		ShowUpdatedDate: a.ShowUpdatedDate(),
+		CanonicalPath:   "/news/" + slug,
 	})
 }
 

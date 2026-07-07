@@ -9,13 +9,15 @@ import (
 
 type withdrawPageData struct {
 	i18n.Loc
-	AdminEmail   string
-	AdminPage    bool
-	ActiveNav    string
-	Outcome      string // "confirm", "success", "already", "invalid"
-	Token        string
-	CSRFToken    string
-	BypassActive bool
+	AdminEmail    string
+	AdminPage     bool
+	ActiveNav     string
+	Outcome       string // "confirm", "success", "already", "invalid"
+	Token         string
+	CSRFToken     string
+	BypassActive  bool
+	SiteURL       string
+	CanonicalPath string
 }
 
 func (h *Handler) registerWithdrawRoutes() {
@@ -28,10 +30,10 @@ func (h *Handler) withdrawPage(w http.ResponseWriter, r *http.Request) {
 	csrfToken := h.ensureCSRFCookie(w, r)
 	loc := h.loc(r)
 	if token == "" {
-		h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "invalid", CSRFToken: csrfToken})
+		h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "invalid", CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/withdraw"})
 		return
 	}
-	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "confirm", Token: token, CSRFToken: csrfToken})
+	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "confirm", Token: token, CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/withdraw"})
 }
 
 func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
@@ -53,5 +55,5 @@ func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	default:
 		outcomeStr = "invalid"
 	}
-	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: h.loc(r), Outcome: outcomeStr, CSRFToken: csrfToken})
+	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: h.loc(r), Outcome: outcomeStr, CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/withdraw"})
 }

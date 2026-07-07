@@ -72,12 +72,14 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 
 type privacyPageData struct {
 	i18n.Loc
-	AdminEmail   string
-	AdminPage    bool
-	ActiveNav    string
-	BypassActive bool
+	AdminEmail    string
+	AdminPage     bool
+	ActiveNav     string
+	BypassActive  bool
+	SiteURL       string
+	CanonicalPath string
 }
 
 func (h *Handler) handlePrivacy(w http.ResponseWriter, r *http.Request) {
-	h.renderTemplate(w, "privacy.html", privacyPageData{Loc: h.loc(r)})
+	h.renderTemplate(w, "privacy.html", privacyPageData{Loc: h.loc(r), SiteURL: h.siteURL, CanonicalPath: "/privacy"})
 }

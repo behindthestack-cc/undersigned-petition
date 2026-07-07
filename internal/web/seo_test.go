@@ -178,3 +178,236 @@ func TestSEO_robotsTxt(t *testing.T) {
 		}
 	}
 }
+
+func TestSEO_hreflangClusterOnEnglishPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /en/: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	for _, want := range []string{
+		`hreflang="en"`,
+		`hreflang="de"`,
+		`hreflang="fr"`,
+		`hreflang="x-default"`,
+		`href="/en/"`,
+		`href="/de/"`,
+		`href="/fr/"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("English petition page missing %q", want)
+		}
+	}
+}
+
+func TestSEO_hreflangClusterOnGermanPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/de/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /de/: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	for _, want := range []string{
+		`hreflang="en"`,
+		`hreflang="de"`,
+		`hreflang="fr"`,
+		`hreflang="x-default"`,
+		`href="/en/"`,
+		`href="/de/"`,
+		`href="/fr/"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("German petition page missing %q", want)
+		}
+	}
+}
+
+func TestSEO_hreflangClusterOnFrenchPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/fr/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /fr/: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	for _, want := range []string{
+		`hreflang="en"`,
+		`hreflang="de"`,
+		`hreflang="fr"`,
+		`hreflang="x-default"`,
+		`href="/en/"`,
+		`href="/de/"`,
+		`href="/fr/"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("French petition page missing %q", want)
+		}
+	}
+}
+
+func TestSEO_xDefaultPointsToEnglish(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/en/news", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /en/news: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	if !strings.Contains(body, `hreflang="x-default" href="/en/news"`) {
+		t.Errorf("x-default should point at English URL\ngot: %s", body)
+	}
+}
+
+func TestSEO_selfReferentialCanonical(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	cases := []struct {
+		path     string
+		wantHref string
+	}{
+		{"/en/", `href="/en/"`},
+		{"/de/", `href="/de/"`},
+		{"/fr/", `href="/fr/"`},
+		{"/en/news", `href="/en/news"`},
+		{"/de/privacy", `href="/de/privacy"`},
+		{"/fr/contact", `href="/fr/contact"`},
+	}
+
+	for _, c := range cases {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, c.path, nil)
+		app.Handler.ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("GET %s: status = %d, want 200", c.path, rr.Code)
+		}
+		if !strings.Contains(rr.Body.String(), c.wantHref) {
+			t.Errorf("GET %s: canonical missing %q\ngot: %s", c.path, c.wantHref, rr.Body.String())
+		}
+	}
+}
+
+func TestSEO_ogLocaleOnEnglishPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /en/: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	if !strings.Contains(body, `og:locale" content="en_US`) {
+		t.Errorf("English page missing og:locale en_US\ngot: %s", body)
+	}
+	for _, want := range []string{`de_DE`, `fr_FR`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("English page missing og:locale:alternate %q", want)
+		}
+	}
+}
+
+func TestSEO_ogLocaleOnGermanPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/de/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /de/: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	if !strings.Contains(body, `og:locale" content="de_DE`) {
+		t.Errorf("German page missing og:locale de_DE\ngot: %s", body)
+	}
+	for _, want := range []string{`en_US`, `fr_FR`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("German page missing og:locale:alternate %q", want)
+		}
+	}
+}
+
+func TestSEO_ogLocaleOnFrenchPage(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/fr/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /fr/: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	if !strings.Contains(body, `og:locale" content="fr_FR`) {
+		t.Errorf("French page missing og:locale fr_FR\ngot: %s", body)
+	}
+	for _, want := range []string{`en_US`, `de_DE`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("French page missing og:locale:alternate %q", want)
+		}
+	}
+}
+
+func TestSEO_newsIndexHasHreflangAndCanonical(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	for _, lang := range []string{"en", "de", "fr"} {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/"+lang+"/news", nil)
+		app.Handler.ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("GET /%s/news: status = %d, want 200", lang, rr.Code)
+		}
+		body := rr.Body.String()
+
+		if !strings.Contains(body, `rel="canonical"`) {
+			t.Errorf("/%s/news: missing canonical", lang)
+		}
+		if !strings.Contains(body, `hreflang="en"`) {
+			t.Errorf("/%s/news: missing hreflang", lang)
+		}
+	}
+}
+
+func TestSEO_adminPageNoSEOTags(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/admin/login", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/login: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	if strings.Contains(body, `hreflang=`) {
+		t.Errorf("admin page should not have hreflang tags")
+	}
+	if strings.Contains(body, `rel="canonical"`) {
+		t.Errorf("admin page should not have canonical tag")
+	}
+}

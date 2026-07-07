@@ -3,7 +3,10 @@
 // reach it. See ADR-0022 (routing) and ADR-0023 (mechanism).
 package i18n
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Locale is one entry in the locale registry — a supported UI language and
 // its path prefix.
@@ -33,6 +36,21 @@ func Lookup(code string) (Locale, bool) {
 		}
 	}
 	return Locale{}, false
+}
+
+// OGLocale returns the OpenGraph locale value for a BCP-47 language code
+// (e.g. "en" → "en_US", "de" → "de_DE", "fr" → "fr_FR").
+func OGLocale(code string) string {
+	switch code {
+	case "en":
+		return "en_US"
+	case "de":
+		return "de_DE"
+	case "fr":
+		return "fr_FR"
+	default:
+		return code + "_" + strings.ToUpper(code)
+	}
 }
 
 // DefaultLocale returns the registry's default locale. Panics if the
