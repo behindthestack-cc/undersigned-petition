@@ -287,6 +287,86 @@ func TestMailer_ReplyTo(t *testing.T) {
 	}
 }
 
+// ---------- Multipart / alternative ----------
+
+func TestMailer_multipartAlternative_containsBothParts(t *testing.T) {
+	tests := []struct {
+		name   string
+		bodyFn func(m *Mailer) error
+		wantCT string // expected CTA button href substring (empty if none expected)
+	}{
+		{
+			name: "confirmation",
+			bodyFn: func(m *Mailer) error {
+				return m.SendConfirmation("a@b.com", "tok1", "tok2")
+			},
+			wantCT: "Confirm signature",
+		},
+		{
+			name: "already_signed",
+			bodyFn: func(m *Mailer) error {
+				return m.SendAlreadySigned("a@b.com")
+			},
+		},
+		{
+			name: "already_on_file",
+			bodyFn: func(m *Mailer) error {
+				return m.SendAlreadyOnFile("a@b.com")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var captured []captureSend
+			m := &Mailer{
+				config:   Config{Host: "s.example.com", Port: 587, From: "f@e.com", SiteURL: "https://p.org"},
+				sendFunc: captureSendFunc(&captured),
+			}
+
+			if err := tt.bodyFn(m); err != nil {
+				t.Fatalf("send error: %v", err)
+			}
+
+			msg := string(captured[0].Msg)
+
+			if !strings.Contains(msg, "Content-Type: multipart/alternative;") {
+				t.Error("message is not multipart/alternative")
+			}
+			if !strings.Contains(msg, "Content-Type: text/plain; charset=\"UTF-8\"") {
+				t.Error("missing text/plain part")
+			}
+			if !strings.Contains(msg, "Content-Type: text/html; charset=\"UTF-8\"") {
+				t.Error("missing text/html part")
+			}
+			if !strings.Contains(msg, "<!DOCTYPE html>") {
+				t.Error("HTML part missing DOCTYPE")
+			}
+			if !strings.Contains(msg, "</html>") {
+				t.Error("HTML part missing closing html tag")
+			}
+			if !strings.Contains(msg, "Petition") {
+				t.Error("HTML part missing wordmark/header")
+			}
+			if !strings.Contains(msg, "MIME-Version: 1.0") {
+				t.Error("missing MIME-Version header")
+			}
+
+			if tt.name == "confirmation" {
+				if !strings.Contains(msg, "/confirm?token=tok1") {
+					t.Error("text/HTML parts missing confirm URL")
+				}
+				if !strings.Contains(msg, "/withdraw?token=tok2") {
+					t.Error("text/HTML parts missing withdraw URL")
+				}
+				if !strings.Contains(msg, tt.wantCT) {
+					t.Errorf("HTML part missing CTA button: %q", tt.wantCT)
+				}
+			}
+		})
+	}
+}
+
 // ---------- Helpers ----------
 
 func smtpEnvKeys() []string {
