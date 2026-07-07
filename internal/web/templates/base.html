@@ -37,12 +37,10 @@
         <form method="POST" action="/admin/locale" class="flex items-center gap-1 m-0">
           <span class="text-neutral-500">{{$.T "admin.locale.switch"}}</span>
           <select name="lang" onchange="this.form.submit()" class="bg-[#222] text-white text-xs border border-neutral-600 rounded px-1 py-0.5 focus:outline-none">
-            <option value="en"{{if eq $.Lang "en"}} selected{{end}}>English</option>
-            <option value="de"{{if eq $.Lang "de"}} selected{{end}}>Deutsch</option>
-            <option value="fr"{{if eq $.Lang "fr"}} selected{{end}}>Français</option>
-          </select>
-        </form>
-        <span>{{.AdminEmail}}</span>
+          {{range $loc := allLocales}}<option value="{{$loc.Code}}"{{if eq $.Lang $loc.Code}} selected{{end}}>{{$loc.Endonym}}</option>{{end}}
+        </select>
+      </form>
+      <span>{{.AdminEmail}}</span>
         <form method="POST" action="/admin/logout" class="m-0">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <button type="submit" class="btn-logout">{{$.T "admin.nav.log_out"}}</button>
@@ -78,9 +76,7 @@
       <form method="POST" action="/admin/locale" class="px-6 mt-6 flex items-center gap-1 m-0">
         <span class="text-xs text-neutral-500">{{$.T "admin.locale.switch"}}</span>
         <select name="lang" onchange="this.form.submit()" class="bg-[#222] text-white text-xs border border-neutral-600 rounded px-1 py-0.5 focus:outline-none">
-          <option value="en"{{if eq $.Lang "en"}} selected{{end}}>English</option>
-          <option value="de"{{if eq $.Lang "de"}} selected{{end}}>Deutsch</option>
-          <option value="fr"{{if eq $.Lang "fr"}} selected{{end}}>Français</option>
+          {{range $loc := allLocales}}<option value="{{$loc.Code}}"{{if eq $.Lang $loc.Code}} selected{{end}}>{{$loc.Endonym}}</option>{{end}}
         </select>
       </form>
       <div class="px-6 mt-6 text-xs text-neutral-500">{{.AdminEmail}}</div>
