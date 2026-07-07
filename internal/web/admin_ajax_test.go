@@ -76,29 +76,20 @@ func TestAdminAJAX_signatureList_noNestedForms(t *testing.T) {
 	for _, f := range allForms {
 		action := getAttr(f, "action")
 		xTarget := getAttr(f, "x-target")
-		if strings.HasSuffix(action, "/publish") {
+		switch {
+		case strings.HasSuffix(action, "/publish"):
 			publishForm = true
-			if !strings.HasPrefix(xTarget, "sig-row-") && !strings.HasPrefix(xTarget, "sig-card-") {
-				t.Errorf("publish form action=%q x-target=%q — expected sig-row- or sig-card- prefix", action, xTarget)
-			}
-		}
-		if strings.HasSuffix(action, "/reject") {
+		case strings.HasSuffix(action, "/reject"):
 			rejectForm = true
-			if !strings.HasPrefix(xTarget, "sig-row-") && !strings.HasPrefix(xTarget, "sig-card-") {
-				t.Errorf("reject form action=%q x-target=%q — expected sig-row- or sig-card- prefix", action, xTarget)
-			}
-		}
-		if strings.HasSuffix(action, "/unreject") {
+		case strings.HasSuffix(action, "/unreject"):
 			unrejectForm = true
-			if !strings.HasPrefix(xTarget, "sig-row-") && !strings.HasPrefix(xTarget, "sig-card-") {
-				t.Errorf("unreject form action=%q x-target=%q — expected sig-row- or sig-card- prefix", action, xTarget)
-			}
-		}
-		if strings.HasSuffix(action, "/unpublish") {
+		case strings.HasSuffix(action, "/unpublish"):
 			unpublishForm = true
-			if !strings.HasPrefix(xTarget, "sig-row-") && !strings.HasPrefix(xTarget, "sig-card-") {
-				t.Errorf("unpublish form action=%q x-target=%q — expected sig-row- or sig-card- prefix", action, xTarget)
-			}
+		default:
+			continue
+		}
+		if !strings.HasPrefix(xTarget, "sig-row-") && !strings.HasPrefix(xTarget, "sig-card-") {
+			t.Errorf("form action=%q x-target=%q — expected sig-row- or sig-card- prefix", action, xTarget)
 		}
 	}
 	if !publishForm {
@@ -422,10 +413,7 @@ func TestAdmin_signatureList_cards(t *testing.T) {
 	checkNoNestedForms(t, bulkForm)
 
 	// Card-specific empty state when no signatures.
-	rrEmpty := adminGetPage(t, app, "/admin/signatures?status=rejected&verification_method=email", cookies)
-	// This filter excludes the rejected signature (it has email verification).
-	// Actually, the rejected Dave was email-verified.  Use a search that matches none.
-	rrEmpty = adminGetPage(t, app, "/admin/signatures?q=__nonexistent__", cookies)
+	rrEmpty := adminGetPage(t, app, "/admin/signatures?q=__nonexistent__", cookies)
 	if rrEmpty.Code != http.StatusOK {
 		t.Fatalf("empty: status = %d, want 200", rrEmpty.Code)
 	}
