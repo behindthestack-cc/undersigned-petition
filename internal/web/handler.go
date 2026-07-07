@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"embed"
 	"encoding/hex"
+	"errors"
 	"html/template"
 	"io/fs"
 	"net/http"
@@ -91,8 +92,11 @@ type Handler struct {
 
 func NewHandler(svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
 	tmpls := make(map[string]*template.Template, len(allPageNames))
+	funcMap := template.FuncMap{
+		"dict": dict,
+	}
 	for _, page := range allPageNames {
-		tmpls[page] = template.Must(template.ParseFS(templateFS, "templates/base.html", "templates/"+page))
+		tmpls[page] = template.Must(template.New("").Funcs(funcMap).ParseFS(templateFS, "templates/base.html", "templates/"+page))
 	}
 
 	staticSub, err := fs.Sub(staticFS, "static")
@@ -556,4 +560,21 @@ func (h *Handler) ensureCSRFCookie(w http.ResponseWriter, r *http.Request) strin
 		HttpOnly: true,
 	})
 	return token
+}
+
+// dict constructs a map from alternating key-value pairs for use in
+// parameterized template calls (e.g. {{template "x" dict "key" "val"}}).
+func dict(values ...interface{}) (map[string]interface{}, error) {
+	if len(values)%2 != 0 {
+		return nil, errors.New("dict requires an even number of arguments")
+	}
+	m := make(map[string]interface{}, len(values)/2)
+	for i := 0; i < len(values); i += 2 {
+		key, ok := values[i].(string)
+		if !ok {
+			return nil, errors.New("dict keys must be strings")
+		}
+		m[key] = values[i+1]
+	}
+	return m, nil
 }

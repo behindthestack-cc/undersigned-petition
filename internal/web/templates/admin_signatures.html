@@ -70,6 +70,31 @@
 </div>
 {{end}}
 
+{{define "sig_action_buttons"}}
+{{if eq .Sig.DisplayStatus "rejected"}}
+<form method="POST" action="/admin/signatures/{{.Sig.ID}}/unreject" x-target="{{.Target}}">
+  <input type="hidden" name="csrf_token" value="{{.Sig.CSRFToken}}">
+  <button type="submit" class="btn">Un-reject</button>
+</form>
+{{else}}
+{{if .Sig.Published}}
+<form method="POST" action="/admin/signatures/{{.Sig.ID}}/unpublish" x-target="{{.Target}}">
+  <input type="hidden" name="csrf_token" value="{{.Sig.CSRFToken}}">
+  <button type="submit" class="btn">Unpublish</button>
+</form>
+{{else if .Sig.PublishConsent}}
+<form method="POST" action="/admin/signatures/{{.Sig.ID}}/publish" x-target="{{.Target}}">
+  <input type="hidden" name="csrf_token" value="{{.Sig.CSRFToken}}">
+  <button type="submit" class="btn-primary">Publish</button>
+</form>
+{{end}}
+<form method="POST" action="/admin/signatures/{{.Sig.ID}}/reject" x-target="{{.Target}}">
+  <input type="hidden" name="csrf_token" value="{{.Sig.CSRFToken}}">
+  <button type="submit" class="btn">Reject</button>
+</form>
+{{end}}
+{{end}}
+
 {{define "sig_row_fragment"}}
 <tr id="sig-row-{{.ID}}">
   <td><input type="checkbox" name="sig_ids" value="{{.ID}}" form="bulk-actions-form"></td>
@@ -82,28 +107,7 @@
   <td>{{if .Published}}yes{{else}}no{{end}}</td>
   <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
   <td class="row-actions">
-    {{if eq .DisplayStatus "rejected"}}
-      <form method="POST" action="/admin/signatures/{{.ID}}/unreject" x-target="sig-row-{{.ID}}">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn">Un-reject</button>
-      </form>
-    {{else}}
-      {{if .Published}}
-        <form method="POST" action="/admin/signatures/{{.ID}}/unpublish" x-target="sig-row-{{.ID}}">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn">Unpublish</button>
-        </form>
-      {{else if .PublishConsent}}
-        <form method="POST" action="/admin/signatures/{{.ID}}/publish" x-target="sig-row-{{.ID}}">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn-primary">Publish</button>
-        </form>
-      {{end}}
-      <form method="POST" action="/admin/signatures/{{.ID}}/reject" x-target="sig-row-{{.ID}}">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn">Reject</button>
-      </form>
-    {{end}}
+    {{template "sig_action_buttons" (dict "Sig" . "Target" (printf "sig-row-%d" .ID))}}
   </td>
 </tr>
 {{end}}
