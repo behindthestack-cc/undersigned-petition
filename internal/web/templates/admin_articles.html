@@ -1,20 +1,20 @@
-{{define "page_title"}}Articles — Admin{{end}}
+{{define "page_title"}}{{$.T "admin.articles.page_title"}}{{end}}
 {{define "content"}}
 <div class="admin-main">
-  <h1 class="admin-page-title">Articles</h1>
-  <p class="mb-3"><a href="/admin/articles/new" class="btn-primary">New Article</a></p>
+  <h1 class="admin-page-title">{{$.T "admin.articles.heading"}}</h1>
+  <p class="mb-3"><a href="/admin/articles/new" class="btn-primary">{{$.T "admin.articles.new"}}</a></p>
 
   {{if .Articles}}
   <div class="sig-table-wrap">
     <table class="sig-table">
       <thead>
         <tr>
-          <th>Title</th>
-          <th>Status</th>
-          <th>Slug</th>
-          <th>Created</th>
-          <th>Actions</th>
-          <th>Changes</th>
+          <th>{{$.T "admin.articles.table_title"}}</th>
+          <th>{{$.T "admin.articles.table_status"}}</th>
+          <th>{{$.T "admin.articles.table_slug"}}</th>
+          <th>{{$.T "admin.articles.table_created"}}</th>
+          <th>{{$.T "admin.articles.table_actions"}}</th>
+          <th>{{$.T "admin.articles.table_changes"}}</th>
         </tr>
       </thead>
       <tbody>
@@ -24,15 +24,15 @@
           <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
           <td>{{if .Slug}}<a href="/{{$.DefaultLocale}}/news/{{.Slug}}">{{.Slug}}</a>{{else}}<span class="text-gray-500">—</span>{{end}}</td>
           <td>{{.CreatedAt.Format "2006-01-02"}}</td>
-          <td><a href="/admin/articles/{{.ID}}/edit">Edit</a></td>
-          <td>{{if .HasUnpublishedChanges}}<span class="badge badge-dirty">Unpublished changes</span>{{end}}</td>
+          <td><a href="/admin/articles/{{.ID}}/edit">{{$.T "admin.articles.edit_link"}}</a></td>
+          <td>{{if .HasUnpublishedChanges}}<span class="badge badge-dirty">{{$.T "admin.articles.unpublished_changes"}}</span>{{end}}</td>
         </tr>
         {{end}}
       </tbody>
     </table>
   </div>
   {{else}}
-  <p class="text-gray-500 text-sm">No articles yet.</p>
+  <p class="text-gray-500 text-sm">{{$.T "admin.articles.none"}}</p>
   {{end}}
 </div>
 {{end}}

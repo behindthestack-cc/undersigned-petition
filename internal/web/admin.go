@@ -3,13 +3,39 @@ package web
 import (
 	"net"
 	"net/http"
+	"strings"
 
 	"petition/internal/service"
+	"petition/internal/web/i18n"
+	"golang.org/x/text/language"
 )
 
 const sessionCookieName = "session"
+const adminLocaleCookieName = "admin_locale"
+
+// adminLoc resolves the admin locale from the request: cookie → Accept-Language → "en".
+func (h *Handler) adminLoc(r *http.Request) i18n.Loc {
+	if c, err := r.Cookie(adminLocaleCookieName); err == nil && c.Value != "" {
+		if _, ok := i18n.Lookup(c.Value); ok {
+			return h.catalog.NewLoc(c.Value)
+		}
+	}
+	// Fall back to Accept-Language header.
+	if accept := r.Header.Get("Accept-Language"); accept != "" {
+		tags, _, err := language.ParseAcceptLanguage(accept)
+		if err == nil && len(tags) > 0 {
+			base := tags[0]
+			code, _, _ := strings.Cut(base.String(), "-")
+			if _, ok := i18n.Lookup(code); ok {
+				return h.catalog.NewLoc(code)
+			}
+		}
+	}
+	return h.catalog.NewLoc(i18n.DefaultLocale().Code)
+}
 
 type adminLoginData struct {
+	i18n.Loc
 	AdminEmail   string
 	AdminPage    bool
 	CSRFToken    string
@@ -18,6 +44,7 @@ type adminLoginData struct {
 }
 
 type adminDashboardData struct {
+	i18n.Loc
 	AdminEmail      string
 	CSRFToken       string
 	BypassActive    bool
@@ -29,14 +56,16 @@ func (h *Handler) registerAdminRoutes() {
 	h.mux.HandleFunc("POST /admin/login", h.adminLoginSubmit)
 	h.mux.HandleFunc("POST /admin/logout", h.adminLogout)
 	h.mux.HandleFunc("GET /admin/", h.adminDashboard)
+	h.mux.HandleFunc("POST /admin/locale", h.adminLocaleSwitch)
 }
 
 func (h *Handler) adminLoginPage(w http.ResponseWriter, r *http.Request) {
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_login.html", adminLoginData{AdminPage: true, CSRFToken: csrfToken})
+	h.renderTemplate(w, "admin_login.html", adminLoginData{Loc: h.adminLoc(r), AdminPage: true, CSRFToken: csrfToken})
 }
 
 func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
+	loc := h.adminLoc(r)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -55,25 +84,25 @@ func (h *Handler) adminLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !h.loginIPLimiter.Allow(ip) {
 		csrfToken := h.ensureCSRFCookie(w, r)
 		w.WriteHeader(http.StatusTooManyRequests)
-		h.renderTemplate(w, "admin_login.html", adminLoginData{AdminPage: true, CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{Loc: loc, AdminPage: true, CSRFToken: csrfToken, Error: loc.T("admin.login.error_too_many")})
 		return
 	}
 	if !h.loginEmailLimiter.Allow(email) {
 		csrfToken := h.ensureCSRFCookie(w, r)
 		w.WriteHeader(http.StatusTooManyRequests)
-		h.renderTemplate(w, "admin_login.html", adminLoginData{AdminPage: true, CSRFToken: csrfToken, Error: "Too many requests. Please try again later."})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{Loc: loc, AdminPage: true, CSRFToken: csrfToken, Error: loc.T("admin.login.error_too_many")})
 		return
 	}
 
 	sessionToken, loginErr := h.admin.Login(email, password, ip)
 	if loginErr != nil {
 		csrfToken := h.ensureCSRFCookie(w, r)
-		msg := "Invalid credentials."
+		msg := loc.T("admin.login.error_invalid")
 		if loginErr == service.ErrThrottled {
-			msg = "Too many failed attempts. Please wait before trying again."
+			msg = loc.T("admin.login.error_throttled")
 		}
 		w.WriteHeader(http.StatusUnauthorized)
-		h.renderTemplate(w, "admin_login.html", adminLoginData{AdminPage: true, CSRFToken: csrfToken, Error: msg})
+		h.renderTemplate(w, "admin_login.html", adminLoginData{Loc: loc, AdminPage: true, CSRFToken: csrfToken, Error: msg})
 		return
 	}
 
@@ -114,13 +143,39 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	loc := h.adminLoc(r)
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_dashboard.html", adminDashboardData{
+		Loc:            loc,
 		AdminEmail:     adminEmail,
 		CSRFToken:      csrfToken,
 		BypassActive:   h.bypassActive(),
 		ActiveAdminNav: "",
 	})
+}
+
+// adminLocaleSwitch sets the admin_locale cookie and reloads the referring page.
+func (h *Handler) adminLocaleSwitch(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	code := r.FormValue("lang")
+	if _, ok := i18n.Lookup(code); !ok {
+		code = i18n.DefaultLocale().Code
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     adminLocaleCookieName,
+		Value:    code,
+		Path:     "/admin",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	referer := r.Header.Get("Referer")
+	if referer == "" {
+		referer = "/admin/"
+	}
+	http.Redirect(w, r, referer, http.StatusSeeOther)
 }
 
 // requireAdmin checks for a valid session. Returns the admin email and true on success,

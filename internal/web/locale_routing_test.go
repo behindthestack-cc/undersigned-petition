@@ -154,10 +154,10 @@ func TestLocaleRouting_frenchPageRendersFrench(t *testing.T) {
 	}
 }
 
-// TestLocaleRouting_adminPageStillHardcodedEnglish checks admin pages (out of
-// scope for this slice — see #117) keep rendering <html lang="en"> even
-// though they never build a Loc.
-func TestLocaleRouting_adminPageStillHardcodedEnglish(t *testing.T) {
+// TestLocaleRouting_adminPageDefaultEnglish checks admin pages render with
+// <html lang="en"> by default (the admin locale defaults to English when no
+// admin_locale cookie is set and Accept-Language is absent).
+func TestLocaleRouting_adminPageDefaultEnglish(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()

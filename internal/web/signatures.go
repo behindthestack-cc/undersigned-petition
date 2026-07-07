@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"petition/internal/store"
+	"petition/internal/web/i18n"
 )
 
 // sigRowData pairs a SignatureRow with the page's CSRF token so per-row
@@ -19,9 +20,14 @@ type sigRowData struct {
 	DisplayStatus string
 	Publishable   bool
 	PublishReason string
+	// Loc is needed so sig_action_buttons can render tooltip text via $.T.
+	// Embedded at the row level so the row fragment (which has no outer Loc)
+	// can use catalog keys for action-button tooltips.
+	i18n.Loc
 }
 
 type signaturesPageData struct {
+	i18n.Loc
 	AdminEmail      string
 	CSRFToken       string
 	BypassActive    bool
@@ -41,6 +47,7 @@ type signaturesPageData struct {
 }
 
 type signatureDetailData struct {
+	i18n.Loc
 	AdminEmail          string
 	CSRFToken           string
 	BypassActive        bool
@@ -59,7 +66,7 @@ func (h *Handler) registerSignatureRoutes() {
 
 // assembleSignaturesPage builds signaturesPageData from a filter and CSRF token.
 // Handler-owned fields (AdminEmail, BypassActive, ActiveAdminNav) must be overlaid by the caller.
-func (h *Handler) assembleSignaturesPage(f store.SignatureFilter, csrfToken string) (signaturesPageData, error) {
+func (h *Handler) assembleSignaturesPage(f store.SignatureFilter, csrfToken string, loc i18n.Loc) (signaturesPageData, error) {
 	rows, total, err := h.review.ListSignatures(f)
 	if err != nil {
 		return signaturesPageData{}, err
@@ -73,9 +80,10 @@ func (h *Handler) assembleSignaturesPage(f store.SignatureFilter, csrfToken stri
 	for i, row := range rows {
 		ds := displayStatus(row.Status, row.RejectedAt)
 		pub, reason := store.Publishable(row.PublishConsent, row.Status, row.RejectedAt)
-		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken, DisplayStatus: ds, Publishable: pub, PublishReason: string(reason)}
+		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken, DisplayStatus: ds, Publishable: pub, PublishReason: string(reason), Loc: loc}
 	}
 	return signaturesPageData{
+		Loc:        loc,
 		CSRFToken:  csrfToken,
 		Stats:      stats,
 		Rows:       sigRows,
@@ -94,6 +102,7 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	loc := h.adminLoc(r)
 
 	f := store.SignatureFilter{
 		Status:             r.URL.Query().Get("status"),
@@ -107,7 +116,7 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	data, err := h.assembleSignaturesPage(f, csrfToken)
+	data, err := h.assembleSignaturesPage(f, csrfToken, loc)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -136,6 +145,7 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	loc := h.adminLoc(r)
 
 	idStr := r.PathValue("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
@@ -157,6 +167,7 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 	csrfToken := h.ensureCSRFCookie(w, r)
 	pub, reason := store.Publishable(detail.PublishConsent, detail.Status, detail.RejectedAt)
 	detailData := signatureDetailData{
+		Loc:                 loc,
 		AdminEmail:          adminEmail,
 		CSRFToken:           csrfToken,
 		BypassActive:        h.bypassActive(),

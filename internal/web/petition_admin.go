@@ -3,9 +3,12 @@ package web
 import (
 	"net/http"
 	"strconv"
+
+	"petition/internal/web/i18n"
 )
 
 type adminPetitionData struct {
+	i18n.Loc
 	AdminEmail      string
 	CSRFToken       string
 	BypassActive    bool
@@ -28,6 +31,7 @@ func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	loc := h.adminLoc(r)
 
 	view, err := h.svc.GetPublicView()
 	if err != nil {
@@ -37,6 +41,7 @@ func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_petition.html", adminPetitionData{
+		Loc:            loc,
 		AdminEmail:     adminEmail,
 		CSRFToken:      csrfToken,
 		BypassActive:   h.bypassActive(),
@@ -48,6 +53,7 @@ func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) adminPetitionSubmit(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	loc := h.adminLoc(r)
 	body := r.FormValue("body")
 	if body == "" {
 		http.Error(w, "body is required", http.StatusUnprocessableEntity)
@@ -62,6 +68,7 @@ func (h *Handler) adminPetitionSubmit(w http.ResponseWriter, r *http.Request, ad
 	view, _ := h.svc.GetPublicView()
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_petition.html", adminPetitionData{
+		Loc:            loc,
 		AdminEmail:     adminEmail,
 		CSRFToken:      csrfToken,
 		BypassActive:   h.bypassActive(),

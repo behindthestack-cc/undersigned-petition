@@ -5,9 +5,11 @@ import (
 	"net/http"
 
 	"petition/internal/service"
+	"petition/internal/web/i18n"
 )
 
 type purgePageData struct {
+	i18n.Loc
 	AdminEmail      string
 	CSRFToken       string
 	ConfirmPhrase   string
@@ -26,11 +28,13 @@ func (h *Handler) adminPurgePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	loc := h.adminLoc(r)
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_purge.html", purgePageData{AdminEmail: adminEmail, CSRFToken: csrfToken, ConfirmPhrase: service.PurgeConfirmPhrase, ActiveAdminNav: "purge"})
+	h.renderTemplate(w, "admin_purge.html", purgePageData{Loc: loc, AdminEmail: adminEmail, CSRFToken: csrfToken, ConfirmPhrase: service.PurgeConfirmPhrase, ActiveAdminNav: "purge"})
 }
 
 func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	loc := h.adminLoc(r)
 	phrase := r.FormValue("confirm_phrase")
 	_, purgeErr := h.purge.Purge(adminEmail, phrase)
 	if purgeErr != nil {
@@ -38,10 +42,11 @@ func (h *Handler) adminPurgeSubmit(w http.ResponseWriter, r *http.Request, admin
 			csrfToken := h.ensureCSRFCookie(w, r)
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			h.renderTemplate(w, "admin_purge.html", purgePageData{
+				Loc:           loc,
 				AdminEmail:    adminEmail,
 				CSRFToken:     csrfToken,
 				ConfirmPhrase: service.PurgeConfirmPhrase,
-				Error:         "Confirmation phrase does not match. No data was deleted.",
+				Error:         loc.T("admin.purge.error_wrong_phrase"),
 				ActiveAdminNav: "purge",
 			})
 			return

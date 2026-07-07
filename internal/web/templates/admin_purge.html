@@ -1,12 +1,10 @@
-{{define "page_title"}}Purge PII — Admin{{end}}
+{{define "page_title"}}{{$.T "admin.purge.page_title"}}{{end}}
 {{define "content"}}
 <div class="admin-main">
-  <h1 class="admin-page-title">Purge PII</h1>
+  <h1 class="admin-page-title">{{$.T "admin.purge.heading"}}</h1>
 
   <div class="bg-white border border-black shadow-card p-5 max-w-[560px]">
-    <p class="text-sm"><strong>Warning: This action is irreversible.</strong> It permanently deletes all personal information
-    (name, email, country, profession, comment) from every signature. A Tombstone is kept per signature so
-    totals remain accurate. The action is recorded in the Audit Log.</p>
+    <p class="text-sm">{{$.HTML "admin.purge.warning"}}</p>
 
     {{if .Error}}
     <p class="text-[#991b1b] bg-[#fee2e2] border border-[#fca5a5] py-2 px-3 text-sm">{{.Error}}</p>
@@ -15,13 +13,13 @@
     <form method="POST" action="/admin/purge">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <p class="text-sm">
-        To confirm, type exactly: <code>{{.ConfirmPhrase}}</code>
+        {{$.T "admin.purge.confirm_instruction"}} <code>{{.ConfirmPhrase}}</code>
       </p>
       <div class="form-field">
-        <label class="form-label" for="confirm_phrase">Confirmation phrase:</label>
+        <label class="form-label" for="confirm_phrase">{{$.T "admin.purge.confirm_label"}}</label>
         <input type="text" id="confirm_phrase" name="confirm_phrase" size="40" autocomplete="off" spellcheck="false" class="w-full">
       </div>
-      <button type="submit" class="btn-danger">Purge all PII</button>
+      <button type="submit" class="btn-danger">{{$.T "admin.purge.submit"}}</button>
     </form>
   </div>
 </div>
