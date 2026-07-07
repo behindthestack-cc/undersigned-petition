@@ -134,6 +134,26 @@ func TestLocaleRouting_htmlLangIsDynamic(t *testing.T) {
 	}
 }
 
+// TestLocaleRouting_frenchPageRendersFrench checks the /fr/ locale prefix
+// serves pages with <html lang="fr"> and French content.
+func TestLocaleRouting_frenchPageRendersFrench(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/fr/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /fr/: status = %d, want 200", rr.Code)
+	}
+	if !strings.Contains(rr.Body.String(), `<html lang="fr">`) {
+		t.Errorf("GET /fr/: missing <html lang=\"fr\">\ngot: %s", rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "Pétition") {
+		t.Errorf("GET /fr/: missing French 'Pétition' nav text\ngot: %s", rr.Body.String())
+	}
+}
+
 // TestLocaleRouting_adminPageStillHardcodedEnglish checks admin pages (out of
 // scope for this slice — see #117) keep rendering <html lang="en"> even
 // though they never build a Loc.

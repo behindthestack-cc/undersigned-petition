@@ -21,7 +21,8 @@ type Locale struct {
 // means adding an entry here plus its catalog YAML file — nothing else.
 var Registry = []Locale{
 	{Code: "en", Default: true},
-	{Code: "de"},
+{Code: "de"},
+	{Code: "fr"},
 }
 
 // Lookup finds a registered locale by its path-prefix code.

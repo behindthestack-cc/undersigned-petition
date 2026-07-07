@@ -93,6 +93,34 @@ func TestLoc_T_pluralAndInterpolation(t *testing.T) {
 	}
 }
 
+func TestLoc_T_frenchPlural(t *testing.T) {
+	loc := NewCatalog().NewLoc("fr")
+	if got, want := loc.T("count.bare", "count", 0), "0 personne a signé"; got != want {
+		t.Errorf("count.bare(0) = %q, want %q", got, want)
+	}
+	if got, want := loc.T("count.bare", "count", 1), "1 personne a signé"; got != want {
+		t.Errorf("count.bare(1) = %q, want %q", got, want)
+	}
+	if got, want := loc.T("count.bare", "count", 2), "2 personnes ont signé"; got != want {
+		t.Errorf("count.bare(2) = %q, want %q", got, want)
+	}
+}
+
+func TestLoc_Date_french(t *testing.T) {
+	loc := NewCatalog().NewLoc("fr")
+	got := loc.Date(time.Date(2026, time.July, 7, 0, 0, 0, 0, time.UTC))
+	if want := "7 juillet 2026"; got != want {
+		t.Errorf("Date() = %q, want %q", got, want)
+	}
+}
+
+func TestLoc_Lang_french(t *testing.T) {
+	loc := NewCatalog().NewLoc("fr")
+	if got := loc.Lang(); got != "fr" {
+		t.Errorf("Lang() = %q, want %q", got, "fr")
+	}
+}
+
 func TestLoc_T_numericDisplayUsesDigitGrouping(t *testing.T) {
 	loc := NewCatalog().NewLoc("en")
 	// The displayed count is comma-grouped even though CLDR plural selection
