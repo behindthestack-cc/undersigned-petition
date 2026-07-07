@@ -50,7 +50,7 @@ func (h *Handler) registerSignatureRoutes() {
 }
 
 // assembleSignaturesPage builds signaturesPageData from a filter and CSRF token.
-// Handler-owned fields (AdminEmail, BypassActive) must be overlaid by the caller.
+// Handler-owned fields (AdminEmail, BypassActive, ActiveAdminNav) must be overlaid by the caller.
 func (h *Handler) assembleSignaturesPage(f store.SignatureFilter, csrfToken string) (signaturesPageData, error) {
 	rows, total, err := h.review.ListSignatures(f)
 	if err != nil {

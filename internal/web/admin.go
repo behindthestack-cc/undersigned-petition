@@ -116,9 +116,10 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_dashboard.html", adminDashboardData{
-		AdminEmail:   adminEmail,
-		CSRFToken:    csrfToken,
-		BypassActive: h.bypassActive(),
+		AdminEmail:     adminEmail,
+		CSRFToken:      csrfToken,
+		BypassActive:   h.bypassActive(),
+		ActiveAdminNav: "",
 	})
 }
 

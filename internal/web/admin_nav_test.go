@@ -25,7 +25,9 @@ func TestAdminNav_activeHighlight(t *testing.T) {
 	// Create + publish an article for the article edit test.
 	slug := publishTestArticle(t, app, cookies, "Nav Article", "<p>Body</p>")
 	var articleID int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE slug = ?`, slug).Scan(&articleID) //nolint:errcheck
+	if err := app.DB.QueryRow(`SELECT id FROM articles WHERE slug = ?`, slug).Scan(&articleID); err != nil {
+		t.Fatalf("get article id: %v", err)
+	}
 
 	cases := []struct {
 		name     string
