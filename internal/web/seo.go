@@ -41,7 +41,6 @@ type sitemapURLSet struct {
 	URLs    []sitemapLoc `xml:"url"`
 }
 
-// pageRoute holds a relative path and its sitemap hints.
 type pageRoute struct {
 	Path       string
 	ChangeFreq string
@@ -71,26 +70,13 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var urls []sitemapLoc
-	for _, r := range routes {
+	for _, rt := range routes {
+		links := buildAlternateLinks(h.siteURL, rt.Path)
 		for _, loc := range i18n.Registry {
-			fullURL := h.siteURL + "/" + loc.Code + r.Path
-			var links []sitemapLink
-			for _, alt := range i18n.Registry {
-				links = append(links, sitemapLink{
-					Rel:      "alternate",
-					HrefLang: alt.Code,
-					Href:     h.siteURL + "/" + alt.Code + r.Path,
-				})
-			}
-			links = append(links, sitemapLink{
-				Rel:      "alternate",
-				HrefLang: "x-default",
-				Href:     h.siteURL + "/" + i18n.DefaultLocale().Code + r.Path,
-			})
 			urls = append(urls, sitemapLoc{
-				Loc:        fullURL,
-				ChangeFreq: r.ChangeFreq,
-				Priority:   r.Priority,
+				Loc:        h.siteURL + "/" + loc.Code + rt.Path,
+				ChangeFreq: rt.ChangeFreq,
+				Priority:   rt.Priority,
 				Links:      links,
 			})
 		}
@@ -107,6 +93,23 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	enc := xml.NewEncoder(w)
 	enc.Indent("", "  ")
 	enc.Encode(urlset) //nolint:errcheck
+}
+
+func buildAlternateLinks(siteURL, path string) []sitemapLink {
+	var links []sitemapLink
+	for _, alt := range i18n.Registry {
+		links = append(links, sitemapLink{
+			Rel:      "alternate",
+			HrefLang: alt.Code,
+			Href:     siteURL + "/" + alt.Code + path,
+		})
+	}
+	links = append(links, sitemapLink{
+		Rel:      "alternate",
+		HrefLang: "x-default",
+		Href:     siteURL + "/" + i18n.DefaultLocale().Code + path,
+	})
+	return links
 }
 
 type privacyPageData struct {
