@@ -82,16 +82,22 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request, adminE
 		}
 	}
 
+var published, skipped int
 	var bulkErr error
+	var actionLabel string
 	switch action {
 	case "publish":
-		_, _, bulkErr = h.moderation.BulkPublish(ids, adminEmail)
+		published, skipped, bulkErr = h.moderation.BulkPublish(ids, adminEmail)
+		actionLabel = "Published"
 	case "unpublish":
-		_, _, bulkErr = h.moderation.BulkUnpublish(ids, adminEmail)
+		published, skipped, bulkErr = h.moderation.BulkUnpublish(ids, adminEmail)
+		actionLabel = "Unpublished"
 	case "reject":
-		_, _, bulkErr = h.moderation.BulkReject(ids, adminEmail)
+		published, skipped, bulkErr = h.moderation.BulkReject(ids, adminEmail)
+		actionLabel = "Rejected"
 	case "unreject":
-		_, _, bulkErr = h.moderation.BulkUnreject(ids, adminEmail)
+		published, skipped, bulkErr = h.moderation.BulkUnreject(ids, adminEmail)
+		actionLabel = "Un-rejected"
 	default:
 		http.Error(w, "unknown action", http.StatusBadRequest)
 		return
@@ -110,6 +116,9 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request, adminE
 		}
 		data.AdminEmail = adminEmail
 		data.BypassActive = h.bypassActive()
+		data.BulkPublished = published
+		data.BulkSkipped = skipped
+		data.BulkActionLabel = actionLabel
 		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", data)
 		return
 	}

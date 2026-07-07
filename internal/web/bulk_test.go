@@ -115,11 +115,20 @@ func TestBulk_publish_mixedSelection(t *testing.T) {
 	// Bob: confirmed, no consent → not publishable (skipped)
 	bobID := seedPendingSig(t, app, "Bob", "bob@example.com")
 
-	rr := postBulkAction(t, app, "publish", []int64{aliceID, bobID}, cookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Errorf("bulk publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	// Fragment request so we can inspect the tally in the response body.
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	form := url.Values{
+		"csrf_token": {csrfToken},
+		"action":     {"publish"},
+	}
+	form.Add("sig_ids", fmt.Sprintf("%d", aliceID))
+	form.Add("sig_ids", fmt.Sprintf("%d", bobID))
+	rr := postFormWithHeader(app, "/admin/signatures/bulk", form, allCookies, "X-Alpine-Request", "true")
+	if rr.Code != http.StatusOK {
+		t.Errorf("bulk publish fragment: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
 	}
 
+	// DB assertions
 	var alicePublished, bobPublished int
 	app.DB.QueryRow(`SELECT published FROM signatures WHERE id = ?`, aliceID).Scan(&alicePublished) //nolint:errcheck
 	app.DB.QueryRow(`SELECT published FROM signatures WHERE id = ?`, bobID).Scan(&bobPublished)     //nolint:errcheck
@@ -129,6 +138,15 @@ func TestBulk_publish_mixedSelection(t *testing.T) {
 	}
 	if bobPublished != 0 {
 		t.Errorf("bob.published = %d, want 0 (no consent)", bobPublished)
+	}
+
+	// Tally assertion
+	body := rr.Body.String()
+	if !strings.Contains(body, "Published 1") {
+		t.Errorf("response should contain 'Published 1', got:\n%s", body)
+	}
+	if !strings.Contains(body, "skipped 1") {
+		t.Errorf("response should contain 'skipped 1', got:\n%s", body)
 	}
 }
 

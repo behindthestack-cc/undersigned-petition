@@ -33,6 +33,11 @@
   </form>
 
   <div class="sig-table-wrap">
+    {{if gt .BulkPublished 0}}
+    <div class="bulk-result px-2.5 py-2 mb-2 bg-green-100 border border-green-600 text-green-800 text-[0.8125rem]">
+      {{.BulkActionLabel}} {{.BulkPublished}}{{if gt .BulkSkipped 0}}, skipped {{.BulkSkipped}} (not eligible){{end}}.
+    </div>
+    {{end}}
     <table class="sig-table">
       <thead>
         <tr>

@@ -19,18 +19,21 @@ type sigRowData struct {
 }
 
 type signaturesPageData struct {
-	AdminEmail   string
-	CSRFToken    string
-	BypassActive bool
-	Stats        store.SignatureStats
-	Rows         []sigRowData
-	Total        int
-	Page         int
-	PrevPage     int
-	NextPage     int
-	PerPage      int
-	TotalPages   int
-	Filter       store.SignatureFilter
+	AdminEmail      string
+	CSRFToken       string
+	BypassActive    bool
+	Stats           store.SignatureStats
+	Rows            []sigRowData
+	Total           int
+	Page            int
+	PrevPage        int
+	NextPage        int
+	PerPage         int
+	TotalPages      int
+	Filter          store.SignatureFilter
+	BulkPublished   int
+	BulkSkipped     int
+	BulkActionLabel string
 }
 
 type signatureDetailData struct {
