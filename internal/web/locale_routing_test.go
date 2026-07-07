@@ -441,9 +441,9 @@ func TestLocaleRouting_languageSwitchLinksRendered(t *testing.T) {
 	}
 }
 
-// TestLocaleRouting_languageSwitchDropdownTrigger checks the new progressively-enhanced
+// TestLocaleRouting_languageSwitchDropdownTrigger checks the progressively-enhanced
 // Alpine dropdown: a trigger button with globe SVG + current locale code, and a panel
-// of endonym links. With JS disabled the panel is rendered open (no-JS fallback).
+// of endonym links.
 func TestLocaleRouting_languageSwitchDropdownTrigger(t *testing.T) {
 	app := testhelper.NewApp(t)
 
@@ -453,27 +453,21 @@ func TestLocaleRouting_languageSwitchDropdownTrigger(t *testing.T) {
 
 	body := rr.Body.String()
 
-	// Trigger button with globe SVG and current locale code (uppercased)
+	// Trigger button: globe SVG and current locale code (uppercased)
 	if !strings.Contains(body, `<svg`) || !strings.Contains(body, `viewBox="0 0 24 24"`) {
 		t.Errorf("missing globe SVG icon in language switch trigger:\n%s", body)
 	}
-
-	// Current locale code rendered in the trigger (uppercased)
 	if !strings.Contains(body, "DE") {
 		t.Errorf("missing current locale code 'DE' in dropdown trigger:\n%s", body)
 	}
 
-	// Alpine x-data on the container
+	// Alpine directives: x-data, @click.outside, @keydown.escape.window
 	if !strings.Contains(body, `x-data="{ open: false }"`) {
 		t.Errorf("missing Alpine x-data on language switch:\n%s", body)
 	}
-
-	// @click.outside for dismissing the panel
 	if !strings.Contains(body, `@click.outside`) {
 		t.Errorf("missing @click.outside for panel dismissal:\n%s", body)
 	}
-
-	// @keydown.escape.window for keyboard dismissal
 	if !strings.Contains(body, `@keydown.escape.window`) {
 		t.Errorf("missing @keydown.escape.window for keyboard dismissal:\n%s", body)
 	}
