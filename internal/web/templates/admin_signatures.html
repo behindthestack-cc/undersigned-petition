@@ -42,7 +42,7 @@
       <button type="submit" class="btn min-h-[44px]">Apply</button>
       <button type="button" class="btn min-h-[44px]" x-on:click="selectedCount = 0; $refs.mobileCards.querySelectorAll('[name=sig_ids]').forEach(c => c.checked = false)">Clear</button>
       <label class="flex items-center gap-1.5 cursor-pointer min-h-[44px] select-none">
-        <input type="checkbox" class="w-5 h-5" x-on:click="let checked = $event.target.checked; selectedCount = checked ? $refs.mobileCards.querySelectorAll('[name=sig_ids]').length : 0; $refs.mobileCards.querySelectorAll('[name=sig_ids]').forEach(c => c.checked = checked)">
+        <input type="checkbox" class="w-5 h-5" x-on:change="let checked = $event.target.checked; selectedCount = checked ? $refs.mobileCards.querySelectorAll('[name=sig_ids]').length : 0; $refs.mobileCards.querySelectorAll('[name=sig_ids]').forEach(c => c.checked = checked)">
         <span>Select all</span>
       </label>
     </div>

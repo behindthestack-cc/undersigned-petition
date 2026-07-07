@@ -479,14 +479,11 @@ func TestAdmin_signatureList_mobileBulkFooter(t *testing.T) {
 		t.Error("mobile footer: missing Clear button")
 	}
 
-	// Footer contains Select-all checkbox.
-	findChildNode(footer, func(n *html.Node) bool {
-		return n.Type == html.ElementNode && n.Data == "input" && getAttr(n, "type") == "checkbox"
-	})
-	selectAll := findChildNode(footer, func(n *html.Node) bool {
+	// Footer contains Select-all checkbox and label.
+	selectAllLabel := findChildNode(footer, func(n *html.Node) bool {
 		return n.Type == html.ElementNode && n.Data == "label" && nodeContainsText(n, "Select all")
 	})
-	if selectAll == nil {
+	if selectAllLabel == nil {
 		t.Error("mobile footer: missing Select-all label")
 	}
 
