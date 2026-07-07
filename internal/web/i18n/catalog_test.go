@@ -88,6 +88,9 @@ func TestLoc_T_pluralAndInterpolation(t *testing.T) {
 	if got, want := loc.T("count.with_goal", "count", 5, "goal", 10), "5 of 10 signatures"; got != want {
 		t.Errorf("count.with_goal = %q, want %q", got, want)
 	}
+	if got, want := loc.T("count.with_goal", "count", 1, "goal", 10), "1 of 10 signature"; got != want {
+		t.Errorf("count.with_goal(1) = %q, want %q", got, want)
+	}
 }
 
 func TestLoc_T_numericDisplayUsesDigitGrouping(t *testing.T) {

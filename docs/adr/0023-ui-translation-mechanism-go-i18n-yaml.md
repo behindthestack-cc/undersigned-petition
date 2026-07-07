@@ -21,8 +21,12 @@ defaults.**
   count.bare:
     one:   "{{.count}} person has signed"
     other: "{{.count}} people have signed"
-  count.with_goal: "{{.count}} of {{.goal}}"
   ```
+  Any message ID whose call site passes a `count` kv pair drives CLDR plural selection (see `Loc.T`),
+  so it must define every plural form its locale's CLDR rules require (e.g. English/German need
+  `one`+`other`) even when the visible wording barely changes — a flat scalar string only has an
+  implicit `other` form and panics at request time for a `count` value that resolves to another
+  category.
 - **One ordered locale registry in Go** — `{en (default), de, fr}` — is the *single source of truth*,
   consumed by the routing middleware (ADR-0022), the switch's href builder, the hreflang/sitemap
   emitters, and the coverage check. **Adding a locale = add the tag + its YAML file, nothing else.**

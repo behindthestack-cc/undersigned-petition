@@ -21,7 +21,9 @@ names.heading: "Supporters"
 count.bare:
   one: "{{.count}} person has signed"
   other: "{{.count}} people have signed"
-count.with_goal: "{{.count}} of {{.goal}} signatures"
+count.with_goal:
+  one: "{{.count}} of {{.goal}} signature"
+  other: "{{.count}} of {{.goal}} signatures"
 
 sign.page_title: "Sign the Petition"
 sign.closed: "This petition is now closed. Thank you to everyone who signed."
