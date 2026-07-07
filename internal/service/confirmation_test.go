@@ -132,7 +132,7 @@ func TestConfirmationService_Resend_issuesnewToken(t *testing.T) {
 
 	// Expire and resend
 	app.Clock.Advance(8 * 24 * time.Hour)
-	if err := app.ConfirmationService.Resend(oldToken); err != nil {
+	if err := app.ConfirmationService.Resend(oldToken, "en"); err != nil {
 		t.Fatalf("Resend: %v", err)
 	}
 

@@ -71,17 +71,21 @@ func (w *EmailWorker) Run(ctx context.Context) {
 }
 
 func (w *EmailWorker) dispatch(job *store.EmailJob) error {
+	locale := job.Locale
+	if locale == "" {
+		locale = "en"
+	}
 	switch job.Kind {
 	case domain.EmailConfirmation:
 		var p domain.ConfirmationPayload
 		if err := json.Unmarshal([]byte(job.Payload), &p); err != nil {
 			return fmt.Errorf("unmarshal confirmation payload: %w", err)
 		}
-		return w.mailer.SendConfirmation(job.Address, p.Token, p.WithdrawalToken)
+		return w.mailer.SendConfirmation(job.Address, p.Token, p.WithdrawalToken, locale)
 	case domain.EmailAlreadySigned:
-		return w.mailer.SendAlreadySigned(job.Address)
+		return w.mailer.SendAlreadySigned(job.Address, locale)
 	case domain.EmailAlreadyOnFile:
-		return w.mailer.SendAlreadyOnFile(job.Address)
+		return w.mailer.SendAlreadyOnFile(job.Address, locale)
 	default:
 		return fmt.Errorf("unknown job kind: %s", job.Kind)
 	}

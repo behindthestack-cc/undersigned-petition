@@ -102,17 +102,17 @@ func Select(siteURL string) (domain.Mailer, error) {
 
 type logMailer struct{}
 
-func (logMailer) SendConfirmation(address, _, _ string) error {
+func (logMailer) SendConfirmation(address, _, _, _ string) error {
 	log.Printf("MAIL confirmation → %s (SES not configured)", address)
 	return nil
 }
 
-func (logMailer) SendAlreadySigned(address string) error {
+func (logMailer) SendAlreadySigned(address, _ string) error {
 	log.Printf("MAIL already_signed → %s (SES not configured)", address)
 	return nil
 }
 
-func (logMailer) SendAlreadyOnFile(address string) error {
+func (logMailer) SendAlreadyOnFile(address, _ string) error {
 	log.Printf("MAIL already_on_file → %s (SES not configured)", address)
 	return nil
 }
@@ -145,7 +145,7 @@ func htmlWrapper(content string) string {
 // link falls back to English, same as an unknown locale would.
 const localePrefix = "/en"
 
-func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken string) error {
+func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken, _ string) error {
 	subject := "Confirm your signature"
 	textBody := fmt.Sprintf(
 		"Please confirm your signature by clicking this link:\n%s%s/confirm?token=%s\n\nTo withdraw your signature, click this link:\n%s%s/withdraw?token=%s",
@@ -162,12 +162,12 @@ func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken string)
 	return m.sendMessage(address, subject, textBody, htmlContent)
 }
 
-func (m *Mailer) SendAlreadySigned(address string) error {
+func (m *Mailer) SendAlreadySigned(address, _ string) error {
 	return m.sendMessage(address, "Already signed", "You have already signed this petition.",
 		`<p style="font-size:16px;color:#333;line-height:1.5;">You have already signed this petition.</p>`)
 }
 
-func (m *Mailer) SendAlreadyOnFile(address string) error {
+func (m *Mailer) SendAlreadyOnFile(address, _ string) error {
 	return m.sendMessage(address, "Signature already on file", "Your signature is already on file.",
 		`<p style="font-size:16px;color:#333;line-height:1.5;">Your signature is already on file.</p>`)
 }

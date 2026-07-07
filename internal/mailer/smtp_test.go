@@ -133,7 +133,7 @@ func TestMailer_SendConfirmation(t *testing.T) {
 		sendFunc: captureSendFunc(&captured),
 	}
 
-	err := m.SendConfirmation("user@example.com", "abc123", "def456")
+	err := m.SendConfirmation("user@example.com", "abc123", "def456", "en")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestMailer_SendAlreadySigned(t *testing.T) {
 		sendFunc: captureSendFunc(&captured),
 	}
 
-	err := m.SendAlreadySigned("user@example.com")
+	err := m.SendAlreadySigned("user@example.com", "en")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -205,7 +205,7 @@ func TestMailer_SendAlreadyOnFile(t *testing.T) {
 		sendFunc: captureSendFunc(&captured),
 	}
 
-	err := m.SendAlreadyOnFile("user@example.com")
+	err := m.SendAlreadyOnFile("user@example.com", "en")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestMailer_SendError_returned(t *testing.T) {
 		sendFunc: failSendFunc,
 	}
 
-	err := m.SendConfirmation("user@example.com", "t1", "t2")
+	err := m.SendConfirmation("user@example.com", "t1", "t2", "en")
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -232,12 +232,12 @@ func TestMailer_SendError_returned(t *testing.T) {
 		t.Fatalf("expected 'network error', got: %v", err)
 	}
 
-	err = m.SendAlreadySigned("user@example.com")
+	err = m.SendAlreadySigned("user@example.com", "en")
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
 
-	err = m.SendAlreadyOnFile("user@example.com")
+	err = m.SendAlreadyOnFile("user@example.com", "en")
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -255,7 +255,7 @@ func TestMailer_FromName(t *testing.T) {
 		sendFunc: captureSendFunc(&captured),
 	}
 
-	m.SendConfirmation("user@example.com", "t1", "t2")
+	m.SendConfirmation("user@example.com", "t1", "t2", "en")
 	if len(captured) != 1 {
 		t.Fatalf("expected 1 send, got %d", len(captured))
 	}
@@ -277,7 +277,7 @@ func TestMailer_ReplyTo(t *testing.T) {
 		sendFunc: captureSendFunc(&captured),
 	}
 
-	m.SendConfirmation("user@example.com", "t1", "t2")
+	m.SendConfirmation("user@example.com", "t1", "t2", "en")
 	if len(captured) != 1 {
 		t.Fatalf("expected 1 send, got %d", len(captured))
 	}
@@ -298,20 +298,20 @@ func TestMailer_multipartAlternative_containsBothParts(t *testing.T) {
 		{
 			name: "confirmation",
 			bodyFn: func(m *Mailer) error {
-				return m.SendConfirmation("a@b.com", "tok1", "tok2")
+				return m.SendConfirmation("a@b.com", "tok1", "tok2", "en")
 			},
 			wantCT: "Confirm signature",
 		},
 		{
 			name: "already_signed",
 			bodyFn: func(m *Mailer) error {
-				return m.SendAlreadySigned("a@b.com")
+				return m.SendAlreadySigned("a@b.com", "en")
 			},
 		},
 		{
 			name: "already_on_file",
 			bodyFn: func(m *Mailer) error {
-				return m.SendAlreadyOnFile("a@b.com")
+				return m.SendAlreadyOnFile("a@b.com", "en")
 			},
 		},
 	}
@@ -476,18 +476,18 @@ func TestMailer_interface(t *testing.T) {
 	}{
 		{
 			name:    "confirmation",
-			action:  func(m domain.Mailer) error { return m.SendConfirmation("a@b.com", "tok1", "tok2") },
+			action:  func(m domain.Mailer) error { return m.SendConfirmation("a@b.com", "tok1", "tok2", "en") },
 			wantSub: "Subject: Confirm your signature",
 			wantBdy: []string{"/confirm?token=tok1", "/withdraw?token=tok2"},
 		},
 		{
 			name:    "already_signed",
-			action:  func(m domain.Mailer) error { return m.SendAlreadySigned("a@b.com") },
+			action:  func(m domain.Mailer) error { return m.SendAlreadySigned("a@b.com", "en") },
 			wantSub: "Subject: Already signed",
 		},
 		{
 			name:    "already_on_file",
-			action:  func(m domain.Mailer) error { return m.SendAlreadyOnFile("a@b.com") },
+			action:  func(m domain.Mailer) error { return m.SendAlreadyOnFile("a@b.com", "en") },
 			wantSub: "Subject: Signature already on file",
 		},
 	}
@@ -539,9 +539,9 @@ func TestMailer_sendError_allKinds(t *testing.T) {
 		name string
 		fn   func() error
 	}{
-		{"confirmation", func() error { return m.SendConfirmation("a@b.com", "t1", "t2") }},
-		{"already_signed", func() error { return m.SendAlreadySigned("a@b.com") }},
-		{"already_on_file", func() error { return m.SendAlreadyOnFile("a@b.com") }},
+		{"confirmation", func() error { return m.SendConfirmation("a@b.com", "t1", "t2", "en") }},
+		{"already_signed", func() error { return m.SendAlreadySigned("a@b.com", "en") }},
+		{"already_on_file", func() error { return m.SendAlreadyOnFile("a@b.com", "en") }},
 	}
 	for _, k := range kinds {
 		t.Run(k.name, func(t *testing.T) {
@@ -565,7 +565,7 @@ func TestMailer_URLs_noDoubleSlash(t *testing.T) {
 		sendFunc: captureSendFunc(&captured),
 	}
 
-	m.SendConfirmation("a@b.com", "tok", "wd")
+	m.SendConfirmation("a@b.com", "tok", "wd", "en")
 	msg := string(captured[0].Msg)
 
 	if strings.Contains(msg, "https://example.com//confirm") {

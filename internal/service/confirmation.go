@@ -11,7 +11,7 @@ import (
 type confirmationStore interface {
 	LookupConfirmationToken(tokenHash string) (store.TokenLookup, error)
 	ConfirmSignature(sigID int64, tokenHash string, now time.Time) error
-	ReissueConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, now time.Time) error
+	ReissueConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, now time.Time, locale string) error
 }
 
 // ConfirmOutcome describes the result of a Confirm call.
@@ -70,7 +70,7 @@ func (s *ConfirmationService) Confirm(plainToken string) (ConfirmOutcome, error)
 // Resend issues a new confirmation token and email for the signature associated with
 // the given (expired) token. Returns nil silently for unknown tokens, already-confirmed
 // signatures, or rejected signatures to avoid enumeration.
-func (s *ConfirmationService) Resend(plainToken string) error {
+func (s *ConfirmationService) Resend(plainToken string, locale string) error {
 	tokenHash := domain.HashToken(plainToken)
 	now := s.clock.Now()
 
@@ -93,5 +93,6 @@ func (s *ConfirmationService) Resend(plainToken string) error {
 		newPlain,
 		now.Add(domain.TokenTTL),
 		now,
+		locale,
 	)
 }
