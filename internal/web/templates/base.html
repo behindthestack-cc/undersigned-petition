@@ -1,5 +1,5 @@
 {{define "base"}}
-{{$adminNavClass := "flex items-center px-3.5 text-neutral-300 no-underline text-[0.8125rem] border-r border-neutral-800 whitespace-nowrap hover:text-white hover:bg-[#222] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]"}}
+{{$adminNavClass := "flex items-center px-3.5 text-neutral-300 no-underline text-[0.8125rem] border-r border-neutral-800 whitespace-nowrap hover:text-white hover:bg-[#222] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF] border-b-2 border-transparent aria-[current=page]:border-b-accent aria-[current=page]:text-white"}}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -19,10 +19,10 @@
   <nav class="flex items-stretch bg-[#111] text-white border-b-2 border-black" aria-label="Admin navigation">
     <a href="/admin/" class="flex items-center px-4 font-bold text-[0.8125rem] text-accent no-underline border-r border-neutral-700 whitespace-nowrap hover:bg-[#1a1a1a]">Admin</a>
     <ul class="flex items-stretch list-none m-0 p-0 flex-1">
-      <li class="flex"><a href="/admin/signatures" class="{{$adminNavClass}}">Signatures</a></li>
-      <li class="flex"><a href="/admin/petition" class="{{$adminNavClass}}">Edit Petition</a></li>
-      <li class="flex"><a href="/admin/articles" class="{{$adminNavClass}}">Articles</a></li>
-      <li class="flex"><a href="/admin/purge" class="{{$adminNavClass}}">Purge PII</a></li>
+      <li class="flex"><a href="/admin/signatures" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "signatures"}} aria-current="page"{{end}}>Signatures</a></li>
+      <li class="flex"><a href="/admin/petition" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>Edit Petition</a></li>
+      <li class="flex"><a href="/admin/articles" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "articles"}} aria-current="page"{{end}}>Articles</a></li>
+      <li class="flex"><a href="/admin/purge" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "purge"}} aria-current="page"{{end}}>Purge PII</a></li>
     </ul>
     <div class="flex items-center gap-3 px-4 border-l border-neutral-700 ml-auto text-xs text-neutral-400 whitespace-nowrap">
       <span>{{.AdminEmail}}</span>

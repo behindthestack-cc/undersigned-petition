@@ -22,6 +22,7 @@ type signaturesPageData struct {
 	AdminEmail      string
 	CSRFToken       string
 	BypassActive    bool
+	ActiveAdminNav  string
 	Stats           store.SignatureStats
 	Rows            []sigRowData
 	Total           int
@@ -40,6 +41,7 @@ type signatureDetailData struct {
 	AdminEmail          string
 	CSRFToken           string
 	BypassActive        bool
+	ActiveAdminNav      string
 	Detail              *store.FullSignatureDetail
 	DetailDisplayStatus string
 }
@@ -51,7 +53,7 @@ func (h *Handler) registerSignatureRoutes() {
 }
 
 // assembleSignaturesPage builds signaturesPageData from a filter and CSRF token.
-// Handler-owned fields (AdminEmail, BypassActive) must be overlaid by the caller.
+// Handler-owned fields (AdminEmail, BypassActive, ActiveAdminNav) must be overlaid by the caller.
 func (h *Handler) assembleSignaturesPage(f store.SignatureFilter, csrfToken string) (signaturesPageData, error) {
 	rows, total, err := h.review.ListSignatures(f)
 	if err != nil {
@@ -106,6 +108,7 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 	}
 	data.AdminEmail = adminEmail
 	data.BypassActive = h.bypassActive()
+	data.ActiveAdminNav = "signatures"
 
 	if isFragmentRequest(r) {
 		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", data)
@@ -150,6 +153,7 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 		AdminEmail:          adminEmail,
 		CSRFToken:           csrfToken,
 		BypassActive:        h.bypassActive(),
+		ActiveAdminNav:      "signatures",
 		Detail:              detail,
 		DetailDisplayStatus: displayStatus(detail.Status, detail.RejectedAt),
 	}

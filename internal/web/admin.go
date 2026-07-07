@@ -18,9 +18,10 @@ type adminLoginData struct {
 }
 
 type adminDashboardData struct {
-	AdminEmail   string
-	CSRFToken    string
-	BypassActive bool
+	AdminEmail      string
+	CSRFToken       string
+	BypassActive    bool
+	ActiveAdminNav  string
 }
 
 func (h *Handler) registerAdminRoutes() {
@@ -115,9 +116,10 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_dashboard.html", adminDashboardData{
-		AdminEmail:   adminEmail,
-		CSRFToken:    csrfToken,
-		BypassActive: h.bypassActive(),
+		AdminEmail:     adminEmail,
+		CSRFToken:      csrfToken,
+		BypassActive:   h.bypassActive(),
+		ActiveAdminNav: "",
 	})
 }
 
