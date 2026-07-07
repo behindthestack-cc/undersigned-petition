@@ -76,29 +76,20 @@ func TestAdminAJAX_signatureList_noNestedForms(t *testing.T) {
 	for _, f := range allForms {
 		action := getAttr(f, "action")
 		xTarget := getAttr(f, "x-target")
-		if strings.HasSuffix(action, "/publish") {
+		switch {
+		case strings.HasSuffix(action, "/publish"):
 			publishForm = true
-			if !strings.HasPrefix(xTarget, "sig-row-") {
-				t.Errorf("publish form action=%q missing x-target", action)
-			}
-		}
-		if strings.HasSuffix(action, "/reject") {
+		case strings.HasSuffix(action, "/reject"):
 			rejectForm = true
-			if !strings.HasPrefix(xTarget, "sig-row-") {
-				t.Errorf("reject form action=%q missing x-target", action)
-			}
-		}
-		if strings.HasSuffix(action, "/unreject") {
+		case strings.HasSuffix(action, "/unreject"):
 			unrejectForm = true
-			if !strings.HasPrefix(xTarget, "sig-row-") {
-				t.Errorf("unreject form action=%q missing x-target", action)
-			}
-		}
-		if strings.HasSuffix(action, "/unpublish") {
+		case strings.HasSuffix(action, "/unpublish"):
 			unpublishForm = true
-			if !strings.HasPrefix(xTarget, "sig-row-") {
-				t.Errorf("unpublish form action=%q missing x-target", action)
-			}
+		default:
+			continue
+		}
+		if !strings.HasPrefix(xTarget, "sig-row-") && !strings.HasPrefix(xTarget, "sig-card-") {
+			t.Errorf("form action=%q x-target=%q — expected sig-row- or sig-card- prefix", action, xTarget)
 		}
 	}
 	if !publishForm {
@@ -305,6 +296,188 @@ func TestAdminAJAX_bulkAction_fragment(t *testing.T) {
 	if !strings.Contains(body, `id="sig-table-area"`) {
 		t.Errorf("bulk action fragment missing id=\"sig-table-area\":\n%s", body)
 	}
+}
+
+// TestAdmin_signatureList_cards asserts the card layout (mobile) DOM structure:
+// - Each signature renders a sig-card-{ID} card with all expected fields
+// - Card action forms target sig-card-{ID} (not sig-row-{ID})
+// - "Details ›" is a plain <a> with no x-target
+// - Card empty state renders when no signatures
+// - no-nested-forms invariant still holds (card forms are siblings, not nested)
+func TestAdmin_signatureList_cards(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	// Seed signatures in every state so all card button variants appear.
+	aliceID := seedConfirmedSig(t, app, "Alice Card", "alice.card@example.com")
+	bobID := seedPendingSig(t, app, "Bob Card", "bob.card@example.com")
+	carolID := seedConfirmedSig(t, app, "Carol Card", "carol.card@example.com")
+	postAdminAction(t, app, carolID, "publish", cookies) // published
+	daveID := seedConfirmedSig(t, app, "Dave Card", "dave.card@example.com")
+	postAdminAction(t, app, daveID, "reject", cookies) // rejected
+
+	rr := adminGetPage(t, app, "/admin/signatures", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+
+	doc, err := html.Parse(rr.Body)
+	if err != nil {
+		t.Fatalf("html.Parse: %v", err)
+	}
+
+	// Assert card nodes exist for each seeded signature.
+	cases := []struct {
+		id     int64
+		name   string
+		email  string
+		status string // display status
+	}{
+		{aliceID, "Alice Card", "alice.card@example.com", "confirmed"},
+		{bobID, "Bob Card", "bob.card@example.com", "pending"},
+		{carolID, "Carol Card", "carol.card@example.com", "confirmed"},
+		{daveID, "Dave Card", "dave.card@example.com", "rejected"},
+	}
+	for _, c := range cases {
+		cardID := fmt.Sprintf("sig-card-%d", c.id)
+		card := findElementByID(doc, cardID)
+		if card == nil {
+			t.Fatalf("card %s not found in parsed DOM", cardID)
+		}
+
+		// Card contains the name.
+		if !nodeContainsText(card, c.name) {
+			t.Errorf("card %s: missing name %q", cardID, c.name)
+		}
+		// Card contains the email.
+		if !nodeContainsText(card, c.email) {
+			t.Errorf("card %s: missing email %q", cardID, c.email)
+		}
+		// Card contains the status badge.
+		badgeClass := fmt.Sprintf("badge-%s", c.status)
+		if !nodeContainsAttr(card, "class", badgeClass) {
+			t.Errorf("card %s: missing badge class %q", cardID, badgeClass)
+		}
+		// Card contains #ID text.
+		idStr := fmt.Sprintf("#%d", c.id)
+		if !nodeContainsText(card, idStr) {
+			t.Errorf("card %s: missing ID text %q", cardID, idStr)
+		}
+
+		// Card's "Details ›" is a plain <a> with href and no x-target.
+		detailsLink := findChildNode(card, func(n *html.Node) bool {
+			return n.Type == html.ElementNode && n.Data == "a" && strings.Contains(getAttr(n, "href"), fmt.Sprintf("/admin/signatures/%d", c.id))
+		})
+		if detailsLink == nil {
+			t.Errorf("card %s: missing Details link to /admin/signatures/%d", cardID, c.id)
+		} else {
+			if xTarget := getAttr(detailsLink, "x-target"); xTarget != "" {
+				t.Errorf("card %s: Details link should not have x-target, got %q", cardID, xTarget)
+			}
+		}
+
+		// Card's checkbox has name="sig_ids" and form="bulk-actions-form".
+		cb := findChildNode(card, func(n *html.Node) bool {
+			return n.Type == html.ElementNode && n.Data == "input" && getAttr(n, "type") == "checkbox" && getAttr(n, "name") == "sig_ids"
+		})
+		if cb == nil {
+			t.Errorf("card %s: missing sig_ids checkbox", cardID)
+		} else if getAttr(cb, "form") != "bulk-actions-form" {
+			t.Errorf("card %s: checkbox form = %q, want \"bulk-actions-form\"", cardID, getAttr(cb, "form"))
+		}
+
+		// Card action forms target sig-card-{ID}.
+		cardForms := findChildNodes(card, func(n *html.Node) bool {
+			return n.Type == html.ElementNode && n.Data == "form" && strings.HasPrefix(getAttr(n, "x-target"), "sig-card-")
+		})
+		if len(cardForms) == 0 {
+			t.Errorf("card %s: no action forms with sig-card- x-target found", cardID)
+		}
+		for _, f := range cardForms {
+			xTarget := getAttr(f, "x-target")
+			wantTarget := fmt.Sprintf("sig-card-%d", c.id)
+			if xTarget != wantTarget {
+				t.Errorf("card %s: form action=%q has x-target=%q, want %q", cardID, getAttr(f, "action"), xTarget, wantTarget)
+			}
+		}
+	}
+
+	// No-nested-forms invariant: card action forms under each card must not be
+	// nested inside bulk-actions-form.  The existing checkNoNestedForms already
+	// walks all descendants of #bulk-actions-form.
+	bulkForm := findElementByID(doc, "bulk-actions-form")
+	if bulkForm == nil {
+		t.Fatal("bulk-actions-form not found in parsed DOM")
+	}
+	checkNoNestedForms(t, bulkForm)
+
+	// Card-specific empty state when no signatures.
+	rrEmpty := adminGetPage(t, app, "/admin/signatures?q=__nonexistent__", cookies)
+	if rrEmpty.Code != http.StatusOK {
+		t.Fatalf("empty: status = %d, want 200", rrEmpty.Code)
+	}
+	emptyBody := rrEmpty.Body.String()
+	if !strings.Contains(emptyBody, "No signatures found.") {
+		t.Errorf("empty card state should contain 'No signatures found.'\ngot: %s", emptyBody)
+	}
+}
+
+// nodeContainsText returns true if n or any descendant contains text matching substr.
+func nodeContainsText(n *html.Node, substr string) bool {
+	if n.Type == html.TextNode && strings.Contains(n.Data, substr) {
+		return true
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if nodeContainsText(c, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+// nodeContainsAttr returns true if n or any descendant has an attribute with key
+// and a value containing substr.
+func nodeContainsAttr(n *html.Node, key, substr string) bool {
+	if n.Type == html.ElementNode {
+		for _, a := range n.Attr {
+			if a.Key == key && strings.Contains(a.Val, substr) {
+				return true
+			}
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if nodeContainsAttr(c, key, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+// findChildNode walks descendants of n (depth-first) and returns the first
+// matching node, or nil.
+func findChildNode(n *html.Node, pred func(*html.Node) bool) *html.Node {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if pred(c) {
+			return c
+		}
+		if found := findChildNode(c, pred); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// findChildNodes walks descendants of n and returns all matching nodes.
+func findChildNodes(n *html.Node, pred func(*html.Node) bool) []*html.Node {
+	var out []*html.Node
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if pred(c) {
+			out = append(out, c)
+		}
+		out = append(out, findChildNodes(c, pred)...)
+	}
+	return out
 }
 
 // TestAdminAJAX_signatureDetail_fullPage asserts full page returned without header.
