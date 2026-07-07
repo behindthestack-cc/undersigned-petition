@@ -32,7 +32,7 @@
     </div>
   </form>
 
-  <div class="sig-table-wrap">
+  <div class="sig-table-wrap hidden md:block">
     {{if gt .BulkPublished 0}}
     <div class="bulk-result px-2.5 py-2 mb-2 bg-green-100 border border-green-600 text-green-800 text-[0.8125rem]">
       {{.BulkActionLabel}} {{.BulkPublished}}{{if gt .BulkSkipped 0}}, skipped {{.BulkSkipped}} (not eligible){{end}}.
@@ -62,6 +62,34 @@
         {{end}}
       </tbody>
     </table>
+  </div>
+
+  <div class="md:hidden space-y-3 mt-3">
+    {{range .Rows}}
+    <div id="sig-card-{{.ID}}" class="border border-black shadow-card p-3 bg-white">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <input type="checkbox" name="sig_ids" value="{{.ID}}" form="bulk-actions-form" class="w-5 h-5 shrink-0">
+          <span class="font-bold text-sm truncate">{{.Name}}</span>
+        </div>
+        <span class="badge badge-{{.DisplayStatus}} shrink-0">{{.DisplayStatus}}</span>
+      </div>
+      <div class="text-gray-500 text-xs mt-1">{{.Email}}</div>
+      <div class="text-xs text-gray-400 mt-1">
+        #{{.ID}} · {{if eq .VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.VerificationMethod}}{{end}} · {{.CreatedAt.Format "2006-01-02 15:04"}}
+      </div>
+      <div class="flex gap-3 mt-1.5 text-xs">
+        <span class="{{if .PublishConsent}}text-green-700 font-medium{{else}}text-gray-400{{end}}">Consent: {{if .PublishConsent}}yes{{else}}no{{end}}</span>
+        <span class="{{if .Published}}text-green-700 font-medium{{else}}text-gray-400{{end}}">Published: {{if .Published}}yes{{else}}no{{end}}</span>
+      </div>
+      <div class="flex items-center gap-2 mt-2 pt-2 border-t border-gray-200 flex-wrap">
+        {{template "sig_action_buttons" (dict "Sig" . "Target" (printf "sig-card-%d" .ID))}}
+        <a href="/admin/signatures/{{.ID}}" class="btn">Details ›</a>
+      </div>
+    </div>
+    {{else}}
+    <div class="text-center p-4 text-gray-500">No signatures found.</div>
+    {{end}}
   </div>
 
   <p class="text-[0.8125rem] text-gray-500 py-[0.3125rem]">Showing {{len .Rows}} of {{.Total}} (page {{.Page}} of {{.TotalPages}})</p>
