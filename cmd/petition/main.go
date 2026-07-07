@@ -80,7 +80,9 @@ func main() {
 	w := worker.NewEmailWorker(petitionStore, mailerImpl, clock, 5*time.Second)
 	go w.Run(context.Background())
 
-	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, csrfKey, clock, web.DefaultRateLimitConfig(), siteURL)
+	devMode := os.Getenv("APP_ENV") == "development"
+
+	handler := web.NewHandler(svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, csrfKey, clock, web.DefaultRateLimitConfig(), siteURL, devMode)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {

@@ -62,7 +62,7 @@ func TestArticles_draftNotPublic(t *testing.T) {
 	}
 	postForm(app, "/admin/articles", form, allCookies)
 
-	rr := adminGetPage(t, app, "/news", nil)
+	rr := adminGetPage(t, app, "/en/news", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
 	}
@@ -70,7 +70,7 @@ func TestArticles_draftNotPublic(t *testing.T) {
 		t.Errorf("draft should not appear on public news index\ngot: %s", rr.Body.String())
 	}
 
-	rr2 := adminGetPage(t, app, "/news/secret-draft", nil)
+	rr2 := adminGetPage(t, app, "/en/news/secret-draft", nil)
 	if rr2.Code != http.StatusNotFound {
 		t.Errorf("GET /news/secret-draft: status = %d, want 404", rr2.Code)
 	}
@@ -185,7 +185,7 @@ func TestArticles_publicIndexShowsPublished(t *testing.T) {
 		"body":       {"<p>Something happened</p>"},
 	}, allCookies)
 
-	rr := adminGetPage(t, app, "/news", nil)
+	rr := adminGetPage(t, app, "/en/news", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
 	}
@@ -217,7 +217,7 @@ func TestArticles_publicIndexShowsExcerpt(t *testing.T) {
 		"body":       {longBody},
 	}, allCookies)
 
-	rr := adminGetPage(t, app, "/news", nil)
+	rr := adminGetPage(t, app, "/en/news", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
 	}
@@ -237,7 +237,7 @@ func TestArticles_publicIndexShowsExcerpt(t *testing.T) {
 func TestArticles_publicIndexEmptyState(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := adminGetPage(t, app, "/news", nil)
+	rr := adminGetPage(t, app, "/en/news", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
 	}
@@ -271,7 +271,7 @@ func TestArticles_publicDetail(t *testing.T) {
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 
-	rr := adminGetPage(t, app, "/news/"+slug, nil)
+	rr := adminGetPage(t, app, "/en/news/"+slug, nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news/%s: status = %d, want 200\nbody: %s", slug, rr.Code, rr.Body.String())
 	}
@@ -309,7 +309,7 @@ func TestArticles_publicDetail_articleBodyTypography(t *testing.T) {
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 
-	rr := adminGetPage(t, app, "/news/"+slug, nil)
+	rr := adminGetPage(t, app, "/en/news/"+slug, nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news/%s: status = %d, want 200\nbody: %s", slug, rr.Code, rr.Body.String())
 	}
@@ -349,7 +349,7 @@ func TestArticles_sanitizationStripsScript(t *testing.T) {
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 
-	rr := adminGetPage(t, app, "/news/"+slug, nil)
+	rr := adminGetPage(t, app, "/en/news/"+slug, nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news/%s: status = %d", slug, rr.Code)
 	}
@@ -878,7 +878,7 @@ func TestArticles_staging_editAfterPublishDoesNotChangePublicView(t *testing.T) 
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 
-	rr = adminGetPage(t, app, "/news/"+slug, nil)
+	rr = adminGetPage(t, app, "/en/news/"+slug, nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
 	}
@@ -897,7 +897,7 @@ func TestArticles_staging_editAfterPublishDoesNotChangePublicView(t *testing.T) 
 	}
 
 	// News index should also show the published copy
-	rr = adminGetPage(t, app, "/news", nil)
+	rr = adminGetPage(t, app, "/en/news", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news: status = %d, want 200", rr.Code)
 	}
@@ -952,7 +952,7 @@ func TestArticles_staging_publishChangesPromotesWorkingCopy(t *testing.T) {
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 
-	rr = adminGetPage(t, app, "/news/"+slug, nil)
+	rr = adminGetPage(t, app, "/en/news/"+slug, nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
 	}
@@ -1027,7 +1027,7 @@ func TestArticles_staging_draftNotVisibleToPublic(t *testing.T) {
 		"body":       {"<p>Draft content</p>"},
 	}, allCookies)
 
-	rr := adminGetPage(t, app, "/news", nil)
+	rr := adminGetPage(t, app, "/en/news", nil)
 	if strings.Contains(rr.Body.String(), "Draft Only Article") {
 		t.Errorf("draft article should not appear on /news")
 	}

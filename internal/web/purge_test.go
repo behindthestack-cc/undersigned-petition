@@ -20,7 +20,7 @@ func seedConfirmedSignature(t *testing.T, app *testhelper.App, email string) {
 		"email":      {email},
 		"csrf_token": {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}

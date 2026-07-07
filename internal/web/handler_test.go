@@ -16,7 +16,7 @@ func TestPublicPage_rendersBodyAndCount(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
@@ -39,11 +39,11 @@ func TestPublicPage_rendersSignForm(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	body := rr.Body.String()
-	if !strings.Contains(body, `action="/sign"`) {
+	if !strings.Contains(body, `action="/en/sign"`) {
 		t.Error("page does not contain sign form")
 	}
 	if !strings.Contains(body, `name="csrf_token"`) {
@@ -69,7 +69,7 @@ func TestSign_happyPath(t *testing.T) {
 		"csrf_token":      {csrfToken},
 	}
 
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
@@ -116,7 +116,7 @@ func TestSign_honeypotDrop(t *testing.T) {
 		"csrf_token": {csrfToken},
 	}
 
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 
 	// Response is identical to success (indistinguishable)
 	if rr.Code != http.StatusOK {
@@ -149,7 +149,7 @@ func TestSign_csrfRejected(t *testing.T) {
 		"csrf_token": {"wrong-token"},
 	}
 
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 
 	if rr.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rr.Code)
@@ -160,7 +160,7 @@ func TestSign_csrfRejected(t *testing.T) {
 func getCSRFToken(t *testing.T, app *testhelper.App) (token string, cookies []*http.Cookie) {
 	t.Helper()
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /: status = %d", rr.Code)

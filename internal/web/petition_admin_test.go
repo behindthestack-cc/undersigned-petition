@@ -80,7 +80,7 @@ func TestPetitionAdmin_publicPageShowsNewBody(t *testing.T) {
 	postForm(app, "/admin/petition", form, allCookies)
 
 	// Public page should now show the new body
-	rr := adminGetPage(t, app, "/", nil)
+	rr := adminGetPage(t, app, "/en/", nil)
 	if !strings.Contains(rr.Body.String(), newBody) {
 		t.Errorf("public page should show new body\ngot: %s", rr.Body.String())
 	}
@@ -172,7 +172,7 @@ func TestPetitionAdmin_goalSetShowsOnAdminAndPublicPage(t *testing.T) {
 	}
 
 	// Public page shows "of 500 signatures"
-	rr = adminGetPage(t, app, "/", nil)
+	rr = adminGetPage(t, app, "/en/", nil)
 	if !strings.Contains(rr.Body.String(), "of 500") {
 		t.Errorf("public page should show 'of 500'\ngot: %s", rr.Body.String())
 	}
@@ -215,11 +215,11 @@ func TestPetitionAdmin_closedPageShowsClosedSection(t *testing.T) {
 		t.Fatalf("POST /admin/petition/open (close): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 
-	rr = adminGetPage(t, app, "/", nil)
+	rr = adminGetPage(t, app, "/en/", nil)
 	if !strings.Contains(rr.Body.String(), "This petition is now closed") {
 		t.Errorf("public page should show closed-petition section\ngot: %s", rr.Body.String())
 	}
-	if strings.Contains(rr.Body.String(), `action="/sign"`) {
+	if strings.Contains(rr.Body.String(), `action="/en/sign"`) {
 		t.Errorf("public page should NOT show sign form when closed\ngot: %s", rr.Body.String())
 	}
 }
@@ -240,7 +240,7 @@ func TestPetitionAdmin_closedBlocksSign(t *testing.T) {
 		"name":       {"Bob"},
 		"email":      {"bob@example.com"},
 	}
-	rr := postForm(app, "/sign", signForm, publicCookies)
+	rr := postForm(app, "/en/sign", signForm, publicCookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("POST /sign when closed: status = %d, want 200", rr.Code)
 	}
@@ -271,11 +271,11 @@ func TestPetitionAdmin_reopenRestoresSignForm(t *testing.T) {
 		t.Fatalf("POST /admin/petition/open (open): status = %d, want 303", rr.Code)
 	}
 
-	rr = adminGetPage(t, app, "/", nil)
+	rr = adminGetPage(t, app, "/en/", nil)
 	if strings.Contains(rr.Body.String(), "This petition is now closed") {
 		t.Errorf("public page should NOT show closed section after reopening\ngot: %s", rr.Body.String())
 	}
-	if !strings.Contains(rr.Body.String(), `action="/sign"`) {
+	if !strings.Contains(rr.Body.String(), `action="/en/sign"`) {
 		t.Errorf("public page should show sign form after reopening\ngot: %s", rr.Body.String())
 	}
 }

@@ -4,7 +4,7 @@
   <meta property="og:type" content="article">
   <meta property="og:title" content="{{.Article.Title}}">
   <meta property="og:description" content="{{.MetaDescription}}">
-  <meta property="og:url" content="{{.SiteURL}}/news/{{.Article.Slug}}">
+  <meta property="og:url" content="{{.SiteURL}}/{{$.Lang}}/news/{{.Article.Slug}}">
   {{if .Article.ImagePath}}<meta property="og:image" content="{{.SiteURL}}{{.Article.ImagePath}}">{{end}}
   <meta name="twitter:card" content="summary{{if .Article.ImagePath}}_large_image{{end}}">
   <meta name="twitter:title" content="{{.Article.Title}}">
@@ -17,7 +17,7 @@
     <div class="max-w-2xl mx-auto py-10 px-5 max-[480px]:py-5 max-[480px]:px-4 flex flex-col gap-8 max-[480px]:gap-6">
       <article class="flex flex-col gap-4">
         <h1 class="text-[1.875rem] font-bold leading-tight text-stone-900 m-0">{{.Article.Title}}</h1>
-        {{if .Article.PublishedAt}}<p class="text-sm text-stone-500 m-0"><time>{{.Article.PublishedAt.Format "2 January 2006"}}</time>{{if .ShowUpdatedDate}} <span class="text-stone-400">· Updated {{.UpdatedDate}}</span>{{end}}</p>{{end}}
+        {{if .Article.PublishedAt}}<p class="text-sm text-stone-500 m-0"><time>{{$.Date .Article.PublishedAt}}</time>{{if .ShowUpdatedDate}} <span class="text-stone-400">· {{$.T "article.updated_label"}} {{$.Date .Article.LastPublishedAt}}</span>{{end}}</p>{{end}}
         {{if .Article.ImagePath}}<img src="{{.Article.ImagePath}}" alt="" class="block max-w-full h-auto border border-stone-200">{{end}}
         <div class="article-body">{{.Body}}</div>
       </article>

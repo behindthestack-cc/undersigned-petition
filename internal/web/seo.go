@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+
+	"petition/internal/web/i18n"
 )
 
 var htmlTagRE = regexp.MustCompile(`<[^>]+>`)
@@ -38,14 +40,18 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// URLs are prefixed with the default locale for now — the full per-locale
+	// sitemap (one <url> per locale with hreflang annotations) lands in
+	// ADR-0022's SEO follow-up once German and French exist to list.
+	prefix := "/" + i18n.DefaultLocale().Code
 	locs := []sitemapLoc{
-		{Loc: h.siteURL + "/", ChangeFreq: "daily", Priority: "1.0"},
-		{Loc: h.siteURL + "/news", ChangeFreq: "weekly", Priority: "0.8"},
+		{Loc: h.siteURL + prefix + "/", ChangeFreq: "daily", Priority: "1.0"},
+		{Loc: h.siteURL + prefix + "/news", ChangeFreq: "weekly", Priority: "0.8"},
 	}
 	for _, a := range articles {
 		if a.Slug != "" {
 			locs = append(locs, sitemapLoc{
-				Loc:        h.siteURL + "/news/" + a.Slug,
+				Loc:        h.siteURL + prefix + "/news/" + a.Slug,
 				ChangeFreq: "monthly",
 				Priority:   "0.6",
 			})
@@ -65,6 +71,7 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 }
 
 type privacyPageData struct {
+	i18n.Loc
 	AdminEmail   string
 	AdminPage    bool
 	ActiveNav    string
@@ -72,5 +79,5 @@ type privacyPageData struct {
 }
 
 func (h *Handler) handlePrivacy(w http.ResponseWriter, r *http.Request) {
-	h.renderTemplate(w, "privacy.html", privacyPageData{})
+	h.renderTemplate(w, "privacy.html", privacyPageData{Loc: h.loc(r)})
 }

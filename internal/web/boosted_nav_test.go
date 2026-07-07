@@ -19,7 +19,7 @@ func getWithTarget(app *testhelper.App, path, target string) *httptest.ResponseR
 func TestBoostedNav_petitionPage_returnsMainContentAndSiteNav(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := getWithTarget(app, "/", "main-content")
+	rr := getWithTarget(app, "/en/", "main-content")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
@@ -47,7 +47,7 @@ func TestBoostedNav_petitionPage_returnsMainContentAndSiteNav(t *testing.T) {
 func TestBoostedNav_newsIndex_returnsMainContentAndSiteNav(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := getWithTarget(app, "/news", "main-content")
+	rr := getWithTarget(app, "/en/news", "main-content")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
@@ -75,7 +75,7 @@ func TestBoostedNav_newsIndex_returnsMainContentAndSiteNav(t *testing.T) {
 func TestBoostedNav_contact_returnsMainContentAndSiteNav(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := getWithTarget(app, "/contact", "main-content")
+	rr := getWithTarget(app, "/en/contact", "main-content")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
@@ -106,7 +106,7 @@ func TestBoostedNav_articleDetail_returnsMainContentAndSiteNav(t *testing.T) {
 	cookies := adminLogin(t, app)
 	slug := publishTestArticle(t, app, cookies, "Boosted Nav Article", "<p>Article content</p>")
 
-	rr := getWithTarget(app, "/news/"+slug, "main-content")
+	rr := getWithTarget(app, "/en/news/"+slug, "main-content")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
@@ -138,7 +138,7 @@ func TestBoostedNav_fullPageRequest_returnsCompleteDocument(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
@@ -161,7 +161,7 @@ func TestBoostedNav_fullPageRequest_returnsCompleteDocument(t *testing.T) {
 func TestBoostedNav_namesListFragment_stillWorks(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := getWithTarget(app, "/", "names-list")
+	rr := getWithTarget(app, "/en/", "names-list")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
@@ -201,14 +201,14 @@ func TestBoostedNav_navLinksHaveXTargetPush(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	body := rr.Body.String()
 	if !strings.Contains(body, `x-target.push="main-content site-nav"`) {
 		t.Errorf("nav links missing x-target.push attribute:\n%s", body)
 	}
-	wantHrefs := []string{`href="/"`, `href="/news"`, `href="/contact"`}
+	wantHrefs := []string{`href="/en/"`, `href="/en/news"`, `href="/en/contact"`}
 	for _, href := range wantHrefs {
 		if !strings.Contains(body, href) {
 			t.Errorf("nav link %q not found in page:\n%s", href, body)
@@ -225,9 +225,9 @@ func TestBoostedNav_dataPageTitle_onAllPublicPages(t *testing.T) {
 		path    string
 		wantDPI string
 	}{
-		{"/", "Sign the Petition"},
-		{"/news", "News"},
-		{"/contact", "Contact"},
+		{"/en/", "Sign the Petition"},
+		{"/en/news", "News"},
+		{"/en/contact", "Contact"},
 	}
 
 	for _, c := range cases {
@@ -255,9 +255,9 @@ func TestBoostedNav_activeNavHighlight_movesWithBoost(t *testing.T) {
 		wantNav   string
 		wantCount int
 	}{
-		{"/", "petition", 1},
-		{"/news", "news", 1},
-		{"/contact", "contact", 1},
+		{"/en/", "petition", 1},
+		{"/en/news", "news", 1},
+		{"/en/contact", "contact", 1},
 	}
 
 	for _, c := range cases {
@@ -278,7 +278,7 @@ func TestBoostedNav_privacyPage_hasMainContent(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/privacy", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/privacy", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	body := rr.Body.String()
@@ -299,7 +299,7 @@ func TestBoostedNav_articleHeadlinesHaveXTargetPush(t *testing.T) {
 	publishTestArticle(t, app, cookies, "Boosted Article Headline", "<p>Body</p>")
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/news", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/news", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	body := rr.Body.String()
@@ -315,7 +315,7 @@ func TestBoostedNav_siteNavRendersActiveLink(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	// On /news, the ActiveNav should be "news" — both in content and site_nav.
-	rr := getWithTarget(app, "/news", "main-content")
+	rr := getWithTarget(app, "/en/news", "main-content")
 
 	body := rr.Body.String()
 	// The site_nav block should have aria-current="page" on the News link only

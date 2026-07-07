@@ -8,6 +8,7 @@ import (
 	"errors"
 	"html/template"
 	"io/fs"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"petition/internal/domain"
 	"petition/internal/ratelimit"
 	"petition/internal/service"
+	"petition/internal/web/i18n"
 )
 
 // RateLimitConfig holds per-endpoint rate limit parameters.
@@ -71,6 +73,7 @@ var allPageNames = []string{
 
 type Handler struct {
 	mux               *http.ServeMux
+	root              http.Handler
 	svc               *service.PetitionService
 	signing           *service.SigningService
 	confirmation      *service.ConfirmationService
@@ -84,13 +87,15 @@ type Handler struct {
 	uploadDir         string
 	siteURL           string
 	tmpls             map[string]*template.Template
+	catalog           *i18n.Catalog
+	devMode           bool
 	signIPLimiter     *ratelimit.Limiter
 	signEmailLimiter  *ratelimit.Limiter
 	loginIPLimiter    *ratelimit.Limiter
 	loginEmailLimiter *ratelimit.Limiter
 }
 
-func NewHandler(svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string) *Handler {
+func NewHandler(svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string, devMode bool) *Handler {
 	tmpls := make(map[string]*template.Template, len(allPageNames))
 	funcMap := template.FuncMap{
 		"dict": dict,
@@ -119,6 +124,8 @@ func NewHandler(svc *service.PetitionService, signing *service.SigningService, c
 		uploadDir:         "./uploads",
 		siteURL:           siteURL,
 		tmpls:             tmpls,
+		catalog:           i18n.NewCatalog(),
+		devMode:           devMode,
 		signIPLimiter:     ratelimit.New(clock, rlConfig.SignIPWindow, rlConfig.SignIPLimit),
 		signEmailLimiter:  ratelimit.New(clock, rlConfig.SignEmailWindow, rlConfig.SignEmailLimit),
 		loginIPLimiter:    ratelimit.New(clock, rlConfig.LoginIPWindow, rlConfig.LoginIPLimit),
@@ -143,15 +150,45 @@ func NewHandler(svc *service.PetitionService, signing *service.SigningService, c
 	h.registerPetitionAdminRoutes()
 	h.registerArticleRoutes()
 	h.registerPurgeRoutes()
+	h.root = withLocale(h.mux)
 	return h
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	h.mux.ServeHTTP(w, r)
+	h.root.ServeHTTP(w, r)
+}
+
+// loc builds the Loc for the request's context locale (resolved by the
+// withLocale middleware) — call once per handler and thread it into every
+// page-data literal the handler constructs.
+func (h *Handler) loc(r *http.Request) i18n.Loc {
+	return h.catalog.NewLoc(i18n.FromContext(r.Context()).Code)
+}
+
+// recoverI18nPanic recovers an i18n.MissingKeyError panicked by $.T during
+// template execution (see Loc.T) and turns it into the ADR-0023 "loud on
+// missing" behavior: re-panic in dev (crash loudly, visible immediately),
+// log and respond 500 in prod. Any other panic is not ours to handle and is
+// re-raised unchanged. Must run before any bytes are written to w, which
+// renderTemplate and renderBoostedFragment guarantee by buffering first.
+func (h *Handler) recoverI18nPanic(w http.ResponseWriter) {
+	r := recover()
+	if r == nil {
+		return
+	}
+	if _, ok := r.(i18n.MissingKeyError); !ok {
+		panic(r)
+	}
+	log.Printf("%v", r)
+	if h.devMode {
+		panic(r)
+	}
+	http.Error(w, "internal server error", http.StatusInternalServerError)
 }
 
 // renderTemplate executes the named page template (parsed as base + page) and writes the response.
 func (h *Handler) renderTemplate(w http.ResponseWriter, name string, data interface{}) {
+	defer h.recoverI18nPanic(w)
 	t, ok := h.tmpls[name]
 	if !ok {
 		http.Error(w, "template not found: "+name, http.StatusInternalServerError)
@@ -187,6 +224,7 @@ func (h *Handler) renderFragment(w http.ResponseWriter, tmplName, blockName stri
 // renderBoostedFragment renders multiple named blocks from the named page template and concatenates
 // them. Used for alpine-ajax boosted nav responses that swap both #main-content and #site-nav.
 func (h *Handler) renderBoostedFragment(w http.ResponseWriter, tmplName string, blockNames []string, data interface{}) {
+	defer h.recoverI18nPanic(w)
 	t, ok := h.tmpls[tmplName]
 	if !ok {
 		http.Error(w, "template not found: "+tmplName, http.StatusInternalServerError)
@@ -234,6 +272,7 @@ func hasTarget(targets []string, id string) bool {
 }
 
 type publicPageData struct {
+	i18n.Loc
 	AdminEmail      string
 	AdminPage       bool
 	ActiveNav       string
@@ -264,7 +303,7 @@ type publicPageData struct {
 
 // assemblePublicPage builds the full public page data from a names page and CSRF token.
 // It fetches the public view (body/count/goal/open), the published names page, and pagination.
-func (h *Handler) assemblePublicPage(namesPage int, csrfToken string) (publicPageData, error) {
+func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.Loc) (publicPageData, error) {
 	view, err := h.svc.GetPublicView()
 	if err != nil {
 		return publicPageData{}, err
@@ -276,6 +315,7 @@ func (h *Handler) assemblePublicPage(namesPage int, csrfToken string) (publicPag
 	}
 	namesPg := paginate(namesTotal, namesPage, namesPerPage)
 	return publicPageData{
+		Loc:             loc,
 		ActiveNav:       "petition",
 		Body:            view.Body,
 		ConfirmedCount:  view.ConfirmedCount,
@@ -299,7 +339,7 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 	if p, err := strconv.Atoi(r.URL.Query().Get("names_page")); err == nil && p > 0 {
 		namesPage = p
 	}
-	data, err := h.assemblePublicPage(namesPage, csrfToken)
+	data, err := h.assemblePublicPage(namesPage, csrfToken, h.loc(r))
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -321,6 +361,7 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
+	loc := h.loc(r)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -333,13 +374,13 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !open {
-		h.renderClosed(w)
+		h.renderClosed(w, loc)
 		return
 	}
 
 	// Honeypot check — runs before CSRF so bots always get the same 200 response.
 	if r.FormValue("website") != "" {
-		h.renderSubmitted(w, r)
+		h.renderSubmitted(w, r, loc)
 		return
 	}
 
@@ -356,8 +397,9 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 		if isFragmentRequest(r) {
 			// Fragment: render only the sign form fields; do not call the assembler.
 			h.renderFragment(w, "public.html", "sign_fragment", publicPageData{
+				Loc:                     loc,
 				Open:                    true,
-				SignError:               "Name and email are required",
+				SignError:               loc.T("sign.error_required"),
 				SubmittedName:           name,
 				SubmittedEmail:          email,
 				SubmittedCountry:        r.FormValue("country"),
@@ -369,12 +411,12 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Full-page: assemble then overlay sign-error and submitted-input fields.
-		data, err := h.assemblePublicPage(1, csrfToken)
+		data, err := h.assemblePublicPage(1, csrfToken, loc)
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
-		data.SignError = "Name and email are required"
+		data.SignError = loc.T("sign.error_required")
 		data.SubmittedName = name
 		data.SubmittedEmail = email
 		data.SubmittedCountry = r.FormValue("country")
@@ -389,11 +431,11 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	// outcome (real sign vs. throttle) is not observable by the submitter.
 	ip := clientIP(r)
 	if !h.signIPLimiter.Allow(ip) {
-		h.renderSubmitted(w, r)
+		h.renderSubmitted(w, r, loc)
 		return
 	}
 	if !h.signEmailLimiter.Allow(email) {
-		h.renderSubmitted(w, r)
+		h.renderSubmitted(w, r, loc)
 		return
 	}
 
@@ -412,12 +454,12 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.renderSubmitted(w, r)
+	h.renderSubmitted(w, r, loc)
 }
 
 // renderSubmitted renders the post-submission confirmation. Fragment requests get only
 // the sign_fragment block; full navigations get the complete page via the assembler.
-func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request, loc i18n.Loc) {
 	if isFragmentRequest(r) {
 		view, err := h.svc.GetPublicView()
 		if err != nil {
@@ -425,6 +467,7 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.renderFragment(w, "public.html", "sign_fragment", publicPageData{
+			Loc:       loc,
 			Body:      view.Body,
 			Goal:      view.Goal,
 			Open:      view.Open,
@@ -433,7 +476,7 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	data, err := h.assemblePublicPage(1, csrfToken)
+	data, err := h.assemblePublicPage(1, csrfToken, loc)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -443,13 +486,14 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request) {
 }
 
 // renderClosed renders the closed-petition page.
-func (h *Handler) renderClosed(w http.ResponseWriter) {
+func (h *Handler) renderClosed(w http.ResponseWriter, loc i18n.Loc) {
 	view, err := h.svc.GetPublicView()
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 	h.renderTemplate(w, "public.html", publicPageData{
+		Loc:             loc,
 		ActiveNav:       "petition",
 		Body:            view.Body,
 		Goal:            view.Goal,
@@ -468,6 +512,7 @@ func (h *Handler) handleCount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.renderFragment(w, "public.html", "confirmed_count", publicPageData{
+		Loc:            h.loc(r),
 		ConfirmedCount: view.ConfirmedCount,
 		Goal:           view.Goal,
 	})
@@ -484,6 +529,7 @@ func truncateStr(s string, max int) string {
 }
 
 type confirmPageData struct {
+	i18n.Loc
 	AdminEmail   string
 	AdminPage    bool
 	ActiveNav    string
@@ -496,9 +542,10 @@ type confirmPageData struct {
 func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
 	token := r.URL.Query().Get("token")
 	csrfToken := h.ensureCSRFCookie(w, r)
+	loc := h.loc(r)
 
 	if token == "" {
-		h.renderTemplate(w, "confirm.html", confirmPageData{Outcome: "invalid", CSRFToken: csrfToken})
+		h.renderTemplate(w, "confirm.html", confirmPageData{Loc: loc, Outcome: "invalid", CSRFToken: csrfToken})
 		return
 	}
 
@@ -520,7 +567,7 @@ func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
 		outcomeStr = "invalid"
 	}
 
-	h.renderTemplate(w, "confirm.html", confirmPageData{Outcome: outcomeStr, Token: token, CSRFToken: csrfToken})
+	h.renderTemplate(w, "confirm.html", confirmPageData{Loc: loc, Outcome: outcomeStr, Token: token, CSRFToken: csrfToken})
 }
 
 func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
@@ -541,7 +588,7 @@ func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "confirm.html", confirmPageData{Outcome: "resent", CSRFToken: csrfToken})
+	h.renderTemplate(w, "confirm.html", confirmPageData{Loc: h.loc(r), Outcome: "resent", CSRFToken: csrfToken})
 }
 
 // ensureCSRFCookie returns the existing CSRF token from the cookie or generates and sets a new one.

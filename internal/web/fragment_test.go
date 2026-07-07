@@ -34,7 +34,7 @@ func TestSign_fullPage_returnsCompleteDocument(t *testing.T) {
 		"csrf_token": {csrfToken},
 	}
 
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
@@ -59,7 +59,7 @@ func TestSign_fragment_returnsOnlyFragment(t *testing.T) {
 		"csrf_token": {csrfToken},
 	}
 
-	rr := postFormWithHeader(app, "/sign", form, cookies, "X-Alpine-Request", "true")
+	rr := postFormWithHeader(app, "/en/sign", form, cookies, "X-Alpine-Request", "true")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
@@ -88,7 +88,7 @@ func TestSign_fragment_validationError(t *testing.T) {
 		"csrf_token": {csrfToken},
 	}
 
-	rr := postFormWithHeader(app, "/sign", form, cookies, "X-Alpine-Request", "true")
+	rr := postFormWithHeader(app, "/en/sign", form, cookies, "X-Alpine-Request", "true")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
@@ -120,7 +120,7 @@ func TestSign_fullPage_validationError(t *testing.T) {
 		"csrf_token": {csrfToken},
 	}
 
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())

@@ -1,21 +1,21 @@
-{{define "page_title"}}Contact{{end}}
+{{define "page_title"}}{{$.T "contact.page_title"}}{{end}}
 {{define "head_meta"}}
-  <meta name="description" content="Get in touch with the campaign. A contact form is coming soon.">
+  <meta name="description" content="{{$.T "contact.meta_description"}}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Contact">
-  <meta property="og:description" content="Get in touch with the campaign. A contact form is coming soon.">
-  {{if .SiteURL}}<meta property="og:url" content="{{.SiteURL}}/contact">{{end}}
+  <meta property="og:title" content="{{$.T "contact.page_title"}}">
+  <meta property="og:description" content="{{$.T "contact.meta_description"}}">
+  {{if .SiteURL}}<meta property="og:url" content="{{.SiteURL}}/{{$.Lang}}/contact">{{end}}
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Contact">
-  <meta name="twitter:description" content="Get in touch with the campaign. A contact form is coming soon.">
+  <meta name="twitter:title" content="{{$.T "contact.page_title"}}">
+  <meta name="twitter:description" content="{{$.T "contact.meta_description"}}">
 {{end}}
 {{define "content"}}
-  <div id="main-content" data-page-title="Contact">
+  <div id="main-content" data-page-title="{{$.T "contact.page_title"}}">
   <div class="bg-stone-50 min-h-screen">
     <div class="max-w-2xl mx-auto py-10 px-5 max-[480px]:py-5 max-[480px]:px-4 flex flex-col gap-8 max-[480px]:gap-6">
-      <h1 class="text-2xl max-[480px]:text-xl font-bold text-stone-900 m-0">Contact</h1>
+      <h1 class="text-2xl max-[480px]:text-xl font-bold text-stone-900 m-0">{{$.T "contact.heading"}}</h1>
       <section class="border border-black bg-white p-6 shadow-card-sm text-stone-700 text-base leading-relaxed">
-        <p class="m-0">A contact form is coming soon. In the meantime, thanks for your patience.</p>
+        <p class="m-0">{{$.T "contact.body"}}</p>
       </section>
     </div>
   </div>

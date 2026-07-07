@@ -22,7 +22,7 @@
         <tr>
           <td>{{.Title}}</td>
           <td><span class="badge badge-{{.Status}}">{{.Status}}</span></td>
-          <td>{{if .Slug}}<a href="/news/{{.Slug}}">{{.Slug}}</a>{{else}}<span class="text-gray-500">—</span>{{end}}</td>
+          <td>{{if .Slug}}<a href="/{{$.DefaultLocale}}/news/{{.Slug}}">{{.Slug}}</a>{{else}}<span class="text-gray-500">—</span>{{end}}</td>
           <td>{{.CreatedAt.Format "2006-01-02"}}</td>
           <td><a href="/admin/articles/{{.ID}}/edit">Edit</a></td>
           <td>{{if .HasUnpublishedChanges}}<span class="badge badge-dirty">Unpublished changes</span>{{end}}</td>

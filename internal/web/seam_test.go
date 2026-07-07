@@ -127,8 +127,8 @@ func TestSeam_csrfPost_CSRF(t *testing.T) {
 		path      string
 		extraForm url.Values
 	}{
-		{name: "resend", path: "/confirm/resend"},
-		{name: "withdraw", path: "/withdraw", extraForm: url.Values{"token": {"sometoken"}}},
+		{name: "resend", path: "/en/confirm/resend"},
+		{name: "withdraw", path: "/en/withdraw", extraForm: url.Values{"token": {"sometoken"}}},
 	}
 
 	for _, rt := range routes {
@@ -186,7 +186,7 @@ func TestSeam_exclusions(t *testing.T) {
 				"email":      {"alice@example.com"},
 				"csrf_token": {"wrong-token"},
 			}
-			rr := postForm(app, "/sign", form, cookies)
+			rr := postForm(app, "/en/sign", form, cookies)
 			if rr.Code != http.StatusForbidden {
 				t.Errorf("bad CSRF: status = %d, want 403", rr.Code)
 			}
@@ -198,7 +198,7 @@ func TestSeam_exclusions(t *testing.T) {
 				"name":  {"Alice"},
 				"email": {"alice@example.com"},
 			}
-			rr := postForm(app, "/sign", form, cookies)
+			rr := postForm(app, "/en/sign", form, cookies)
 			if rr.Code != http.StatusForbidden {
 				t.Errorf("missing CSRF: status = %d, want 403", rr.Code)
 			}

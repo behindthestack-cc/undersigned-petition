@@ -55,7 +55,7 @@ func TestSign_rateLimitByIP(t *testing.T) {
 			"email":      {fmt.Sprintf("user%d@example.com", i)},
 			"csrf_token": {csrfToken},
 		}
-		rr := postFormWithIP(app, "/sign", form, cookies, ip)
+		rr := postFormWithIP(app, "/en/sign", form, cookies, ip)
 		if rr.Code != http.StatusOK {
 			t.Fatalf("request %d: status = %d, want 200", i, rr.Code)
 		}
@@ -69,7 +69,7 @@ func TestSign_rateLimitByIP(t *testing.T) {
 		"email":      {throttledEmail},
 		"csrf_token": {csrfToken},
 	}
-	rr := postFormWithIP(app, "/sign", form, cookies, ip)
+	rr := postFormWithIP(app, "/en/sign", form, cookies, ip)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("throttled request: status = %d, want 200 (Uniform Sign Response)", rr.Code)
 	}
@@ -95,7 +95,7 @@ func TestSign_rateLimitByIP(t *testing.T) {
 		"email":      {recoveredEmail},
 		"csrf_token": {csrfToken2},
 	}
-	rr2 := postFormWithIP(app, "/sign", form2, cookies2, ip)
+	rr2 := postFormWithIP(app, "/en/sign", form2, cookies2, ip)
 	if rr2.Code != http.StatusOK {
 		t.Fatalf("after window: status = %d, want 200", rr2.Code)
 	}
@@ -124,7 +124,7 @@ func TestSign_rateLimitByEmail(t *testing.T) {
 			"email":      {email},
 			"csrf_token": {csrfToken},
 		}
-		rr := postFormWithIP(app, "/sign", form, cookies, ip)
+		rr := postFormWithIP(app, "/en/sign", form, cookies, ip)
 		if rr.Code != http.StatusOK {
 			t.Fatalf("request %d: status = %d, want 200", i, rr.Code)
 		}
@@ -137,7 +137,7 @@ func TestSign_rateLimitByEmail(t *testing.T) {
 		"email":      {email},
 		"csrf_token": {csrfToken},
 	}
-	rr := postFormWithIP(app, "/sign", form, cookies, ips[2])
+	rr := postFormWithIP(app, "/en/sign", form, cookies, ips[2])
 	if rr.Code != http.StatusOK {
 		t.Fatalf("throttled: status = %d, want 200 (Uniform Sign Response)", rr.Code)
 	}
@@ -157,7 +157,7 @@ func TestSign_rateLimitResponseUniform(t *testing.T) {
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken1},
 	}
-	rrSuccess := postFormWithIP(app1, "/sign", form1, cookies1, "1.1.1.1")
+	rrSuccess := postFormWithIP(app1, "/en/sign", form1, cookies1, "1.1.1.1")
 
 	// Exhaust IP limit then get a throttled response.
 	app2 := testhelper.NewAppWithRateLimits(t, tightLimits())
@@ -168,7 +168,7 @@ func TestSign_rateLimitResponseUniform(t *testing.T) {
 			"email":      {fmt.Sprintf("u%d@example.com", i)},
 			"csrf_token": {csrfToken},
 		}
-		postFormWithIP(app2, "/sign", form, cookies, "2.2.2.2")
+		postFormWithIP(app2, "/en/sign", form, cookies, "2.2.2.2")
 	}
 	csrfToken2, cookies2 := getCSRFToken(t, app2)
 	form2 := url.Values{
@@ -176,7 +176,7 @@ func TestSign_rateLimitResponseUniform(t *testing.T) {
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken2},
 	}
-	rrThrottled := postFormWithIP(app2, "/sign", form2, cookies2, "2.2.2.2")
+	rrThrottled := postFormWithIP(app2, "/en/sign", form2, cookies2, "2.2.2.2")
 
 	if rrSuccess.Code != rrThrottled.Code {
 		t.Errorf("status: success=%d throttled=%d — must be identical", rrSuccess.Code, rrThrottled.Code)

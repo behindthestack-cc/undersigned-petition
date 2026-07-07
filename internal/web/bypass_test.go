@@ -95,7 +95,7 @@ func TestBypass_signCreatesBypassedSignature(t *testing.T) {
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, signCookies)
+	rr := postForm(app, "/en/sign", form, signCookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}
@@ -136,7 +136,7 @@ func TestBypass_signIncrementsConfirmedCount(t *testing.T) {
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken},
 	}
-	postForm(app, "/sign", form, signCookies)
+	postForm(app, "/en/sign", form, signCookies)
 
 	var countAfter int
 	app.DB.QueryRow(`SELECT confirmed_count FROM petitions`).Scan(&countAfter) //nolint:errcheck
@@ -181,7 +181,7 @@ func TestBypass_disableRestoresNormalFlow(t *testing.T) {
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken},
 	}
-	postForm(app, "/sign", form, signCookies)
+	postForm(app, "/en/sign", form, signCookies)
 
 	var status, method string
 	app.DB.QueryRow( //nolint:errcheck
@@ -217,7 +217,7 @@ func TestBypass_signWritesSigBypassedAuditEntry(t *testing.T) {
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken},
 	}
-	postForm(app, "/sign", form, signCookies)
+	postForm(app, "/en/sign", form, signCookies)
 
 	// Exactly one sig_bypassed audit entry must exist.
 	var count int
@@ -267,7 +267,7 @@ func TestBypass_bypassedSigVisibleInVerificationFilter(t *testing.T) {
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken},
 	}
-	postForm(app, "/sign", form, signCookies)
+	postForm(app, "/en/sign", form, signCookies)
 
 	disableBypass(t, app, cookies)
 

@@ -22,7 +22,7 @@ func signAndGetToken(t *testing.T, app *testhelper.App, email string) string {
 		"email":      {email},
 		"csrf_token": {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}
@@ -43,7 +43,7 @@ func TestConfirm_happyPath(t *testing.T) {
 	token := signAndGetToken(t, app, "alice@example.com")
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/confirm?token="+token, nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/confirm?token="+token, nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
@@ -75,7 +75,7 @@ func TestConfirm_happyPath(t *testing.T) {
 
 	// Public page shows count = 1
 	rr2 := httptest.NewRecorder()
-	req2 := httptest.NewRequest(http.MethodGet, "/", nil)
+	req2 := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr2, req2)
 	if !strings.Contains(rr2.Body.String(), "1 person has signed") {
 		t.Errorf("public page does not show '1 person has signed'\ngot: %s", rr2.Body.String())
@@ -88,7 +88,7 @@ func TestConfirm_singleUse(t *testing.T) {
 
 	// First confirm
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/confirm?token="+token, nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/confirm?token="+token, nil)
 	app.Handler.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("first confirm: status = %d", rr.Code)
@@ -96,7 +96,7 @@ func TestConfirm_singleUse(t *testing.T) {
 
 	// Second confirm with same token
 	rr2 := httptest.NewRecorder()
-	req2 := httptest.NewRequest(http.MethodGet, "/confirm?token="+token, nil)
+	req2 := httptest.NewRequest(http.MethodGet, "/en/confirm?token="+token, nil)
 	app.Handler.ServeHTTP(rr2, req2)
 	if rr2.Code != http.StatusOK {
 		t.Fatalf("second confirm: status = %d", rr2.Code)
@@ -123,7 +123,7 @@ func TestConfirm_expiredToken(t *testing.T) {
 	app.Clock.Advance(8 * 24 * time.Hour)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/confirm?token="+token, nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/confirm?token="+token, nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
@@ -134,7 +134,7 @@ func TestConfirm_expiredToken(t *testing.T) {
 		t.Errorf("expired page should mention expiry or resend\ngot: %s", body)
 	}
 	// Resend form should be present
-	if !strings.Contains(body, `action="/confirm/resend"`) {
+	if !strings.Contains(body, `action="/en/confirm/resend"`) {
 		t.Errorf("expired page missing resend form\ngot: %s", body)
 	}
 }
@@ -148,7 +148,7 @@ func TestConfirm_resendAfterExpiry(t *testing.T) {
 
 	// GET /confirm shows expired + resend form
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/confirm?token="+token, nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/confirm?token="+token, nil)
 	app.Handler.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expired confirm: status = %d", rr.Code)
@@ -166,7 +166,7 @@ func TestConfirm_resendAfterExpiry(t *testing.T) {
 		"csrf_token": {csrfToken},
 		"token":      {token},
 	}
-	rrResend := postForm(app, "/confirm/resend", form, cookies)
+	rrResend := postForm(app, "/en/confirm/resend", form, cookies)
 	if rrResend.Code != http.StatusOK {
 		t.Fatalf("resend: status = %d\nbody: %s", rrResend.Code, rrResend.Body.String())
 	}
@@ -189,7 +189,7 @@ func TestConfirm_resendAfterExpiry(t *testing.T) {
 
 	// New token can confirm the signature
 	rr3 := httptest.NewRecorder()
-	req3 := httptest.NewRequest(http.MethodGet, "/confirm?token="+newToken, nil)
+	req3 := httptest.NewRequest(http.MethodGet, "/en/confirm?token="+newToken, nil)
 	app.Handler.ServeHTTP(rr3, req3)
 	if !strings.Contains(rr3.Body.String(), "confirmed") {
 		t.Errorf("new token did not confirm\ngot: %s", rr3.Body.String())
@@ -208,7 +208,7 @@ func TestConfirm_invalidToken(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/confirm?token=notarealtoken", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/confirm?token=notarealtoken", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {

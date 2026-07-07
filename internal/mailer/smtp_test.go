@@ -167,10 +167,10 @@ func TestMailer_SendConfirmation(t *testing.T) {
 	if !strings.Contains(msg, "To: <user@example.com>") {
 		t.Errorf("message should contain To header, got: %s", msg)
 	}
-	if !strings.Contains(msg, "https://petition.example.com/confirm?token=abc123") {
+	if !strings.Contains(msg, "https://petition.example.com/en/confirm?token=abc123") {
 		t.Errorf("message should contain confirm link, got: %s", msg)
 	}
-	if !strings.Contains(msg, "https://petition.example.com/withdraw?token=def456") {
+	if !strings.Contains(msg, "https://petition.example.com/en/withdraw?token=def456") {
 		t.Errorf("message should contain withdraw link, got: %s", msg)
 	}
 	if strings.Contains(msg, "Reply-To:") {
@@ -575,7 +575,7 @@ func TestMailer_URLs_noDoubleSlash(t *testing.T) {
 		t.Error("double slash in withdraw URL")
 	}
 
-	if !strings.Contains(msg, "https://example.com/confirm?token=tok") {
+	if !strings.Contains(msg, "https://example.com/en/confirm?token=tok") {
 		t.Errorf("confirm URL not formatted correctly, got: %s", msg)
 	}
 }

@@ -2,16 +2,16 @@
 <div id="sign-area">
   {{if not .Open}}
   <section class="border border-black bg-white p-6 shadow-card-sm text-stone-700 text-base leading-relaxed">
-    <p>This petition is now closed. Thank you to everyone who signed.</p>
+    <p>{{$.T "sign.closed"}}</p>
   </section>
   {{else if .Submitted}}
   <section class="border border-black bg-white p-6 shadow-card-sm text-stone-700 text-base leading-relaxed">
-    <p>Thank you! Please check your email to confirm your signature.</p>
+    <p>{{$.T "sign.submitted_thanks"}}</p>
   </section>
   {{else}}
   <section class="border border-black bg-white p-6 shadow-card">
     {{if .SignError}}<p role="alert" class="text-red-700 text-sm font-semibold py-2 px-3 border border-red-700 bg-red-50 mb-4">{{.SignError}}</p>{{end}}
-    <form method="POST" action="/sign">
+    <form method="POST" action="/{{$.Lang}}/sign">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <!-- honeypot: real users leave this empty -->
       <div style="display:none" aria-hidden="true">
@@ -19,33 +19,33 @@
       </div>
 
       <div class="mb-4">
-        <label for="name" class="block text-sm font-semibold mb-1.5 text-stone-900">Name <span aria-hidden="true">*</span></label>
+        <label for="name" class="block text-sm font-semibold mb-1.5 text-stone-900">{{$.T "sign.name_label"}} <span aria-hidden="true">*</span></label>
         <input type="text" id="name" name="name" required autocomplete="name" value="{{.SubmittedName}}" class="w-full text-stone-900 outline-none focus:shadow-focus focus:border-black">
       </div>
       <div class="mb-4">
-        <label for="email" class="block text-sm font-semibold mb-1.5 text-stone-900">Email <span aria-hidden="true">*</span></label>
+        <label for="email" class="block text-sm font-semibold mb-1.5 text-stone-900">{{$.T "sign.email_label"}} <span aria-hidden="true">*</span></label>
         <input type="email" id="email" name="email" required autocomplete="email" value="{{.SubmittedEmail}}" class="w-full text-stone-900 outline-none focus:shadow-focus focus:border-black">
       </div>
       <div class="mb-4">
-        <label for="country" class="block text-sm font-semibold mb-1.5 text-stone-900">Country</label>
+        <label for="country" class="block text-sm font-semibold mb-1.5 text-stone-900">{{$.T "sign.country_label"}}</label>
         <input type="text" id="country" name="country" autocomplete="country-name" value="{{.SubmittedCountry}}" class="w-full text-stone-900 outline-none focus:shadow-focus focus:border-black">
       </div>
       <div class="mb-4">
-        <label for="profession" class="block text-sm font-semibold mb-1.5 text-stone-900">Profession</label>
+        <label for="profession" class="block text-sm font-semibold mb-1.5 text-stone-900">{{$.T "sign.profession_label"}}</label>
         <input type="text" id="profession" name="profession" value="{{.SubmittedProfession}}" class="w-full text-stone-900 outline-none focus:shadow-focus focus:border-black">
       </div>
       <div class="mb-4">
-        <label for="comment" class="block text-sm font-semibold mb-1.5 text-stone-900">Comment</label>
+        <label for="comment" class="block text-sm font-semibold mb-1.5 text-stone-900">{{$.T "sign.comment_label"}}</label>
         <textarea id="comment" name="comment" class="w-full text-stone-900 outline-none focus:shadow-focus focus:border-black min-h-16 resize-y">{{.SubmittedComment}}</textarea>
       </div>
       <div class="mb-3 text-sm text-stone-700 flex items-start gap-2">
         <label class="flex items-start gap-2">
           <input type="checkbox" name="publish_consent"{{if .SubmittedPublishConsent}} checked{{end}} class="mt-0.5 accent-accent">
-          I agree that my name, country, profession, and comment may be shown publicly
+          {{$.T "sign.consent_label"}}
         </label>
       </div>
-      <p class="text-xs text-stone-500 mb-4"><small>By signing you agree to our <a href="/privacy" class="text-stone-900">privacy notice</a>.</small></p>
-      <button type="submit" class="btn-sign">Sign the petition</button>
+      <p class="text-xs text-stone-500 mb-4"><small>{{$.T "sign.privacy_prefix"}} <a href="/{{$.Lang}}/privacy" class="text-stone-900">{{$.T "nav.privacy_link"}}</a>.</small></p>
+      <button type="submit" class="btn-sign">{{$.T "sign.submit"}}</button>
     </form>
   </section>
   {{end}}
@@ -55,9 +55,9 @@
 {{define "confirmed_count"}}
 <div id="confirmed-count" class="border border-black bg-white p-[1.25rem_1.5rem] shadow-card">
   {{if .Goal}}
-  <p class="text-2xl max-[480px]:text-xl font-bold text-stone-900 m-0">{{.ConfirmedCount}} of {{.Goal}} signatures</p>
+  <p class="text-2xl max-[480px]:text-xl font-bold text-stone-900 m-0">{{$.T "count.with_goal" "count" .ConfirmedCount "goal" .Goal}}</p>
   {{else}}
-  <p class="text-2xl max-[480px]:text-xl font-bold text-stone-900 m-0">{{.ConfirmedCount}} {{if eq .ConfirmedCount 1}}person has{{else}}people have{{end}} signed</p>
+  <p class="text-2xl max-[480px]:text-xl font-bold text-stone-900 m-0">{{$.T "count.bare" "count" .ConfirmedCount}}</p>
   {{end}}
 </div>
 {{end}}
@@ -66,7 +66,7 @@
 <div id="names-list">
   {{if and (not .Submitted) .Names}}
   <section>
-    <h2 class="text-xs font-bold uppercase tracking-[0.08em] text-stone-500 mb-3">Supporters</h2>
+    <h2 class="text-xs font-bold uppercase tracking-[0.08em] text-stone-500 mb-3">{{$.T "names.heading"}}</h2>
     <ul class="list-none m-0 p-0">
       {{range .Names}}
       <li class="py-2 border-b border-stone-200 text-[0.9375rem] text-stone-900 last:border-b-0">
@@ -78,9 +78,9 @@
       {{end}}
     </ul>
     {{if gt .NamesTotalPages 1}}
-    <nav class="flex gap-3 mt-4" aria-label="Supporters pages">
-      {{if gt .NamesPrevPage 0}}<a href="/?names_page={{.NamesPrevPage}}" x-target="names-list" class="inline-block py-1.5 px-3.5 border border-black bg-white text-stone-900 no-underline text-sm font-medium shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus transition-[box-shadow,transform] duration-100">← Previous</a>{{end}}
-      {{if gt .NamesNextPage 0}}<a href="/?names_page={{.NamesNextPage}}" x-target="names-list" class="inline-block py-1.5 px-3.5 border border-black bg-white text-stone-900 no-underline text-sm font-medium shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus transition-[box-shadow,transform] duration-100">Next →</a>{{end}}
+    <nav class="flex gap-3 mt-4" aria-label="{{$.T "pagination.supporters_aria_label"}}">
+      {{if gt .NamesPrevPage 0}}<a href="/{{$.Lang}}/?names_page={{.NamesPrevPage}}" x-target="names-list" class="inline-block py-1.5 px-3.5 border border-black bg-white text-stone-900 no-underline text-sm font-medium shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus transition-[box-shadow,transform] duration-100">{{$.T "pagination.prev"}}</a>{{end}}
+      {{if gt .NamesNextPage 0}}<a href="/{{$.Lang}}/?names_page={{.NamesNextPage}}" x-target="names-list" class="inline-block py-1.5 px-3.5 border border-black bg-white text-stone-900 no-underline text-sm font-medium shadow-card-sm hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus transition-[box-shadow,transform] duration-100">{{$.T "pagination.next"}}</a>{{end}}
     </nav>
     {{end}}
   </section>
@@ -88,19 +88,19 @@
 </div>
 {{end}}
 
-{{define "page_title"}}Sign the Petition{{end}}
+{{define "page_title"}}{{$.T "sign.page_title"}}{{end}}
 {{define "head_meta"}}
   <meta name="description" content="{{.MetaDescription}}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Sign the Petition">
+  <meta property="og:title" content="{{$.T "sign.page_title"}}">
   <meta property="og:description" content="{{.MetaDescription}}">
-  <meta property="og:url" content="{{.SiteURL}}/">
+  <meta property="og:url" content="{{.SiteURL}}/{{$.Lang}}/">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Sign the Petition">
+  <meta name="twitter:title" content="{{$.T "sign.page_title"}}">
   <meta name="twitter:description" content="{{.MetaDescription}}">
 {{end}}
 {{define "content"}}
-  <div id="main-content" data-page-title="Sign the Petition">
+  <div id="main-content" data-page-title="{{$.T "sign.page_title"}}">
   <div class="bg-stone-50 min-h-screen">
     <div class="max-w-2xl mx-auto py-10 px-5 max-[480px]:py-5 max-[480px]:px-4 flex flex-col gap-8 max-[480px]:gap-6">
       <article class="text-[1.0625rem] leading-[1.75] text-stone-900 [&_p]:m-0">

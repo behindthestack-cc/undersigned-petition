@@ -14,7 +14,7 @@ func TestSEO_petitionPageHasOGTags(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
@@ -62,7 +62,7 @@ func TestSEO_articlePageHasOGTags(t *testing.T) {
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 
-	rr := adminGetPage(t, app, "/news/"+slug, nil)
+	rr := adminGetPage(t, app, "/en/news/"+slug, nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
 	}
@@ -85,7 +85,7 @@ func TestSEO_privacyPageReachable(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/privacy", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/privacy", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
@@ -103,13 +103,13 @@ func TestSEO_privacyLinkedFromSignForm(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
 	}
-	if !strings.Contains(rr.Body.String(), `href="/privacy"`) {
+	if !strings.Contains(rr.Body.String(), `href="/en/privacy"`) {
 		t.Errorf("sign form does not link to /privacy")
 	}
 }
@@ -149,7 +149,7 @@ func TestSEO_sitemapContainsPetitionAndNews(t *testing.T) {
 	body := rr.Body.String()
 	for _, want := range []string{
 		`urlset`,
-		`/news/` + slug,
+		`/en/news/` + slug,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("sitemap missing %q\ngot: %s", want, body)

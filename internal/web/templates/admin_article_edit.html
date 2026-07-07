@@ -11,7 +11,7 @@
   <p class="text-sm mb-3">
     Status: <span class="badge badge-{{.Article.Status}}">{{.Article.Status}}</span>
     {{if .UnpublishedChanges}}<span class="badge badge-dirty ml-1">Unpublished changes</span>{{end}}
-    {{if .Article.Slug}} — <a href="/news/{{.Article.Slug}}">View: /news/{{.Article.Slug}}</a>{{end}}
+    {{if .Article.Slug}} — <a href="/{{.DefaultLocale}}/news/{{.Article.Slug}}">View: /{{.DefaultLocale}}/news/{{.Article.Slug}}</a>{{end}}
   </p>
   {{end}}
 

@@ -4,9 +4,11 @@ import (
 	"net/http"
 
 	"petition/internal/service"
+	"petition/internal/web/i18n"
 )
 
 type withdrawPageData struct {
+	i18n.Loc
 	AdminEmail   string
 	AdminPage    bool
 	ActiveNav    string
@@ -24,11 +26,12 @@ func (h *Handler) registerWithdrawRoutes() {
 func (h *Handler) withdrawPage(w http.ResponseWriter, r *http.Request) {
 	token := r.URL.Query().Get("token")
 	csrfToken := h.ensureCSRFCookie(w, r)
+	loc := h.loc(r)
 	if token == "" {
-		h.renderTemplate(w, "withdraw.html", withdrawPageData{Outcome: "invalid", CSRFToken: csrfToken})
+		h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "invalid", CSRFToken: csrfToken})
 		return
 	}
-	h.renderTemplate(w, "withdraw.html", withdrawPageData{Outcome: "confirm", Token: token, CSRFToken: csrfToken})
+	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "confirm", Token: token, CSRFToken: csrfToken})
 }
 
 func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
@@ -50,5 +53,5 @@ func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	default:
 		outcomeStr = "invalid"
 	}
-	h.renderTemplate(w, "withdraw.html", withdrawPageData{Outcome: outcomeStr, CSRFToken: csrfToken})
+	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: h.loc(r), Outcome: outcomeStr, CSRFToken: csrfToken})
 }

@@ -19,7 +19,7 @@ func signWithEmail(t *testing.T, app *testhelper.App, email string) string {
 		"email":      {email},
 		"csrf_token": {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign %s: status = %d, body: %s", email, rr.Code, rr.Body.String())
 	}
@@ -75,7 +75,7 @@ func TestSign_dedupeResponses_areIdentical(t *testing.T) {
 	// Sign fresh
 	csrfToken, cookies := getCSRFToken(t, app)
 	form := url.Values{"name": {"A"}, "email": {email}, "csrf_token": {csrfToken}}
-	rr1 := postForm(app, "/sign", form, cookies)
+	rr1 := postForm(app, "/en/sign", form, cookies)
 
 	// Confirm then re-submit
 	app.Worker.Step(context.Background()) //nolint:errcheck
@@ -84,7 +84,7 @@ func TestSign_dedupeResponses_areIdentical(t *testing.T) {
 
 	csrfToken2, cookies2 := getCSRFToken(t, app)
 	form2 := url.Values{"name": {"A"}, "email": {email}, "csrf_token": {csrfToken2}}
-	rr2 := postForm(app, "/sign", form2, cookies2)
+	rr2 := postForm(app, "/en/sign", form2, cookies2)
 
 	if rr1.Code != rr2.Code {
 		t.Errorf("status differs: fresh=%d dup=%d", rr1.Code, rr2.Code)

@@ -22,7 +22,7 @@ func signConfirmAndGetWithdrawalToken(t *testing.T, app *testhelper.App, email s
 		"email":      {email},
 		"csrf_token": {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}
@@ -57,7 +57,7 @@ func TestWithdraw_confirmationEmailIncludesWithdrawalToken(t *testing.T) {
 		"email":      {"alice@example.com"},
 		"csrf_token": {csrfToken},
 	}
-	postForm(app, "/sign", form, cookies)
+	postForm(app, "/en/sign", form, cookies)
 	app.Worker.Step(context.Background()) //nolint:errcheck
 
 	calls := app.Mailer.CallsTo("alice@example.com")
@@ -73,13 +73,13 @@ func TestWithdraw_pageShowsConfirmation(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/withdraw?token=sometoken", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/withdraw?token=sometoken", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
 	}
-	if !strings.Contains(rr.Body.String(), "Confirm withdrawal") || !strings.Contains(rr.Body.String(), `action="/withdraw"`) {
+	if !strings.Contains(rr.Body.String(), "Confirm withdrawal") || !strings.Contains(rr.Body.String(), `action="/en/withdraw"`) {
 		t.Errorf("withdraw page missing confirmation form\ngot: %s", rr.Body.String())
 	}
 }
@@ -90,7 +90,7 @@ func TestWithdraw_happyPath(t *testing.T) {
 
 	// GET /withdraw — show confirmation page
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/withdraw?token="+withdrawalToken, nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/withdraw?token="+withdrawalToken, nil)
 	app.Handler.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /withdraw: status = %d", rr.Code)
@@ -108,7 +108,7 @@ func TestWithdraw_happyPath(t *testing.T) {
 		"csrf_token": {csrfToken},
 		"token":      {withdrawalToken},
 	}
-	rrPost := postForm(app, "/withdraw", form, cookies)
+	rrPost := postForm(app, "/en/withdraw", form, cookies)
 	if rrPost.Code != http.StatusOK {
 		t.Fatalf("POST /withdraw: status = %d\nbody: %s", rrPost.Code, rrPost.Body.String())
 	}
@@ -160,7 +160,7 @@ func TestWithdraw_reSignAfterWithdrawal_createsFreshSignature(t *testing.T) {
 		"csrf_token": {csrfToken},
 		"token":      {withdrawalToken},
 	}
-	rrPost := postForm(app, "/withdraw", form, cookies)
+	rrPost := postForm(app, "/en/withdraw", form, cookies)
 	if rrPost.Code != http.StatusOK {
 		t.Fatalf("POST /withdraw: status = %d", rrPost.Code)
 	}
@@ -191,7 +191,7 @@ func TestWithdraw_invalidToken(t *testing.T) {
 		"csrf_token": {csrfToken},
 		"token":      {"notarealtoken"},
 	}
-	rr := postForm(app, "/withdraw", form, cookies)
+	rr := postForm(app, "/en/withdraw", form, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
 	}

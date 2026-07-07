@@ -254,7 +254,7 @@ func TestAdmin_logout(t *testing.T) {
 func getCSRFTokenWithCookies(t *testing.T, app *testhelper.App, existing []*http.Cookie) (string, []*http.Cookie) {
 	t.Helper()
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	for _, c := range existing {
 		req.AddCookie(c)
 	}

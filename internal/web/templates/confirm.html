@@ -1,57 +1,57 @@
-{{define "page_title"}}Confirm Signature{{end}}
+{{define "page_title"}}{{$.T "confirm.page_title"}}{{end}}
 {{define "head_meta"}}
-  <meta name="description" content="Confirm your petition signature via the link sent to your email.">
+  <meta name="description" content="{{$.T "confirm.meta_description"}}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Confirm Signature">
-  <meta property="og:description" content="Confirm your petition signature via the link sent to your email.">
+  <meta property="og:title" content="{{$.T "confirm.page_title"}}">
+  <meta property="og:description" content="{{$.T "confirm.meta_description"}}">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Confirm Signature">
-  <meta name="twitter:description" content="Confirm your petition signature via the link sent to your email.">
+  <meta name="twitter:title" content="{{$.T "confirm.page_title"}}">
+  <meta name="twitter:description" content="{{$.T "confirm.meta_description"}}">
 {{end}}
 {{define "content"}}
-  <div id="main-content" data-page-title="Confirm Signature">
+  <div id="main-content" data-page-title="{{$.T "confirm.page_title"}}">
   <div class="min-h-screen bg-stone-50 flex items-start justify-center pt-16 px-4">
     <div class="w-full max-w-md">
       {{if eq .Outcome "success"}}
       <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
-        <h1 class="text-2xl font-bold text-stone-900 mb-4">Signature confirmed</h1>
-        <p class="text-stone-700 leading-relaxed">Your signature has been confirmed. Thank you for signing!</p>
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">{{$.T "confirm.success_title"}}</h1>
+        <p class="text-stone-700 leading-relaxed">{{$.T "confirm.success_body"}}</p>
         <div class="mt-6">
-          <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+          <a href="/{{$.Lang}}/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">{{$.T "nav.back_to_petition"}}</a>
         </div>
       </div>
       {{else if eq .Outcome "already_confirmed"}}
       <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
-        <h1 class="text-2xl font-bold text-stone-900 mb-4">Already confirmed</h1>
-        <p class="text-stone-700 leading-relaxed">Your signature has already been confirmed.</p>
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">{{$.T "confirm.already_title"}}</h1>
+        <p class="text-stone-700 leading-relaxed">{{$.T "confirm.already_body"}}</p>
         <div class="mt-6">
-          <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+          <a href="/{{$.Lang}}/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">{{$.T "nav.back_to_petition"}}</a>
         </div>
       </div>
       {{else if eq .Outcome "expired"}}
       <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
-        <h1 class="text-2xl font-bold text-stone-900 mb-4">Link expired</h1>
-        <p class="text-stone-700 leading-relaxed mb-6">This confirmation link has expired or already been used.</p>
-        <form method="POST" action="/confirm/resend">
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">{{$.T "confirm.expired_title"}}</h1>
+        <p class="text-stone-700 leading-relaxed mb-6">{{$.T "confirm.expired_body"}}</p>
+        <form method="POST" action="/{{$.Lang}}/confirm/resend">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <input type="hidden" name="token" value="{{.Token}}">
-          <button type="submit" class="bg-[#BFD7FF] text-stone-900 font-bold border border-stone-800 shadow-[0_1px_2px_0_#0000001f] px-6 py-3 hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BFD7FF]">Send a new confirmation email</button>
+          <button type="submit" class="bg-[#BFD7FF] text-stone-900 font-bold border border-stone-800 shadow-[0_1px_2px_0_#0000001f] px-6 py-3 hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BFD7FF]">{{$.T "confirm.resend_button"}}</button>
         </form>
       </div>
       {{else if eq .Outcome "resent"}}
       <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
-        <h1 class="text-2xl font-bold text-stone-900 mb-4">Email sent</h1>
-        <p class="text-stone-700 leading-relaxed">A new confirmation email has been sent. Please check your inbox.</p>
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">{{$.T "confirm.resent_title"}}</h1>
+        <p class="text-stone-700 leading-relaxed">{{$.T "confirm.resent_body"}}</p>
         <div class="mt-6">
-          <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+          <a href="/{{$.Lang}}/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">{{$.T "nav.back_to_petition"}}</a>
         </div>
       </div>
       {{else}}
       <div class="border border-stone-800 bg-white p-8 shadow-[0_1px_2px_0_#0000001f]">
-        <h1 class="text-2xl font-bold text-stone-900 mb-4">Invalid link</h1>
-        <p class="text-stone-700 leading-relaxed">This confirmation link is invalid.</p>
+        <h1 class="text-2xl font-bold text-stone-900 mb-4">{{$.T "common.invalid_link_title"}}</h1>
+        <p class="text-stone-700 leading-relaxed">{{$.T "confirm.invalid_body"}}</p>
         <div class="mt-6">
-          <a href="/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">← Back to petition</a>
+          <a href="/{{$.Lang}}/" class="text-stone-900 underline underline-offset-2 hover:text-stone-600 font-medium">{{$.T "nav.back_to_petition"}}</a>
         </div>
       </div>
       {{end}}

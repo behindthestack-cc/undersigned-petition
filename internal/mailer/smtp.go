@@ -139,19 +139,25 @@ func htmlWrapper(content string) string {
 </html>`
 }
 
+// localePrefix is prepended to every link this mailer builds. The public
+// site now requires a locale path prefix (ADR-0022); the supporter's actual
+// browsing locale isn't captured yet (that's issue #116), so every email
+// link falls back to English, same as an unknown locale would.
+const localePrefix = "/en"
+
 func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken string) error {
 	subject := "Confirm your signature"
 	textBody := fmt.Sprintf(
-		"Please confirm your signature by clicking this link:\n%s/confirm?token=%s\n\nTo withdraw your signature, click this link:\n%s/withdraw?token=%s",
-		m.config.SiteURL, confirmToken, m.config.SiteURL, withdrawalToken,
+		"Please confirm your signature by clicking this link:\n%s%s/confirm?token=%s\n\nTo withdraw your signature, click this link:\n%s%s/withdraw?token=%s",
+		m.config.SiteURL, localePrefix, confirmToken, m.config.SiteURL, localePrefix, withdrawalToken,
 	)
 	htmlContent := fmt.Sprintf(
 		`<p style="font-size:16px;color:#333;line-height:1.5;">Please confirm your signature by clicking the button below.</p>
 <div style="text-align:center;margin:24px 0;">
-<a href="%s/confirm?token=%s" style="display:inline-block;background:#bfd7ff;color:#000;padding:12px 32px;text-decoration:none;border-radius:4px;font-size:16px;font-weight:bold;">Confirm signature</a>
+<a href="%s%s/confirm?token=%s" style="display:inline-block;background:#bfd7ff;color:#000;padding:12px 32px;text-decoration:none;border-radius:4px;font-size:16px;font-weight:bold;">Confirm signature</a>
 </div>
-<p style="font-size:14px;color:#666;">To withdraw your signature, <a href="%s/withdraw?token=%s" style="color:#1f2937;">click here</a>.</p>`,
-		m.config.SiteURL, confirmToken, m.config.SiteURL, withdrawalToken,
+<p style="font-size:14px;color:#666;">To withdraw your signature, <a href="%s%s/withdraw?token=%s" style="color:#1f2937;">click here</a>.</p>`,
+		m.config.SiteURL, localePrefix, confirmToken, m.config.SiteURL, localePrefix, withdrawalToken,
 	)
 	return m.sendMessage(address, subject, textBody, htmlContent)
 }

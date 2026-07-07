@@ -13,7 +13,7 @@ import (
 func TestContact_returnsPlaceholder(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := adminGetPage(t, app, "/contact", nil)
+	rr := adminGetPage(t, app, "/en/contact", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /contact: status = %d, want 200", rr.Code)
 	}
@@ -28,7 +28,7 @@ func TestContact_returnsPlaceholder(t *testing.T) {
 func TestContact_headerHighlightsContact(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := adminGetPage(t, app, "/contact", nil)
+	rr := adminGetPage(t, app, "/en/contact", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /contact: status = %d, want 200", rr.Code)
 	}
@@ -36,7 +36,7 @@ func TestContact_headerHighlightsContact(t *testing.T) {
 	if !strings.Contains(body, `aria-label="Primary navigation"`) {
 		t.Errorf("GET /contact: body missing site header\ngot: %s", body)
 	}
-	if !strings.Contains(body, `href="/contact"`) {
+	if !strings.Contains(body, `href="/en/contact"`) {
 		t.Errorf("GET /contact: Contact link not found\ngot: %s", body)
 	}
 	if strings.Count(body, `aria-current="page"`) != 1 {
@@ -48,7 +48,7 @@ func TestContact_headerHighlightsContact(t *testing.T) {
 func TestContact_hasOwnMeta(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := adminGetPage(t, app, "/contact", nil)
+	rr := adminGetPage(t, app, "/en/contact", nil)
 	body := rr.Body.String()
 	if !strings.Contains(body, "<title>Contact") {
 		t.Errorf("GET /contact: expected page-specific <title>\ngot: %s", body)

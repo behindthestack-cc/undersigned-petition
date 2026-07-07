@@ -12,14 +12,19 @@ import (
 
 	"petition/internal/domain"
 	"petition/internal/store"
+	"petition/internal/web/i18n"
 )
 
 type adminArticlesData struct {
-	AdminEmail      string
-	CSRFToken       string
-	BypassActive    bool
-	ActiveAdminNav  string
-	Articles        []store.Article
+	AdminEmail     string
+	CSRFToken      string
+	BypassActive   bool
+	ActiveAdminNav string
+	Articles       []store.Article
+	// DefaultLocale prefixes the "view on site" links below — admin isn't
+	// locale-aware yet (#117), so these always point at the default locale
+	// rather than hardcoding "en".
+	DefaultLocale string
 }
 
 type adminArticleEditData struct {
@@ -30,6 +35,7 @@ type adminArticleEditData struct {
 	Article            *store.Article
 	Saved              bool
 	UnpublishedChanges bool
+	DefaultLocale      string
 }
 
 type newsArticleView struct {
@@ -38,6 +44,7 @@ type newsArticleView struct {
 }
 
 type publicNewsData struct {
+	i18n.Loc
 	AdminEmail   string
 	AdminPage    bool
 	ActiveNav    string
@@ -52,6 +59,7 @@ type publicNewsData struct {
 }
 
 type publicArticleData struct {
+	i18n.Loc
 	AdminEmail      string
 	AdminPage       bool
 	ActiveNav       string
@@ -61,7 +69,6 @@ type publicArticleData struct {
 	MetaDescription string
 	BypassActive    bool
 	ShowUpdatedDate bool
-	UpdatedDate     string
 }
 
 func (h *Handler) registerArticleRoutes() {
@@ -98,6 +105,7 @@ func (h *Handler) adminArticleList(w http.ResponseWriter, r *http.Request) {
 		BypassActive:   h.bypassActive(),
 		Articles:       articles,
 		ActiveAdminNav: "articles",
+		DefaultLocale:  i18n.DefaultLocale().Code,
 	})
 }
 
@@ -108,10 +116,11 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
-		AdminEmail:         adminEmail,
-		CSRFToken:          csrfToken,
-		BypassActive:       h.bypassActive(),
-		ActiveAdminNav:     "articles",
+		AdminEmail:     adminEmail,
+		CSRFToken:      csrfToken,
+		BypassActive:   h.bypassActive(),
+		ActiveAdminNav: "articles",
+		DefaultLocale:  i18n.DefaultLocale().Code,
 	})
 }
 
@@ -166,6 +175,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		Article:            a,
 		UnpublishedChanges: a.HasUnpublishedChanges(),
 		ActiveAdminNav:     "articles",
+		DefaultLocale:      i18n.DefaultLocale().Code,
 	})
 }
 
@@ -197,6 +207,7 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 		Saved:              true,
 		UnpublishedChanges: a.HasUnpublishedChanges(),
 		ActiveAdminNav:     "articles",
+		DefaultLocale:      i18n.DefaultLocale().Code,
 	})
 }
 
@@ -339,6 +350,7 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := publicNewsData{
+		Loc:        h.loc(r),
 		ActiveNav:  "news",
 		Articles:   views,
 		Total:      total,
@@ -367,13 +379,13 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.renderBoostedOrFull(w, r, "public_article.html", publicArticleData{
+		Loc:             h.loc(r),
 		ActiveNav:       "news",
 		Article:         a,
 		Body:            template.HTML(a.Body),
 		SiteURL:         h.siteURL,
 		MetaDescription: truncateStr(stripHTMLTags(a.Body), 160),
 		ShowUpdatedDate: a.ShowUpdatedDate(),
-		UpdatedDate:     a.LastPublishedAt.Format("2 January 2006"),
 	})
 }
 

@@ -21,7 +21,7 @@ func TestAdminPublishButton_pendingWithConsent(t *testing.T) {
 
 	// Sign with consent but DON'T confirm → pending + consent
 	csrfToken, signCookies := getCSRFToken(t, app)
-	rr := postForm(app, "/sign", url.Values{
+	rr := postForm(app, "/en/sign", url.Values{
 		"name":            {"Carol"},
 		"email":           {"carol@example.com"},
 		"publish_consent": {"on"},
@@ -78,7 +78,7 @@ func TestAdminPublishButton_noConsent(t *testing.T) {
 
 	// Sign WITHOUT consent, confirm
 	csrfToken, signCookies := getCSRFToken(t, app)
-	rr := postForm(app, "/sign", url.Values{
+	rr := postForm(app, "/en/sign", url.Values{
 		"name":       {"Diana"},
 		"email":      {"diana@example.com"},
 		"csrf_token": {csrfToken},

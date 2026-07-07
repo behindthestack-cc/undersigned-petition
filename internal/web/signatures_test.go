@@ -32,7 +32,7 @@ func signAndConfirm(t *testing.T, app *testhelper.App, name, email string) {
 		"publish_consent": {"on"},
 		"csrf_token":      {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}
@@ -57,7 +57,7 @@ func signPending(t *testing.T, app *testhelper.App, name, email string) {
 		"email":      {email},
 		"csrf_token": {csrfToken},
 	}
-	rr := postFormWithIP(app, "/sign", form, cookies, signTestIP(email))
+	rr := postFormWithIP(app, "/en/sign", form, cookies, signTestIP(email))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}

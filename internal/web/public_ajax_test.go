@@ -23,7 +23,7 @@ func getWithHeader(app *testhelper.App, path, headerKey, headerValue string) *ht
 func TestNamesListFragment_AJAXRequest(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := getWithHeader(app, "/", "X-Alpine-Request", "true")
+	rr := getWithHeader(app, "/en/", "X-Alpine-Request", "true")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
@@ -43,7 +43,7 @@ func TestNamesListFragment_fullPageRequest(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {
@@ -63,7 +63,7 @@ func TestNamesListFragment_fullPageRequest(t *testing.T) {
 func TestNamesListFragment_paginationAJAX(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := getWithHeader(app, "/?names_page=1", "X-Alpine-Request", "true")
+	rr := getWithHeader(app, "/en/?names_page=1", "X-Alpine-Request", "true")
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
@@ -83,7 +83,7 @@ func TestCount_returnsFragment(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/count", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/count", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {

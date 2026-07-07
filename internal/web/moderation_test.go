@@ -31,7 +31,7 @@ func seedConfirmedSig(t *testing.T, app *testhelper.App, name, email string) int
 		"publish_consent": {"on"},
 		"csrf_token":      {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}
@@ -60,7 +60,7 @@ func seedPendingSig(t *testing.T, app *testhelper.App, name, email string) int64
 		"email":      {email},
 		"csrf_token": {csrfToken},
 	}
-	rr := postForm(app, "/sign", form, cookies)
+	rr := postForm(app, "/en/sign", form, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("sign: status = %d", rr.Code)
 	}
@@ -116,7 +116,7 @@ func TestModeration_publish_refusedWithoutConsent(t *testing.T) {
 		"email":      {"bob@example.com"},
 		"csrf_token": {csrfToken},
 	}
-	postForm(app, "/sign", form, signCookies)
+	postForm(app, "/en/sign", form, signCookies)
 	app.Worker.Step(context.Background()) //nolint:errcheck
 	calls := app.Mailer.CallsTo("bob@example.com")
 	app.ConfirmationService.Confirm(calls[0].Token) //nolint:errcheck
@@ -297,7 +297,7 @@ func TestModeration_publicNamesListEmpty(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	// Empty names list — Supporters section should not appear
@@ -315,7 +315,7 @@ func TestModeration_publicNamesList(t *testing.T) {
 	postAdminAction(t, app, sigID, "publish", cookies) //nolint:errcheck
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	body := rr.Body.String()
@@ -340,7 +340,7 @@ func TestModeration_rejectedExcludedFromPublicList(t *testing.T) {
 	postAdminAction(t, app, sigID, "reject", cookies)  //nolint:errcheck
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rr, req)
 
 	if strings.Contains(rr.Body.String(), "Alice Smith") {
@@ -360,7 +360,7 @@ func TestModeration_publishedNotAppearsWithoutConsent(t *testing.T) {
 		"email":      {"bob@example.com"},
 		"csrf_token": {csrfToken},
 	}
-	postForm(app, "/sign", form, signCookies)
+	postForm(app, "/en/sign", form, signCookies)
 	app.Worker.Step(context.Background()) //nolint:errcheck
 	calls := app.Mailer.CallsTo("bob@example.com")
 	app.ConfirmationService.Confirm(calls[0].Token) //nolint:errcheck
@@ -375,7 +375,7 @@ func TestModeration_publishedNotAppearsWithoutConsent(t *testing.T) {
 
 	// Bob does not appear in the public list
 	rrPub := httptest.NewRecorder()
-	reqPub := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqPub := httptest.NewRequest(http.MethodGet, "/en/", nil)
 	app.Handler.ServeHTTP(rrPub, reqPub)
 	if strings.Contains(rrPub.Body.String(), "Bob") {
 		t.Error("no-consent signer should not appear in public list")

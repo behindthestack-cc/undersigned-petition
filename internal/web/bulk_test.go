@@ -62,7 +62,7 @@ func seedManyPendingSigs(t *testing.T, app *testhelper.App, prefix string, n int
 			"email":      {email},
 			"csrf_token": {csrfToken},
 		}
-		rr := postFormWithIP(app, "/sign", form, cookies, signTestIP(email))
+		rr := postFormWithIP(app, "/en/sign", form, cookies, signTestIP(email))
 		if rr.Code != http.StatusOK {
 			t.Fatalf("sign %s: status = %d", email, rr.Code)
 		}

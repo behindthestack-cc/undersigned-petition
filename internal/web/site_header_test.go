@@ -48,9 +48,9 @@ func TestSiteHeader_presentOnPublicPages(t *testing.T) {
 	cookies := adminLogin(t, app)
 	slug := publishTestArticle(t, app, cookies, "Header Test Article", "<p>Body</p>")
 
-	wantLinks := []string{`href="/"`, `href="/news"`, `href="/contact"`}
+	wantLinks := []string{`href="/en/"`, `href="/en/news"`, `href="/en/contact"`}
 
-	for _, path := range []string{"/", "/news", "/news/" + slug} {
+	for _, path := range []string{"/en/", "/en/news", "/en/news/" + slug} {
 		rr := adminGetPage(t, app, path, nil)
 		if rr.Code != http.StatusOK {
 			t.Fatalf("GET %s: status = %d, want 200", path, rr.Code)
@@ -77,7 +77,7 @@ func TestSiteHeader_mutuallyExclusiveWithAdminTopbar(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	rr := adminGetPage(t, app, "/", nil)
+	rr := adminGetPage(t, app, "/en/", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /: status = %d, want 200", rr.Code)
 	}
@@ -104,9 +104,9 @@ func TestSiteHeader_activeNavHighlighting(t *testing.T) {
 	cases := []struct {
 		path string
 	}{
-		{"/"},
-		{"/news"},
-		{"/news/" + slug},
+		{"/en/"},
+		{"/en/news"},
+		{"/en/news/" + slug},
 	}
 
 	for _, c := range cases {
@@ -129,12 +129,12 @@ func TestSiteHeader_noAdHocBackLinks(t *testing.T) {
 	cookies := adminLogin(t, app)
 	slug := publishTestArticle(t, app, cookies, "Back Link Article", "<p>Body</p>")
 
-	rr := adminGetPage(t, app, "/news", nil)
+	rr := adminGetPage(t, app, "/en/news", nil)
 	if strings.Contains(rr.Body.String(), "Back to petition") {
 		t.Errorf("GET /news: ad-hoc back link should be removed\ngot: %s", rr.Body.String())
 	}
 
-	rr2 := adminGetPage(t, app, "/news/"+slug, nil)
+	rr2 := adminGetPage(t, app, "/en/news/"+slug, nil)
 	if strings.Contains(rr2.Body.String(), "All articles") {
 		t.Errorf("GET /news/%s: ad-hoc back link should be removed\ngot: %s", slug, rr2.Body.String())
 	}
