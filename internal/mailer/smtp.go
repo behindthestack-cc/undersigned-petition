@@ -145,31 +145,29 @@ func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken string)
 		"Please confirm your signature by clicking this link:\n%s/confirm?token=%s\n\nTo withdraw your signature, click this link:\n%s/withdraw?token=%s",
 		m.config.SiteURL, confirmToken, m.config.SiteURL, withdrawalToken,
 	)
-	htmlBody := htmlWrapper(fmt.Sprintf(
+	htmlContent := fmt.Sprintf(
 		`<p style="font-size:16px;color:#333;line-height:1.5;">Please confirm your signature by clicking the button below.</p>
 <div style="text-align:center;margin:24px 0;">
 <a href="%s/confirm?token=%s" style="display:inline-block;background:#bfd7ff;color:#000;padding:12px 32px;text-decoration:none;border-radius:4px;font-size:16px;font-weight:bold;">Confirm signature</a>
 </div>
 <p style="font-size:14px;color:#666;">To withdraw your signature, <a href="%s/withdraw?token=%s" style="color:#1f2937;">click here</a>.</p>`,
 		m.config.SiteURL, confirmToken, m.config.SiteURL, withdrawalToken,
-	))
-	msg := m.buildMessage(address, subject, textBody, htmlBody)
-	return m.send(address, msg)
+	)
+	return m.sendMessage(address, subject, textBody, htmlContent)
 }
 
 func (m *Mailer) SendAlreadySigned(address string) error {
-	subject := "Already signed"
-	textBody := "You have already signed this petition."
-	htmlBody := htmlWrapper(`<p style="font-size:16px;color:#333;line-height:1.5;">You have already signed this petition.</p>`)
-	msg := m.buildMessage(address, subject, textBody, htmlBody)
-	return m.send(address, msg)
+	return m.sendMessage(address, "Already signed", "You have already signed this petition.",
+		`<p style="font-size:16px;color:#333;line-height:1.5;">You have already signed this petition.</p>`)
 }
 
 func (m *Mailer) SendAlreadyOnFile(address string) error {
-	subject := "Signature already on file"
-	textBody := "Your signature is already on file."
-	htmlBody := htmlWrapper(`<p style="font-size:16px;color:#333;line-height:1.5;">Your signature is already on file.</p>`)
-	msg := m.buildMessage(address, subject, textBody, htmlBody)
+	return m.sendMessage(address, "Signature already on file", "Your signature is already on file.",
+		`<p style="font-size:16px;color:#333;line-height:1.5;">Your signature is already on file.</p>`)
+}
+
+func (m *Mailer) sendMessage(address, subject, textBody, htmlContent string) error {
+	msg := m.buildMessage(address, subject, textBody, htmlWrapper(htmlContent))
 	return m.send(address, msg)
 }
 
@@ -194,21 +192,20 @@ func (m *Mailer) buildMessage(to, subject, textBody, htmlBody string) []byte {
 	b.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=%s\r\n", boundary))
 	b.WriteString("\r\n")
 
-	b.WriteString(fmt.Sprintf("--%s\r\n", boundary))
-	b.WriteString("Content-Type: text/plain; charset=\"UTF-8\"\r\n")
-	b.WriteString("\r\n")
-	b.WriteString(textBody)
-	b.WriteString("\r\n")
-
-	b.WriteString(fmt.Sprintf("--%s\r\n", boundary))
-	b.WriteString("Content-Type: text/html; charset=\"UTF-8\"\r\n")
-	b.WriteString("\r\n")
-	b.WriteString(htmlBody)
-	b.WriteString("\r\n")
+	writeMIMEPart(&b, boundary, "text/plain", textBody)
+	writeMIMEPart(&b, boundary, "text/html", htmlBody)
 
 	b.WriteString(fmt.Sprintf("--%s--\r\n", boundary))
 
 	return []byte(b.String())
+}
+
+func writeMIMEPart(b *strings.Builder, boundary, contentType, body string) {
+	b.WriteString(fmt.Sprintf("--%s\r\n", boundary))
+	b.WriteString(fmt.Sprintf("Content-Type: %s; charset=\"UTF-8\"\r\n", contentType))
+	b.WriteString("\r\n")
+	b.WriteString(body)
+	b.WriteString("\r\n")
 }
 
 func (m *Mailer) send(to string, msg []byte) error {
