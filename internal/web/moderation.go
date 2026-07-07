@@ -82,7 +82,7 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request, adminE
 		}
 	}
 
-var published, skipped int
+	var published, skipped int
 	var bulkErr error
 	var actionLabel string
 	switch action {

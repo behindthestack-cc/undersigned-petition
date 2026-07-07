@@ -22,11 +22,11 @@ type adminArticlesData struct {
 }
 
 type adminArticleEditData struct {
-	AdminEmail        string
-	CSRFToken         string
-	BypassActive      bool
-	Article           *store.Article
-	Saved             bool
+	AdminEmail         string
+	CSRFToken          string
+	BypassActive       bool
+	Article            *store.Article
+	Saved              bool
 	UnpublishedChanges bool
 }
 

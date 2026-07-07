@@ -37,10 +37,10 @@ type signaturesPageData struct {
 }
 
 type signatureDetailData struct {
-	AdminEmail      string
-	CSRFToken       string
-	BypassActive    bool
-	Detail          *store.FullSignatureDetail
+	AdminEmail          string
+	CSRFToken           string
+	BypassActive        bool
+	Detail              *store.FullSignatureDetail
 	DetailDisplayStatus string
 }
 
@@ -147,10 +147,10 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	detailData := signatureDetailData{
-		AdminEmail:      adminEmail,
-		CSRFToken:       csrfToken,
-		BypassActive:    h.bypassActive(),
-		Detail:          detail,
+		AdminEmail:          adminEmail,
+		CSRFToken:           csrfToken,
+		BypassActive:        h.bypassActive(),
+		Detail:              detail,
 		DetailDisplayStatus: displayStatus(detail.Status, detail.RejectedAt),
 	}
 	if isFragmentRequest(r) {
