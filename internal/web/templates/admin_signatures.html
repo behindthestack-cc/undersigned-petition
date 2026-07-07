@@ -22,7 +22,7 @@
 
     <div class="flex gap-2.5 items-center py-[0.4375rem] px-2.5 bg-gray-100 border border-black text-[0.8125rem]">
       <label for="bulk-action">Bulk action:</label>
-      <select id="bulk-action" name="action" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
+      <select id="bulk-action" name="action" class="focus:outline-none focus:shadow-focus">
         <option value="publish">Publish</option>
         <option value="unpublish">Unpublish</option>
         <option value="reject">Reject</option>
@@ -126,7 +126,7 @@
         x-target="sig-table-area">
     <div class="flex flex-col gap-[0.1875rem]">
       <span class="text-[0.6875rem] font-bold text-gray-700 uppercase tracking-[0.04em]">Status</span>
-      <select name="status" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
+      <select name="status" class="focus:outline-none focus:shadow-focus">
         <option value="">All</option>
         <option value="pending"   {{if eq .Filter.Status "pending"}}selected{{end}}>Pending</option>
         <option value="confirmed" {{if eq .Filter.Status "confirmed"}}selected{{end}}>Confirmed</option>
@@ -135,7 +135,7 @@
     </div>
     <div class="flex flex-col gap-[0.1875rem]">
       <span class="text-[0.6875rem] font-bold text-gray-700 uppercase tracking-[0.04em]">Verification</span>
-      <select name="verification_method" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
+      <select name="verification_method" class="focus:outline-none focus:shadow-focus">
         <option value="">All</option>
         <option value="email"    {{if eq .Filter.VerificationMethod "email"}}selected{{end}}>Email</option>
         <option value="bypassed" {{if eq .Filter.VerificationMethod "bypassed"}}selected{{end}}>Bypassed</option>
@@ -147,7 +147,7 @@
     </label>
     <div class="flex flex-col gap-[0.1875rem]">
       <span class="text-[0.6875rem] font-bold text-gray-700 uppercase tracking-[0.04em]">Search</span>
-      <input type="text" name="q" value="{{.Filter.Search}}" placeholder="name / email…" class="border border-[#aaa] py-1 px-2 text-[0.8125rem] font-[inherit] bg-white focus:outline-none focus:shadow-focus">
+      <input type="text" name="q" value="{{.Filter.Search}}" placeholder="name / email…" class="focus:outline-none focus:shadow-focus">
     </div>
     <button type="submit" class="btn-primary">Filter</button>
   </form>
