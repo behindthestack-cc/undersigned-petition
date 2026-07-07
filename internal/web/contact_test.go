@@ -40,7 +40,7 @@ func TestContact_headerHighlightsContact(t *testing.T) {
 		t.Errorf("GET /contact: Contact link not found\ngot: %s", body)
 	}
 	if strings.Count(body, `aria-current="page"`) != 2 {
-		t.Errorf("GET /contact: expected exactly one aria-current=\"page\"\ngot: %s", body)
+		t.Errorf("GET /contact: expected exactly 2 aria-current=\"page\"\ngot: %s", body)
 	}
 }
 

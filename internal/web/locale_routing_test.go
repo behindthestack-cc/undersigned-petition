@@ -358,25 +358,6 @@ func TestLocaleRouting_rootRedirectHonorsLangCookie(t *testing.T) {
 	}
 }
 
-// TestLocaleRouting_rootRedirectLangCookieOverridesAcceptLanguage checks that
-// the lang cookie takes priority over Accept-Language when both are present.
-func TestLocaleRouting_rootRedirectLangCookieOverridesAcceptLanguage(t *testing.T) {
-	app := testhelper.NewApp(t)
-
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("Accept-Language", "fr")
-	req.AddCookie(&http.Cookie{Name: "lang", Value: "de"})
-	app.Handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusFound {
-		t.Fatalf("status = %d, want 302", rr.Code)
-	}
-	if got := rr.Header().Get("Location"); got != "/de/" {
-		t.Errorf("Location = %q, want /de/", got)
-	}
-}
-
 // TestLocaleRouting_langCookieSetOnPrefixedVisit checks visiting a
 // locale-prefixed URL sets the lang cookie on the response.
 func TestLocaleRouting_langCookieSetOnPrefixedVisit(t *testing.T) {

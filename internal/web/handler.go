@@ -183,18 +183,15 @@ type LanguageSwitchLink struct {
 // the full locale registry, each pointing to the same clean path under that
 // locale's prefix.
 func allLanguageSwitchLinks(cleanPath, currentCode string) []LanguageSwitchLink {
-	links := make([]LanguageSwitchLink, 0, len(i18n.Registry))
-	for _, loc := range i18n.Registry {
+	links := make([]LanguageSwitchLink, len(i18n.Registry))
+	for i, loc := range i18n.Registry {
 		u := "/" + loc.Code + cleanPath
-		if u == "//" {
-			u = "/" + loc.Code + "/"
-		}
-		links = append(links, LanguageSwitchLink{
+		links[i] = LanguageSwitchLink{
 			Code:    loc.Code,
 			Endonym: loc.Endonym,
 			URL:     u,
 			Current: loc.Code == currentCode,
-		})
+		}
 	}
 	return links
 }

@@ -320,6 +320,6 @@ func TestBoostedNav_siteNavRendersActiveLink(t *testing.T) {
 	body := rr.Body.String()
 	// The site_nav block should have aria-current="page" on the News link and the language switch
 	if strings.Count(body, `aria-current="page"`) != 2 {
-		t.Errorf("boosted /news: expected exactly 1 aria-current, got:\n%s", body)
+		t.Errorf("boosted /news: expected exactly 2 aria-current, got:\n%s", body)
 	}
 }
