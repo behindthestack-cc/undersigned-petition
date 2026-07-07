@@ -19,25 +19,27 @@ type sigRowData struct {
 }
 
 type signaturesPageData struct {
-	AdminEmail   string
-	CSRFToken    string
-	BypassActive bool
-	Stats        store.SignatureStats
-	Rows         []sigRowData
-	Total        int
-	Page         int
-	PrevPage     int
-	NextPage     int
-	PerPage      int
-	TotalPages   int
-	Filter       store.SignatureFilter
-}
-
-type signatureDetailData struct {
 	AdminEmail      string
 	CSRFToken       string
 	BypassActive    bool
-	Detail          *store.FullSignatureDetail
+	ActiveAdminNav  string
+	Stats           store.SignatureStats
+	Rows            []sigRowData
+	Total           int
+	Page            int
+	PrevPage        int
+	NextPage        int
+	PerPage         int
+	TotalPages      int
+	Filter          store.SignatureFilter
+}
+
+type signatureDetailData struct {
+	AdminEmail          string
+	CSRFToken           string
+	BypassActive        bool
+	ActiveAdminNav      string
+	Detail              *store.FullSignatureDetail
 	DetailDisplayStatus string
 }
 
@@ -103,6 +105,7 @@ func (h *Handler) adminSignatureList(w http.ResponseWriter, r *http.Request) {
 	}
 	data.AdminEmail = adminEmail
 	data.BypassActive = h.bypassActive()
+	data.ActiveAdminNav = "signatures"
 
 	if isFragmentRequest(r) {
 		h.renderFragment(w, "admin_signatures.html", "sig_table_fragment", data)
@@ -144,10 +147,11 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	detailData := signatureDetailData{
-		AdminEmail:      adminEmail,
-		CSRFToken:       csrfToken,
-		BypassActive:    h.bypassActive(),
-		Detail:          detail,
+		AdminEmail:          adminEmail,
+		CSRFToken:           csrfToken,
+		BypassActive:        h.bypassActive(),
+		ActiveAdminNav:      "signatures",
+		Detail:              detail,
 		DetailDisplayStatus: displayStatus(detail.Status, detail.RejectedAt),
 	}
 	if isFragmentRequest(r) {

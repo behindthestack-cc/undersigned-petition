@@ -18,9 +18,10 @@ type adminLoginData struct {
 }
 
 type adminDashboardData struct {
-	AdminEmail   string
-	CSRFToken    string
-	BypassActive bool
+	AdminEmail      string
+	CSRFToken       string
+	BypassActive    bool
+	ActiveAdminNav  string
 }
 
 func (h *Handler) registerAdminRoutes() {

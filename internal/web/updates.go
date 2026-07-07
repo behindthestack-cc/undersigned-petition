@@ -15,18 +15,20 @@ import (
 )
 
 type adminArticlesData struct {
-	AdminEmail   string
-	CSRFToken    string
-	BypassActive bool
-	Articles     []store.Article
+	AdminEmail      string
+	CSRFToken       string
+	BypassActive    bool
+	ActiveAdminNav  string
+	Articles        []store.Article
 }
 
 type adminArticleEditData struct {
-	AdminEmail        string
-	CSRFToken         string
-	BypassActive      bool
-	Article           *store.Article
-	Saved             bool
+	AdminEmail         string
+	CSRFToken          string
+	BypassActive       bool
+	ActiveAdminNav     string
+	Article            *store.Article
+	Saved              bool
 	UnpublishedChanges bool
 }
 
@@ -91,10 +93,11 @@ func (h *Handler) adminArticleList(w http.ResponseWriter, r *http.Request) {
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_articles.html", adminArticlesData{
-		AdminEmail:   adminEmail,
-		CSRFToken:    csrfToken,
-		BypassActive: h.bypassActive(),
-		Articles:     articles,
+		AdminEmail:     adminEmail,
+		CSRFToken:      csrfToken,
+		BypassActive:   h.bypassActive(),
+		Articles:       articles,
+		ActiveAdminNav: "articles",
 	})
 }
 
@@ -105,9 +108,10 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
-		AdminEmail:   adminEmail,
-		CSRFToken:    csrfToken,
-		BypassActive: h.bypassActive(),
+		AdminEmail:         adminEmail,
+		CSRFToken:          csrfToken,
+		BypassActive:       h.bypassActive(),
+		ActiveAdminNav:     "articles",
 	})
 }
 
@@ -161,6 +165,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		BypassActive:       h.bypassActive(),
 		Article:            a,
 		UnpublishedChanges: a.HasUnpublishedChanges(),
+		ActiveAdminNav:     "articles",
 	})
 }
 
@@ -191,6 +196,7 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 		Article:            a,
 		Saved:              true,
 		UnpublishedChanges: a.HasUnpublishedChanges(),
+		ActiveAdminNav:     "articles",
 	})
 }
 

@@ -6,13 +6,14 @@ import (
 )
 
 type adminPetitionData struct {
-	AdminEmail   string
-	CSRFToken    string
-	BypassActive bool
-	CurrentBody  string
-	CurrentGoal  *int64
-	PetitionOpen bool
-	Saved        bool
+	AdminEmail      string
+	CSRFToken       string
+	BypassActive    bool
+	CurrentBody     string
+	CurrentGoal     *int64
+	PetitionOpen    bool
+	Saved           bool
+	ActiveAdminNav  string
 }
 
 func (h *Handler) registerPetitionAdminRoutes() {
@@ -36,12 +37,13 @@ func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_petition.html", adminPetitionData{
-		AdminEmail:   adminEmail,
-		CSRFToken:    csrfToken,
-		BypassActive: h.bypassActive(),
-		CurrentBody:  view.Body,
-		CurrentGoal:  view.Goal,
-		PetitionOpen: view.Open,
+		AdminEmail:     adminEmail,
+		CSRFToken:      csrfToken,
+		BypassActive:   h.bypassActive(),
+		CurrentBody:    view.Body,
+		CurrentGoal:    view.Goal,
+		PetitionOpen:   view.Open,
+		ActiveAdminNav: "petition",
 	})
 }
 
@@ -60,13 +62,14 @@ func (h *Handler) adminPetitionSubmit(w http.ResponseWriter, r *http.Request, ad
 	view, _ := h.svc.GetPublicView()
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_petition.html", adminPetitionData{
-		AdminEmail:   adminEmail,
-		CSRFToken:    csrfToken,
-		BypassActive: h.bypassActive(),
-		CurrentBody:  body,
-		CurrentGoal:  view.Goal,
-		PetitionOpen: view.Open,
-		Saved:        true,
+		AdminEmail:     adminEmail,
+		CSRFToken:      csrfToken,
+		BypassActive:   h.bypassActive(),
+		CurrentBody:    body,
+		CurrentGoal:    view.Goal,
+		PetitionOpen:   view.Open,
+		Saved:          true,
+		ActiveAdminNav: "petition",
 	})
 }
 
