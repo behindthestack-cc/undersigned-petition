@@ -145,30 +145,31 @@ type MailCall struct {
 	Address         string
 	Token           string
 	WithdrawalToken string
+	Locale          string
 }
 
-func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken string) error {
+func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken, locale string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.FailNext {
 		m.FailNext = false
 		return errors.New("mailer spy: simulated send failure")
 	}
-	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailConfirmation, Address: address, Token: confirmToken, WithdrawalToken: withdrawalToken})
+	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailConfirmation, Address: address, Token: confirmToken, WithdrawalToken: withdrawalToken, Locale: locale})
 	return nil
 }
 
-func (m *MailerSpy) SendAlreadySigned(address string) error {
+func (m *MailerSpy) SendAlreadySigned(address, locale string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadySigned, Address: address})
+	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadySigned, Address: address, Locale: locale})
 	return nil
 }
 
-func (m *MailerSpy) SendAlreadyOnFile(address string) error {
+func (m *MailerSpy) SendAlreadyOnFile(address, locale string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadyOnFile, Address: address})
+	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadyOnFile, Address: address, Locale: locale})
 	return nil
 }
 

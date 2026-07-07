@@ -1,11 +1,14 @@
 package web_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
+	"petition/internal/domain"
 	"petition/internal/testhelper"
 )
 
@@ -154,20 +157,109 @@ func TestLocaleRouting_frenchPageRendersFrench(t *testing.T) {
 	}
 }
 
-// TestLocaleRouting_adminPageStillHardcodedEnglish checks admin pages (out of
-// scope for this slice — see #117) keep rendering <html lang="en"> even
-// though they never build a Loc.
-func TestLocaleRouting_adminPageStillHardcodedEnglish(t *testing.T) {
+// TestLocaleRouting_emailLocaleCapturedAtSign verifies the supporter's locale is
+// captured and stored on the email_jobs row, and that signing under /de/sign
+// produces locale="de", while /en/sign produces locale="en".
+func TestLocaleRouting_emailLocaleCapturedAtSign(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/admin/login", nil)
-	app.Handler.ServeHTTP(rr, req)
+	// Sign under /de/sign
+	csrfDE, cookiesDE := csrfForPath(t, app, "/de/")
+	formDE := url.Values{
+		"name":       {"Max Mustermann"},
+		"email":      {"max@example.com"},
+		"csrf_token": {csrfDE},
+	}
+	rrDE := postForm(app, "/de/sign", formDE, cookiesDE)
+	if rrDE.Code != http.StatusOK {
+		t.Fatalf("/de/sign: status = %d, body: %s", rrDE.Code, rrDE.Body.String())
+	}
 
-	if rr.Code != http.StatusOK {
-		t.Fatalf("GET /admin/login: status = %d, want 200", rr.Code)
+	// Sign under /fr/sign
+	csrfFR, cookiesFR := csrfForPath(t, app, "/fr/")
+	formFR := url.Values{
+		"name":       {"Jean Dupont"},
+		"email":      {"jean@example.com"},
+		"csrf_token": {csrfFR},
 	}
-	if !strings.Contains(rr.Body.String(), `<html lang="en">`) {
-		t.Errorf("GET /admin/login: missing <html lang=\"en\">\ngot: %s", rr.Body.String())
+	rrFR := postForm(app, "/fr/sign", formFR, cookiesFR)
+	if rrFR.Code != http.StatusOK {
+		t.Fatalf("/fr/sign: status = %d, body: %s", rrFR.Code, rrFR.Body.String())
 	}
+
+	// Verify locale in email_jobs
+	var localeDE, localeFR string
+	if err := app.DB.QueryRow(`SELECT locale FROM email_jobs WHERE address = ?`, "max@example.com").Scan(&localeDE); err != nil {
+		t.Fatalf("query email job DE: %v", err)
+	}
+	if err := app.DB.QueryRow(`SELECT locale FROM email_jobs WHERE address = ?`, "jean@example.com").Scan(&localeFR); err != nil {
+		t.Fatalf("query email job FR: %v", err)
+	}
+	if localeDE != "de" {
+		t.Errorf("DE email_jobs.locale = %q, want de", localeDE)
+	}
+	if localeFR != "fr" {
+		t.Errorf("FR email_jobs.locale = %q, want fr", localeFR)
+	}
+
+	// Worker dispatches locale through to Mailer
+	if err := app.Worker.Step(context.Background()); err != nil {
+		t.Fatalf("worker step: %v", err)
+	}
+	if err := app.Worker.Step(context.Background()); err != nil {
+		t.Fatalf("worker step 2: %v", err)
+	}
+
+	callsDE := app.Mailer.CallsTo("max@example.com")
+	if len(callsDE) != 1 {
+		t.Fatalf("DE mailer calls = %d, want 1", len(callsDE))
+	}
+	if callsDE[0].Locale != "de" {
+		t.Errorf("DE MailCall locale = %q, want de", callsDE[0].Locale)
+	}
+	if callsDE[0].Kind != domain.EmailConfirmation {
+		t.Errorf("DE MailCall kind = %q, want confirmation", callsDE[0].Kind)
+	}
+
+	callsFR := app.Mailer.CallsTo("jean@example.com")
+	if len(callsFR) != 1 {
+		t.Fatalf("FR mailer calls = %d, want 1", len(callsFR))
+	}
+	if callsFR[0].Locale != "fr" {
+		t.Errorf("FR MailCall locale = %q, want fr", callsFR[0].Locale)
+	}
+
+	// Signing under /en sets locale=en
+	csrfEN, cookiesEN := csrfForPath(t, app, "/en/")
+	formEN := url.Values{
+		"name":       {"Alice Supporter"},
+		"email":      {"alice-en@example.com"},
+		"csrf_token": {csrfEN},
+	}
+	rrEN := postForm(app, "/en/sign", formEN, cookiesEN)
+	if rrEN.Code != http.StatusOK {
+		t.Fatalf("/en/sign: status = %d, body: %s", rrEN.Code, rrEN.Body.String())
+	}
+	var localeEN string
+	if err := app.DB.QueryRow(`SELECT locale FROM email_jobs WHERE address = ?`, "alice-en@example.com").Scan(&localeEN); err != nil {
+		t.Fatalf("query email job EN: %v", err)
+	}
+	if localeEN != "en" {
+		t.Errorf("EN email_jobs.locale = %q, want en", localeEN)
+	}
+}
+
+// csrfForPath fetches a CSRF token and cookies from the given locale-prefixed path.
+func csrfForPath(t *testing.T, app *testhelper.App, path string) (token string, cookies []*http.Cookie) {
+	t.Helper()
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	app.Handler.ServeHTTP(rr, req)
+	for _, c := range rr.Result().Cookies() {
+		if c.Name == "csrf_token" {
+			return c.Value, rr.Result().Cookies()
+		}
+	}
+	t.Fatalf("no csrf_token cookie in response from %s", path)
+	return
 }

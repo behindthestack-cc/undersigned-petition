@@ -56,6 +56,9 @@ func Migrate(db *sql.DB) error {
 	if err := migrateArticlesStaging(db); err != nil {
 		return fmt.Errorf("migrate articles staging: %w", err)
 	}
+	if err := migrateEmailJobsLocale(db); err != nil {
+		return fmt.Errorf("migrate email jobs locale: %w", err)
+	}
 	return nil
 }
 
@@ -84,6 +87,15 @@ func migrateArticlesStaging(db *sql.DB) error {
 			last_published_at = published_at
 		WHERE status = 'published' AND (published_title = '' OR published_title IS NULL)`)
 	return err
+}
+
+// migrateEmailJobsLocale adds the locale column to email_jobs idempotently.
+func migrateEmailJobsLocale(db *sql.DB) error {
+	_, err := db.Exec(`ALTER TABLE email_jobs ADD COLUMN locale TEXT NOT NULL DEFAULT 'en'`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		return err
+	}
+	return nil
 }
 
 // Seed inserts exactly one Petition and one initial PetitionVersion if the DB is empty.
@@ -180,6 +192,7 @@ CREATE TABLE IF NOT EXISTS email_jobs (
     kind         TEXT    NOT NULL,
     address      TEXT    NOT NULL,
     payload      TEXT    NOT NULL,
+    locale       TEXT    NOT NULL DEFAULT 'en',
     attempts     INTEGER NOT NULL DEFAULT 0,
     next_attempt DATETIME NOT NULL,
     done_at      DATETIME

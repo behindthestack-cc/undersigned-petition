@@ -15,8 +15,8 @@ type signingStore interface {
 	CreateSignaturePending(input store.CreateSignatureInput) (sigID int64, err error)
 	CreateSignatureBypassed(input store.CreateSignatureInput) (sigID int64, err error)
 	FindSignatureByEmail(email string) (*store.SignatureSummary, error)
-	ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error)
-	EnqueueNoticeSuppressed(email string, kind domain.EmailKind, cooldownSince, now time.Time) (bool, error)
+	ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time, locale string) (bool, error)
+	EnqueueNoticeSuppressed(email string, kind domain.EmailKind, cooldownSince, now time.Time, locale string) (bool, error)
 	GetBypassVerification() (bool, error)
 }
 
@@ -27,6 +27,7 @@ type SignCommand struct {
 	Profession     string
 	Comment        string
 	PublishConsent bool
+	Locale         string
 }
 
 type SigningService struct {
@@ -49,7 +50,7 @@ func (s *SigningService) Sign(cmd SignCommand) error {
 	}
 
 	if existing != nil {
-		return s.handleDuplicate(existing, now)
+		return s.handleDuplicate(existing, now, cmd.Locale)
 	}
 
 	bypass, err := s.store.GetBypassVerification()
@@ -79,6 +80,7 @@ func (s *SigningService) createPending(cmd SignCommand, now time.Time) error {
 		Profession:           cmd.Profession,
 		Comment:              cmd.Comment,
 		PublishConsent:       cmd.PublishConsent,
+		Locale:               cmd.Locale,
 		CreatedAt:            now,
 		TokenHash:            hashed,
 		TokenExpiresAt:       now.Add(domain.TokenTTL),
@@ -108,12 +110,12 @@ func (s *SigningService) createBypassed(cmd SignCommand, now time.Time) error {
 	return nil
 }
 
-func (s *SigningService) handleDuplicate(existing *store.SignatureSummary, now time.Time) error {
+func (s *SigningService) handleDuplicate(existing *store.SignatureSummary, now time.Time, locale string) error {
 	cooldownSince := now.Add(-NoticeCooldown)
 
 	switch {
 	case existing.RejectedAt.Valid:
-		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadyOnFile, cooldownSince, now); err != nil {
+		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadyOnFile, cooldownSince, now, locale); err != nil {
 			return fmt.Errorf("sign: enqueue already-on-file: %w", err)
 		}
 
@@ -125,13 +127,13 @@ func (s *SigningService) handleDuplicate(existing *store.SignatureSummary, now t
 		}
 		if _, err := s.store.ResendPendingConfirmation(
 			existing.ID, existing.Email, hashed, plain,
-			now.Add(domain.TokenTTL), cooldownSince, now,
+			now.Add(domain.TokenTTL), cooldownSince, now, locale,
 		); err != nil {
 			return fmt.Errorf("sign: resend pending: %w", err)
 		}
 
 	case existing.Status == string(domain.StatusConfirmed):
-		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadySigned, cooldownSince, now); err != nil {
+		if _, err := s.store.EnqueueNoticeSuppressed(existing.Email, domain.EmailAlreadySigned, cooldownSince, now, locale); err != nil {
 			return fmt.Errorf("sign: enqueue already-signed: %w", err)
 		}
 	}

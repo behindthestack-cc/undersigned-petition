@@ -454,6 +454,8 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 
 	publishConsent := r.FormValue("publish_consent") == "on"
 
+	locale := i18n.FromContext(r.Context()).Code
+
 	cmd := service.SignCommand{
 		Name:           name,
 		Email:          email,
@@ -461,6 +463,7 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 		Profession:     r.FormValue("profession"),
 		Comment:        r.FormValue("comment"),
 		PublishConsent: publishConsent,
+		Locale:         locale,
 	}
 	if err := h.signing.Sign(cmd); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -603,7 +606,8 @@ func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
 	}
 	oldToken := r.FormValue("token")
 	if oldToken != "" {
-		if err := h.confirmation.Resend(oldToken); err != nil {
+		locale := i18n.FromContext(r.Context()).Code
+		if err := h.confirmation.Resend(oldToken, locale); err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}

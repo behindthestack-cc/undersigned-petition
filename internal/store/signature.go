@@ -15,6 +15,7 @@ type EmailJob struct {
 	Kind        domain.EmailKind
 	Address     string
 	Payload     string
+	Locale      string
 	Attempts    int
 	NextAttempt time.Time
 }
@@ -28,6 +29,7 @@ type CreateSignatureInput struct {
 	Profession     string
 	Comment        string
 	PublishConsent bool
+	Locale         string
 	CreatedAt      time.Time
 
 	TokenHash            string
@@ -120,7 +122,7 @@ func (s *PetitionStore) CreateSignaturePending(input CreateSignatureInput) (sigI
 	if err := enqueueConfirmation(tx, input.Email, domain.ConfirmationPayload{
 		Token:           input.PlainToken,
 		WithdrawalToken: input.PlainWithdrawalToken,
-	}, input.CreatedAt); err != nil {
+	}, input.Locale, input.CreatedAt); err != nil {
 		return 0, err
 	}
 
@@ -224,13 +226,13 @@ func (s *PetitionStore) ClaimEmailJob(now time.Time) (*EmailJob, error) {
 
 	var job EmailJob
 	err = tx.QueryRow(`
-		SELECT id, kind, address, payload, attempts, next_attempt
+		SELECT id, kind, address, payload, locale, attempts, next_attempt
 		FROM email_jobs
 		WHERE done_at IS NULL AND next_attempt <= ?
 		ORDER BY next_attempt
 		LIMIT 1`,
 		now,
-	).Scan(&job.ID, &job.Kind, &job.Address, &job.Payload, &job.Attempts, &job.NextAttempt)
+	).Scan(&job.ID, &job.Kind, &job.Address, &job.Payload, &job.Locale, &job.Attempts, &job.NextAttempt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -345,7 +347,7 @@ func (s *PetitionStore) ConfirmSignature(sigID int64, tokenHash string, now time
 // ReissueConfirmation inserts a new confirmation token and email job for a signature.
 // Used when the original token was expired.
 // Returns an error if the signature is rejected.
-func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, now time.Time) error {
+func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, now time.Time, locale string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -370,7 +372,7 @@ func (s *PetitionStore) ReissueConfirmation(sigID int64, email, newTokenHash, ne
 		return fmt.Errorf("insert new confirmation token: %w", err)
 	}
 
-	if err := enqueueConfirmation(tx, email, domain.ConfirmationPayload{Token: newPlainToken}, now); err != nil {
+	if err := enqueueConfirmation(tx, email, domain.ConfirmationPayload{Token: newPlainToken}, locale, now); err != nil {
 		return err
 	}
 
@@ -426,7 +428,7 @@ func upsertSuppression(tx *sql.Tx, email, kind string, now time.Time) error {
 // ResendPendingConfirmation atomically checks suppression, generates a new confirmation token,
 // inserts it and an email job, and updates notice_suppression. Returns true if the email was sent.
 // Returns an error if the signature is rejected.
-func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time) (bool, error) {
+func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHash, newPlainToken string, expiresAt, cooldownSince, now time.Time, locale string) (bool, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return false, err
@@ -459,7 +461,7 @@ func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHa
 		return false, fmt.Errorf("insert confirmation token (resend): %w", err)
 	}
 
-	if err := enqueueConfirmation(tx, email, domain.ConfirmationPayload{Token: newPlainToken}, now); err != nil {
+	if err := enqueueConfirmation(tx, email, domain.ConfirmationPayload{Token: newPlainToken}, locale, now); err != nil {
 		return false, err
 	}
 
@@ -472,7 +474,7 @@ func (s *PetitionStore) ResendPendingConfirmation(sigID int64, email, newTokenHa
 
 // EnqueueNoticeSuppressed atomically checks suppression and enqueues an already_signed or
 // already_on_file notice job. Returns true if the notice was enqueued.
-func (s *PetitionStore) EnqueueNoticeSuppressed(email string, kind domain.EmailKind, cooldownSince, now time.Time) (bool, error) {
+func (s *PetitionStore) EnqueueNoticeSuppressed(email string, kind domain.EmailKind, cooldownSince, now time.Time, locale string) (bool, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return false, err
@@ -488,7 +490,7 @@ func (s *PetitionStore) EnqueueNoticeSuppressed(email string, kind domain.EmailK
 		return false, tx.Commit()
 	}
 
-	if err := enqueueNotice(tx, kind, email, now); err != nil {
+	if err := enqueueNotice(tx, kind, email, locale, now); err != nil {
 		return false, err
 	}
 
@@ -506,10 +508,14 @@ func nullableString(s string) interface{} {
 	return s
 }
 
-func enqueueEmailJob(tx *sql.Tx, kind domain.EmailKind, address string, payload string, now time.Time) error {
+func enqueueEmailJob(tx *sql.Tx, kind domain.EmailKind, address string, payload string, locale string, now time.Time) error {
+	localeVal := locale
+	if localeVal == "" {
+		localeVal = "en"
+	}
 	_, err := tx.Exec(
-		`INSERT INTO email_jobs (kind, address, payload, attempts, next_attempt) VALUES (?, ?, ?, 0, ?)`,
-		kind, address, payload, now,
+		`INSERT INTO email_jobs (kind, address, payload, locale, attempts, next_attempt) VALUES (?, ?, ?, ?, 0, ?)`,
+		kind, address, payload, localeVal, now,
 	)
 	if err != nil {
 		return fmt.Errorf("insert email job: %w", err)
@@ -517,19 +523,19 @@ func enqueueEmailJob(tx *sql.Tx, kind domain.EmailKind, address string, payload 
 	return nil
 }
 
-func enqueueConfirmation(tx *sql.Tx, address string, p domain.ConfirmationPayload, now time.Time) error {
+func enqueueConfirmation(tx *sql.Tx, address string, p domain.ConfirmationPayload, locale string, now time.Time) error {
 	payload, err := json.Marshal(p)
 	if err != nil {
 		return fmt.Errorf("marshal confirmation payload: %w", err)
 	}
-	if err := enqueueEmailJob(tx, domain.EmailConfirmation, address, string(payload), now); err != nil {
+	if err := enqueueEmailJob(tx, domain.EmailConfirmation, address, string(payload), locale, now); err != nil {
 		return fmt.Errorf("enqueue confirmation: %w", err)
 	}
 	return nil
 }
 
-func enqueueNotice(tx *sql.Tx, kind domain.EmailKind, address string, now time.Time) error {
-	if err := enqueueEmailJob(tx, kind, address, "{}", now); err != nil {
+func enqueueNotice(tx *sql.Tx, kind domain.EmailKind, address string, locale string, now time.Time) error {
+	if err := enqueueEmailJob(tx, kind, address, "{}", locale, now); err != nil {
 		return fmt.Errorf("enqueue notice: %w", err)
 	}
 	return nil
