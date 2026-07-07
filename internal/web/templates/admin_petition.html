@@ -48,7 +48,7 @@
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-field">
         <label class="form-label" for="body">Text supporters endorse:</label>
-        <textarea id="body" name="body" rows="10" class="w-full border border-[#aaa] p-2 text-sm font-[inherit]" required>{{.CurrentBody}}</textarea>
+        <textarea id="body" name="body" rows="10" class="w-full" required>{{.CurrentBody}}</textarea>
       </div>
       <button type="submit" class="btn-primary">Save new version</button>
     </form>
