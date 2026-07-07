@@ -34,13 +34,23 @@
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <button type="submit" class="btn">Unpublish</button>
         </form>
-      {{else if .Detail.PublishConsent}}
+      {{else if .DetailPublishable}}
         <form method="POST" action="/admin/signatures/{{.Detail.ID}}/publish">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <button type="submit" class="btn-primary">Publish</button>
         </form>
       {{else}}
-        <p class="text-[0.8125rem] text-gray-500">(No publish consent — cannot publish)</p>
+        <span class="relative" x-data="{ show: false }">
+          <button type="button" class="btn-disabled" aria-disabled="true"
+                  @mouseenter="show = true" @mouseleave="show = false"
+                  @focus="show = true" @blur="show = false"
+                  @click="show = !show">Publish</button>
+          <div x-show="show" x-cloak
+               class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 text-[0.75rem] leading-tight text-white bg-gray-800 rounded shadow whitespace-nowrap z-10 pointer-events-none">
+            {{if eq .DetailPublishReason "no-consent"}}No publish consent — the supporter didn't agree to be shown publicly.{{end}}
+            {{if eq .DetailPublishReason "pending"}}Not confirmed yet — the supporter must confirm their email first.{{end}}
+          </div>
+        </span>
       {{end}}
     {{end}}
   </div>
