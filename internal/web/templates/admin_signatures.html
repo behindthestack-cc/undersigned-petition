@@ -1,7 +1,7 @@
 {{define "page_title"}}Signatures — Admin{{end}}
 
 {{define "sig_table_fragment"}}
-<div id="sig-table-area">
+<div id="sig-table-area" x-data="{ selectedCount: 0 }">
   <section class="flex flex-wrap gap-5 py-2.5 text-[0.8125rem] mb-3">
     Confirmed: {{.Stats.Confirmed}} |
     Pending: {{.Stats.Pending}} |
@@ -29,6 +29,22 @@
         <option value="unreject">Un-reject</option>
       </select>
       <button type="submit" class="btn">Apply to selected</button>
+    </div>
+
+    <div class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-gray-100 border-t border-black px-3 py-3 flex flex-wrap items-center gap-3 text-[0.8125rem] shadow-card" x-show="selectedCount > 0" x-cloak>
+      <span class="font-bold whitespace-nowrap min-h-[44px] flex items-center" x-text="selectedCount + ' selected'"></span>
+      <select name="action" class="focus:outline-none focus:shadow-focus min-h-[44px]">
+        <option value="publish">Publish</option>
+        <option value="unpublish">Unpublish</option>
+        <option value="reject">Reject</option>
+        <option value="unreject">Un-reject</option>
+      </select>
+      <button type="submit" class="btn min-h-[44px]">Apply</button>
+      <button type="button" class="btn min-h-[44px]" x-on:click="selectedCount = 0; $refs.mobileCards.querySelectorAll('[name=sig_ids]').forEach(c => c.checked = false)">Clear</button>
+      <label class="flex items-center gap-1.5 cursor-pointer min-h-[44px] select-none">
+        <input type="checkbox" class="w-5 h-5" x-on:click="let checked = $event.target.checked; selectedCount = checked ? $refs.mobileCards.querySelectorAll('[name=sig_ids]').length : 0; $refs.mobileCards.querySelectorAll('[name=sig_ids]').forEach(c => c.checked = checked)">
+        <span>Select all</span>
+      </label>
     </div>
   </form>
 
@@ -64,12 +80,12 @@
     </table>
   </div>
 
-  <div class="md:hidden space-y-3 mt-3">
+  <div class="md:hidden space-y-3 mt-3" x-ref="mobileCards" :class="{'pb-24': selectedCount > 0}">
     {{range .Rows}}
     <div id="sig-card-{{.ID}}" class="border border-black shadow-card p-3 bg-white">
       <div class="flex items-start justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <input type="checkbox" name="sig_ids" value="{{.ID}}" form="bulk-actions-form" class="w-5 h-5 shrink-0">
+          <input type="checkbox" name="sig_ids" value="{{.ID}}" form="bulk-actions-form" class="w-5 h-5 shrink-0" x-on:change="selectedCount = $refs.mobileCards.querySelectorAll('[name=sig_ids]:checked').length">
           <span class="font-bold text-sm truncate">{{.Name}}</span>
         </div>
         <span class="badge badge-{{.DisplayStatus}} shrink-0">{{.DisplayStatus}}</span>
