@@ -115,7 +115,7 @@ func TestSiteHeader_activeNavHighlighting(t *testing.T) {
 			t.Fatalf("GET %s: status = %d, want 200", c.path, rr.Code)
 		}
 		body := rr.Body.String()
-		if strings.Count(body, `aria-current="page"`) != 1 {
+		if strings.Count(body, `aria-current="page"`) != 2 {
 			t.Errorf("GET %s: expected exactly one aria-current=\"page\"\ngot: %s", c.path, body)
 		}
 	}

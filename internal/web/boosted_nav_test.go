@@ -255,9 +255,9 @@ func TestBoostedNav_activeNavHighlight_movesWithBoost(t *testing.T) {
 		wantNav   string
 		wantCount int
 	}{
-		{"/en/", "petition", 1},
-		{"/en/news", "news", 1},
-		{"/en/contact", "contact", 1},
+		{"/en/", "petition", 2},
+		{"/en/news", "news", 2},
+		{"/en/contact", "contact", 2},
 	}
 
 	for _, c := range cases {
@@ -318,8 +318,8 @@ func TestBoostedNav_siteNavRendersActiveLink(t *testing.T) {
 	rr := getWithTarget(app, "/en/news", "main-content")
 
 	body := rr.Body.String()
-	// The site_nav block should have aria-current="page" on the News link only
-	if strings.Count(body, `aria-current="page"`) != 1 {
+	// The site_nav block should have aria-current="page" on the News link and the language switch
+	if strings.Count(body, `aria-current="page"`) != 2 {
 		t.Errorf("boosted /news: expected exactly 1 aria-current, got:\n%s", body)
 	}
 }

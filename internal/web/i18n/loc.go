@@ -36,6 +36,10 @@ type Loc struct {
 	lang      string
 	localizer *goi18n.Localizer
 	printer   *message.Printer
+	// CleanPath is the current request path without the locale prefix,
+	// used by the language-switch template to construct links to other
+	// locales under the same resource (e.g. /de/news/{slug}).
+	CleanPath string
 }
 
 // Lang returns the BCP-47 language tag, e.g. for <html lang="{{$.Lang}}">.

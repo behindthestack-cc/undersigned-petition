@@ -4,6 +4,8 @@ import "context"
 
 type ctxKey struct{}
 
+type cleanPathCtxKey struct{}
+
 // WithLocale returns a context carrying the locale resolved by the routing
 // middleware from the URL path prefix.
 func WithLocale(ctx context.Context, loc Locale) context.Context {
@@ -18,4 +20,19 @@ func FromContext(ctx context.Context) Locale {
 		return loc
 	}
 	return DefaultLocale()
+}
+
+// WithCleanPath stores the URL path without the locale prefix in context
+// so the template layer can construct language-switch links.
+func WithCleanPath(ctx context.Context, path string) context.Context {
+	return context.WithValue(ctx, cleanPathCtxKey{}, path)
+}
+
+// CleanPathFromContext returns the locale-stripped path stored by
+// WithCleanPath, or "/" if none was stored.
+func CleanPathFromContext(ctx context.Context) string {
+	if p, ok := ctx.Value(cleanPathCtxKey{}).(string); ok {
+		return p
+	}
+	return "/"
 }

@@ -338,3 +338,151 @@ func csrfForPath(t *testing.T, app *testhelper.App, path string) (token string, 
 	t.Fatalf("no csrf_token cookie in response from %s", path)
 	return
 }
+
+// TestLocaleRouting_rootRedirectHonorsLangCookie checks that visiting "/"
+// with a lang cookie redirects to that locale regardless of Accept-Language.
+func TestLocaleRouting_rootRedirectHonorsLangCookie(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept-Language", "fr")
+	req.AddCookie(&http.Cookie{Name: "lang", Value: "de"})
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusFound {
+		t.Fatalf("status = %d, want 302", rr.Code)
+	}
+	if got := rr.Header().Get("Location"); got != "/de/" {
+		t.Errorf("Location = %q, want /de/ (lang cookie should win over Accept-Language)", got)
+	}
+}
+
+// TestLocaleRouting_rootRedirectLangCookieOverridesAcceptLanguage checks that
+// the lang cookie takes priority over Accept-Language when both are present.
+func TestLocaleRouting_rootRedirectLangCookieOverridesAcceptLanguage(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept-Language", "fr")
+	req.AddCookie(&http.Cookie{Name: "lang", Value: "de"})
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusFound {
+		t.Fatalf("status = %d, want 302", rr.Code)
+	}
+	if got := rr.Header().Get("Location"); got != "/de/" {
+		t.Errorf("Location = %q, want /de/", got)
+	}
+}
+
+// TestLocaleRouting_langCookieSetOnPrefixedVisit checks visiting a
+// locale-prefixed URL sets the lang cookie on the response.
+func TestLocaleRouting_langCookieSetOnPrefixedVisit(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/de/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	cookies := rr.Result().Cookies()
+	var langCookie *http.Cookie
+	for _, c := range cookies {
+		if c.Name == "lang" {
+			langCookie = c
+			break
+		}
+	}
+	if langCookie == nil {
+		t.Fatal("no lang cookie set on prefixed visit")
+	}
+	if langCookie.Value != "de" {
+		t.Errorf("lang cookie value = %q, want %q", langCookie.Value, "de")
+	}
+	if langCookie.Path != "/" {
+		t.Errorf("lang cookie path = %q, want /", langCookie.Path)
+	}
+	if langCookie.SameSite != http.SameSiteLaxMode {
+		t.Errorf("lang cookie SameSite = %d, want SameSiteLaxMode (%d)", langCookie.SameSite, http.SameSiteLaxMode)
+	}
+	if !langCookie.HttpOnly {
+		t.Error("lang cookie HttpOnly = false, want true")
+	}
+}
+
+// TestLocaleRouting_langCookieNotSetIfAlreadyMatch checks the lang cookie is
+// NOT sent when the cookie already matches the requested locale.
+func TestLocaleRouting_langCookieNotSetIfAlreadyMatch(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/de/", nil)
+	req.AddCookie(&http.Cookie{Name: "lang", Value: "de"})
+	app.Handler.ServeHTTP(rr, req)
+
+	for _, c := range rr.Result().Cookies() {
+		if c.Name == "lang" {
+			t.Error("lang cookie was set despite already matching (unnecessary Set-Cookie)")
+		}
+	}
+}
+
+// TestLocaleRouting_languageSwitchLinksRendered checks the page header
+// renders endonym language-switch links for every locale and marks the
+// current one with aria-current.
+func TestLocaleRouting_languageSwitchLinksRendered(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/de/", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	body := rr.Body.String()
+
+	// Endonym texts present
+	for _, want := range []string{"English", "Deutsch", "Français"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing endonym %q in language switch", want)
+		}
+	}
+
+	// Links to all three locale prefixes
+	for _, want := range []string{`href="/en/"`, `href="/de/"`, `href="/fr/"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing link %q in language switch", want)
+		}
+	}
+
+	// aria-current appears somewhere (nav or language switch)
+	if !strings.Contains(body, `aria-current="page"`) {
+		t.Errorf("missing aria-current=\"page\"")
+	}
+}
+
+// TestLocaleRouting_languageSwitchLinksCorrectPath checks the language switch
+// links preserve the current path under each locale prefix.
+func TestLocaleRouting_languageSwitchLinksCorrectPath(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+	slug := publishTestArticle(t, app, cookies, "Deep Article", "<p>Deep</p>")
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/de/news/"+slug, nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	body := rr.Body.String()
+
+	// Each locale link should point to the same article under that prefix
+	if !strings.Contains(body, `href="/en/news/`+slug+`"`) {
+		t.Errorf("missing /en/news/%s link", slug)
+	}
+	if !strings.Contains(body, `href="/de/news/`+slug+`"`) {
+		t.Errorf("missing /de/news/%s link", slug)
+	}
+	if !strings.Contains(body, `href="/fr/news/`+slug+`"`) {
+		t.Errorf("missing /fr/news/%s link", slug)
+	}
+}
+
