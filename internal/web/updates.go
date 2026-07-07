@@ -60,16 +60,16 @@ type publicNewsData struct {
 
 type publicArticleData struct {
 	i18n.Loc
-	AdminEmail       string
-	AdminPage        bool
-	ActiveNav        string
-	Article          *store.Article
-	Body             template.HTML
-	SiteURL          string
-	MetaDescription  string
-	BypassActive     bool
-	ShowUpdatedDate  bool
-	CanonicalPath    string
+	AdminEmail      string
+	AdminPage       bool
+	ActiveNav       string
+	Article         *store.Article
+	Body            template.HTML
+	SiteURL         string
+	MetaDescription string
+	BypassActive    bool
+	ShowUpdatedDate bool
+	CanonicalPath   string
 }
 
 func (h *Handler) registerArticleRoutes() {

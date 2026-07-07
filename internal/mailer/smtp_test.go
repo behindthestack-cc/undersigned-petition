@@ -471,8 +471,8 @@ func TestMailer_interface(t *testing.T) {
 	tests := []struct {
 		name    string
 		action  func(m domain.Mailer) error
-		wantSub string            // substring expected in Subject line
-		wantBdy []string          // substrings expected in body
+		wantSub string   // substring expected in Subject line
+		wantBdy []string // substrings expected in body
 	}{
 		{
 			name:    "confirmation",

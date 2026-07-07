@@ -62,9 +62,9 @@ func TestLocaleRouting_rootRedirectHonorsAcceptLanguage(t *testing.T) {
 	app := testhelper.NewApp(t)
 
 	cases := []struct {
-		name     string
-		accept   string
-		want     string
+		name   string
+		accept string
+		want   string
 	}{
 		{name: "de", accept: "de", want: "/de/"},
 		{name: "fr", accept: "fr", want: "/fr/"},

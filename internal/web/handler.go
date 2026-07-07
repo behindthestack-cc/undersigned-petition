@@ -98,8 +98,8 @@ type Handler struct {
 func NewHandler(svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string, devMode bool) *Handler {
 	tmpls := make(map[string]*template.Template, len(allPageNames))
 	funcMap := template.FuncMap{
-		"dict":         dict,
-		"allLocales":   func() []i18n.Locale { return i18n.Registry },
+		"dict":       dict,
+		"allLocales": func() []i18n.Locale { return i18n.Registry },
 		"otherLocales": func(current string) []i18n.Locale {
 			var others []i18n.Locale
 			for _, l := range i18n.Registry {
@@ -553,12 +553,12 @@ func truncateStr(s string, max int) string {
 
 type confirmPageData struct {
 	i18n.Loc
-	AdminEmail   string
-	AdminPage    bool
-	ActiveNav    string
-	Outcome      string // "success", "already_confirmed", "expired", "resent", "invalid"
-	Token        string // original token (for resend form)
-	CSRFToken    string
+	AdminEmail    string
+	AdminPage     bool
+	ActiveNav     string
+	Outcome       string // "success", "already_confirmed", "expired", "resent", "invalid"
+	Token         string // original token (for resend form)
+	CSRFToken     string
 	BypassActive  bool
 	SiteURL       string
 	CanonicalPath string

@@ -11,14 +11,14 @@ import (
 // Published Copy fields (PublishedTitle, PublishedBody, PublishedImagePath)
 // are snapshots promoted on Publish. Public queries return the Published Copy.
 type Article struct {
-	ID                 int64
-	Title              string
-	Slug               string
-	Body               string
-	ImagePath          string
-	Status             string
-	CreatedAt          time.Time
-	PublishedAt        *time.Time
+	ID          int64
+	Title       string
+	Slug        string
+	Body        string
+	ImagePath   string
+	Status      string
+	CreatedAt   time.Time
+	PublishedAt *time.Time
 
 	PublishedTitle     string
 	PublishedBody      string

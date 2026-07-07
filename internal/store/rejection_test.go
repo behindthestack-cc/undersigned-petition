@@ -560,7 +560,7 @@ func TestRejectedAt_listSignatures_filterByRejected(t *testing.T) {
 	now := clock.Now()
 
 	sig1 := insertConfirmedSig(t, s, db, clock) // confirmed, not rejected
-	sig2 := insertBypassedSig(t, s, db, clock)   // confirmed, not rejected
+	sig2 := insertBypassedSig(t, s, db, clock)  // confirmed, not rejected
 	// Reject sig1
 	if err := s.RejectSignature(sig1, actor, now); err != nil {
 		t.Fatalf("Reject sig1: %v", err)
