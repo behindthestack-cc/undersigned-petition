@@ -42,26 +42,32 @@ func Select(siteURL string) (domain.Mailer, error) {
 	password := os.Getenv("SMTP_PASSWORD")
 	from := os.Getenv("SMTP_FROM")
 
-	vals := []string{host, portStr, username, password, from}
+	required := []struct {
+		name  string
+		value string
+	}{
+		{"SMTP_HOST", host},
+		{"SMTP_PORT", portStr},
+		{"SMTP_USERNAME", username},
+		{"SMTP_PASSWORD", password},
+		{"SMTP_FROM", from},
+	}
+
+	var missing []string
 	set := 0
-	for _, v := range vals {
-		if v != "" {
+	for _, r := range required {
+		if r.value != "" {
 			set++
+		} else {
+			missing = append(missing, r.name)
 		}
 	}
 
-	if set == 0 {
+	switch set {
+	case 0:
 		return logMailer{}, nil
-	}
-
-	if set != 5 {
-		keys := []string{"SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM"}
-		var missing []string
-		for i, v := range vals {
-			if v == "" {
-				missing = append(missing, keys[i])
-			}
-		}
+	case 5:
+	default:
 		return nil, fmt.Errorf("partial SMTP config: %d of 5 required vars set, missing: %s", set, strings.Join(missing, ", "))
 	}
 

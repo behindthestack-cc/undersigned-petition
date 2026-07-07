@@ -35,7 +35,7 @@ func failSendFunc(_ string, _ smtp.Auth, _ string, _ []string, _ []byte) error {
 	return errors.New("network error")
 }
 
-// ---------- Config selection (Seam 1) ----------
+// ---------- Config selection ----------
 
 func TestSelect_zeroOfFive_returnsLogMailer(t *testing.T) {
 	clearEnv(t, smtpEnvKeys()...)
@@ -119,7 +119,7 @@ func TestSelect_smtpWithEmptySiteURL_errors(t *testing.T) {
 	}
 }
 
-// ---------- Send behavior (Seam 2) ----------
+// ---------- Send behavior ----------
 
 func TestMailer_SendConfirmation(t *testing.T) {
 	var captured []captureSend
@@ -143,7 +143,6 @@ func TestMailer_SendConfirmation(t *testing.T) {
 	}
 	c := captured[0]
 
-	// Check transport args
 	expectAddr := "email-smtp.us-east-1.amazonaws.com:587"
 	if c.Addr != expectAddr {
 		t.Errorf("addr: want %q, got %q", expectAddr, c.Addr)
@@ -158,7 +157,6 @@ func TestMailer_SendConfirmation(t *testing.T) {
 		t.Error("auth should not be nil")
 	}
 
-	// Check message headers and body
 	msg := string(c.Msg)
 	if !strings.Contains(msg, "Subject: Confirm your signature") {
 		t.Errorf("message should contain subject 'Confirm your signature', got: %s", msg)
@@ -312,7 +310,6 @@ func setValidSMTPEnv(t *testing.T) {
 	os.Setenv("SMTP_FROM", "petition@example.com")
 }
 
-// restoreEnv captures current env values before a test and restores them after.
 func restoreEnv(t *testing.T) func() {
 	t.Helper()
 	snap := make(map[string]string)
@@ -328,15 +325,6 @@ func restoreEnv(t *testing.T) func() {
 			}
 		}
 	}
-}
-
-// Compile-time check that *Mailer satisfies domain.Mailer.
-var _ domain.Mailer = (*Mailer)(nil)
-
-// Additional test for interface satisfaction
-func TestMailer_implementsDomainMailer(t *testing.T) {
-	var m domain.Mailer = &Mailer{}
-	_ = m
 }
 
 // TestSelect_partialWithMissingKeys checks that the error message lists the missing vars.
@@ -356,12 +344,6 @@ func TestSelect_partialWithMissingKeys(t *testing.T) {
 			t.Errorf("error should mention %s, got: %s", want, msg)
 		}
 	}
-}
-
-// TestSelect_logMailerImplementsDomainMailer confirms the logMailer satisfies the interface.
-func TestSelect_logMailerImplementsDomainMailer(t *testing.T) {
-	var m domain.Mailer = logMailer{}
-	_ = m
 }
 
 // TestSelect_allValidWithFromNameAndReplyTo configures SMTP_FROM_NAME and SMTP_REPLY_TO and
@@ -506,7 +488,6 @@ func TestMailer_URLs_noDoubleSlash(t *testing.T) {
 	m.SendConfirmation("a@b.com", "tok", "wd")
 	msg := string(captured[0].Msg)
 
-	// Confirm there is no double slash
 	if strings.Contains(msg, "https://example.com//confirm") {
 		t.Error("double slash in confirm URL")
 	}
