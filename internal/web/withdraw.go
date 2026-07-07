@@ -30,10 +30,10 @@ func (h *Handler) withdrawPage(w http.ResponseWriter, r *http.Request) {
 	csrfToken := h.ensureCSRFCookie(w, r)
 	loc := h.loc(r)
 	if token == "" {
-		h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "invalid", CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/withdraw"})
+		h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "invalid", CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: canonicalPathWithdraw})
 		return
 	}
-	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "confirm", Token: token, CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/withdraw"})
+	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: loc, Outcome: "confirm", Token: token, CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: canonicalPathWithdraw})
 }
 
 func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
@@ -55,5 +55,5 @@ func (h *Handler) withdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	default:
 		outcomeStr = "invalid"
 	}
-	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: h.loc(r), Outcome: outcomeStr, CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/withdraw"})
+	h.renderTemplate(w, "withdraw.html", withdrawPageData{Loc: h.loc(r), Outcome: outcomeStr, CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: canonicalPathWithdraw})
 }

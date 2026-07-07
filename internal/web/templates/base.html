@@ -8,13 +8,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{block "page_title" .}}Petition{{end}}</title>
   <link rel="stylesheet" href="/static/css/app.css">
-  {{if not .AdminEmail}}{{if not .AdminPage}}
+  {{if and (not .AdminEmail) (not .AdminPage)}}
   <link rel="canonical" href="{{.SiteURL}}/{{$.Lang}}{{.CanonicalPath}}">
-  {{range $loc := allLocales}}<link rel="alternate" hreflang="{{$loc.Code}}" href="{{$.SiteURL}}/{{$loc.Code}}{{$.CanonicalPath}}">
-{{end}}<link rel="alternate" hreflang="x-default" href="{{.SiteURL}}/en{{.CanonicalPath}}">
+  {{range $loc := allLocales}}<link rel="alternate" hreflang="{{$loc.Code}}" href="{{$.SiteURL}}/{{$loc.Code}}{{$.CanonicalPath}}">{{end}}
+  <link rel="alternate" hreflang="x-default" href="{{.SiteURL}}/en{{.CanonicalPath}}">
   <meta property="og:locale" content="{{ogLocale $.Lang}}">
-  {{range $loc := otherLocales $.Lang}}<meta property="og:locale:alternate" content="{{ogLocale $loc.Code}}">
-{{end}}  {{end}}{{end}}
+  {{range $loc := otherLocales $.Lang}}<meta property="og:locale:alternate" content="{{ogLocale $loc.Code}}">{{end}}
+  {{end}}
   {{block "head_meta" .}}{{end}}
 </head>
 <body{{if .AdminEmail}} class="bg-gray-100 text-sm text-gray-900 min-h-screen"{{end}}>

@@ -342,7 +342,7 @@ func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.L
 		NamesTotalPages: namesPg.TotalPages,
 		MetaDescription: truncateStr(view.Body, 160),
 		SiteURL:         h.siteURL,
-		CanonicalPath:   "/",
+		CanonicalPath:   canonicalPathRoot,
 	}, nil
 }
 
@@ -513,7 +513,7 @@ func (h *Handler) renderClosed(w http.ResponseWriter, loc i18n.Loc) {
 		Open:            false,
 		MetaDescription: truncateStr(view.Body, 160),
 		SiteURL:         h.siteURL,
-		CanonicalPath:   "/",
+		CanonicalPath:   canonicalPathRoot,
 	})
 }
 
@@ -531,6 +531,12 @@ func (h *Handler) handleCount(w http.ResponseWriter, r *http.Request) {
 		Goal:           view.Goal,
 	})
 }
+
+const (
+	canonicalPathRoot     = "/"
+	canonicalPathConfirm  = "/confirm"
+	canonicalPathWithdraw = "/withdraw"
+)
 
 // truncateStr returns s truncated to max runes, appending "…" if truncated.
 func truncateStr(s string, max int) string {
@@ -550,8 +556,8 @@ type confirmPageData struct {
 	Outcome      string // "success", "already_confirmed", "expired", "resent", "invalid"
 	Token        string // original token (for resend form)
 	CSRFToken    string
-	BypassActive bool
-	SiteURL      string
+	BypassActive  bool
+	SiteURL       string
 	CanonicalPath string
 }
 
@@ -561,7 +567,7 @@ func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
 	loc := h.loc(r)
 
 	if token == "" {
-		h.renderTemplate(w, "confirm.html", confirmPageData{Loc: loc, Outcome: "invalid", CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/confirm"})
+		h.renderTemplate(w, "confirm.html", confirmPageData{Loc: loc, Outcome: "invalid", CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: canonicalPathConfirm})
 		return
 	}
 
@@ -583,7 +589,7 @@ func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {
 		outcomeStr = "invalid"
 	}
 
-	h.renderTemplate(w, "confirm.html", confirmPageData{Loc: loc, Outcome: outcomeStr, Token: token, CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/confirm"})
+	h.renderTemplate(w, "confirm.html", confirmPageData{Loc: loc, Outcome: outcomeStr, Token: token, CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: canonicalPathConfirm})
 }
 
 func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
@@ -604,7 +610,7 @@ func (h *Handler) handleResend(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "confirm.html", confirmPageData{Loc: h.loc(r), Outcome: "resent", CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: "/confirm"})
+	h.renderTemplate(w, "confirm.html", confirmPageData{Loc: h.loc(r), Outcome: "resent", CSRFToken: csrfToken, SiteURL: h.siteURL, CanonicalPath: canonicalPathConfirm})
 }
 
 // ensureCSRFCookie returns the existing CSRF token from the cookie or generates and sets a new one.

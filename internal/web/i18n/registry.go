@@ -38,19 +38,19 @@ func Lookup(code string) (Locale, bool) {
 	return Locale{}, false
 }
 
+var ogLocaleMap = map[string]string{
+	"en": "en_US",
+	"de": "de_DE",
+	"fr": "fr_FR",
+}
+
 // OGLocale returns the OpenGraph locale value for a BCP-47 language code
 // (e.g. "en" → "en_US", "de" → "de_DE", "fr" → "fr_FR").
 func OGLocale(code string) string {
-	switch code {
-	case "en":
-		return "en_US"
-	case "de":
-		return "de_DE"
-	case "fr":
-		return "fr_FR"
-	default:
-		return code + "_" + strings.ToUpper(code)
+	if loc, ok := ogLocaleMap[code]; ok {
+		return loc
 	}
+	return code + "_" + strings.ToUpper(code)
 }
 
 // DefaultLocale returns the registry's default locale. Panics if the
