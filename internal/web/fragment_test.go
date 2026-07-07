@@ -69,7 +69,7 @@ func TestSign_fragment_returnsOnlyFragment(t *testing.T) {
 		t.Errorf("fragment response must not contain <html>:\n%s", body)
 	}
 	if !strings.Contains(body, `id="sign-area"`) {
-		t.Errorf("fragment missing swap id 'sign-form-area':\n%s", body)
+		t.Errorf("fragment missing swap id 'sign-area':\n%s", body)
 	}
 	if !strings.Contains(body, "check your email") {
 		t.Errorf("fragment missing success message:\n%s", body)
@@ -98,7 +98,7 @@ func TestSign_fragment_validationError(t *testing.T) {
 		t.Errorf("fragment response must not contain <html>:\n%s", body)
 	}
 	if !strings.Contains(body, `id="sign-area"`) {
-		t.Errorf("fragment missing swap id 'sign-form-area':\n%s", body)
+		t.Errorf("fragment missing swap id 'sign-area':\n%s", body)
 	}
 	if !strings.Contains(body, "alice@example.com") {
 		t.Errorf("fragment must preserve submitted email input:\n%s", body)

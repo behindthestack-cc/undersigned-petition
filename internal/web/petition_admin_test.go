@@ -216,8 +216,8 @@ func TestPetitionAdmin_closedPageShowsClosedSection(t *testing.T) {
 	}
 
 	rr = adminGetPage(t, app, "/", nil)
-	if !strings.Contains(rr.Body.String(), "petition-closed") {
-		t.Errorf("public page should show petition-closed section\ngot: %s", rr.Body.String())
+	if !strings.Contains(rr.Body.String(), "This petition is now closed") {
+		t.Errorf("public page should show closed-petition section\ngot: %s", rr.Body.String())
 	}
 	if strings.Contains(rr.Body.String(), `action="/sign"`) {
 		t.Errorf("public page should NOT show sign form when closed\ngot: %s", rr.Body.String())
@@ -244,8 +244,8 @@ func TestPetitionAdmin_closedBlocksSign(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("POST /sign when closed: status = %d, want 200", rr.Code)
 	}
-	if !strings.Contains(rr.Body.String(), "petition-closed") {
-		t.Errorf("POST /sign when closed should render petition-closed section\ngot: %s", rr.Body.String())
+	if !strings.Contains(rr.Body.String(), "This petition is now closed") {
+		t.Errorf("POST /sign when closed should render closed section\ngot: %s", rr.Body.String())
 	}
 
 	// No signature should have been created
@@ -272,8 +272,8 @@ func TestPetitionAdmin_reopenRestoresSignForm(t *testing.T) {
 	}
 
 	rr = adminGetPage(t, app, "/", nil)
-	if strings.Contains(rr.Body.String(), "petition-closed") {
-		t.Errorf("public page should NOT show petition-closed after reopening\ngot: %s", rr.Body.String())
+	if strings.Contains(rr.Body.String(), "This petition is now closed") {
+		t.Errorf("public page should NOT show closed section after reopening\ngot: %s", rr.Body.String())
 	}
 	if !strings.Contains(rr.Body.String(), `action="/sign"`) {
 		t.Errorf("public page should show sign form after reopening\ngot: %s", rr.Body.String())
