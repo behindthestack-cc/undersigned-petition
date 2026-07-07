@@ -8,6 +8,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/joho/godotenv"
+
 	"petition/internal/service"
 	"petition/internal/store"
 	"petition/internal/web"
@@ -15,6 +17,10 @@ import (
 )
 
 func main() {
+	// Load .env before any config is read. Real env vars take precedence
+	// (non-override). A missing .env is not an error.
+	_ = godotenv.Load()
+
 	dsn := os.Getenv("DB_PATH")
 	if dsn == "" {
 		dsn = "petition.db"
