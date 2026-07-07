@@ -71,30 +71,28 @@
 {{end}}
 
 {{define "sig_action_buttons"}}
-  {{$sig := .Sig}}
-  {{$target := .Target}}
-  {{if eq $sig.DisplayStatus "rejected"}}
-    <form method="POST" action="/admin/signatures/{{$sig.ID}}/unreject" x-target="{{$target}}">
-      <input type="hidden" name="csrf_token" value="{{$sig.CSRFToken}}">
-      <button type="submit" class="btn">Un-reject</button>
-    </form>
-  {{else}}
-    {{if $sig.Published}}
-      <form method="POST" action="/admin/signatures/{{$sig.ID}}/unpublish" x-target="{{$target}}">
-        <input type="hidden" name="csrf_token" value="{{$sig.CSRFToken}}">
-        <button type="submit" class="btn">Unpublish</button>
-      </form>
-    {{else if $sig.PublishConsent}}
-      <form method="POST" action="/admin/signatures/{{$sig.ID}}/publish" x-target="{{$target}}">
-        <input type="hidden" name="csrf_token" value="{{$sig.CSRFToken}}">
-        <button type="submit" class="btn-primary">Publish</button>
-      </form>
-    {{end}}
-    <form method="POST" action="/admin/signatures/{{$sig.ID}}/reject" x-target="{{$target}}">
-      <input type="hidden" name="csrf_token" value="{{$sig.CSRFToken}}">
-      <button type="submit" class="btn">Reject</button>
-    </form>
-  {{end}}
+{{if eq .Sig.DisplayStatus "rejected"}}
+<form method="POST" action="/admin/signatures/{{.Sig.ID}}/unreject" x-target="{{.Target}}">
+  <input type="hidden" name="csrf_token" value="{{.Sig.CSRFToken}}">
+  <button type="submit" class="btn">Un-reject</button>
+</form>
+{{else}}
+{{if .Sig.Published}}
+<form method="POST" action="/admin/signatures/{{.Sig.ID}}/unpublish" x-target="{{.Target}}">
+  <input type="hidden" name="csrf_token" value="{{.Sig.CSRFToken}}">
+  <button type="submit" class="btn">Unpublish</button>
+</form>
+{{else if .Sig.PublishConsent}}
+<form method="POST" action="/admin/signatures/{{.Sig.ID}}/publish" x-target="{{.Target}}">
+  <input type="hidden" name="csrf_token" value="{{.Sig.CSRFToken}}">
+  <button type="submit" class="btn-primary">Publish</button>
+</form>
+{{end}}
+<form method="POST" action="/admin/signatures/{{.Sig.ID}}/reject" x-target="{{.Target}}">
+  <input type="hidden" name="csrf_token" value="{{.Sig.CSRFToken}}">
+  <button type="submit" class="btn">Reject</button>
+</form>
+{{end}}
 {{end}}
 
 {{define "sig_row_fragment"}}
