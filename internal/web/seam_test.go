@@ -315,6 +315,7 @@ func TestSeam_uploadedFileServed(t *testing.T) {
 		t.Errorf("uploaded file bytes mismatch: got %q, want %q", got, imgContent)
 	}
 }
+
 // TestSeam_adminArticleSave_multipart asserts that a multipart/form-data Save
 // (as sent by the edit form) succeeds: returns 200 with "Saved." and persists
 // the edit. This is a regression test for #99, where the adminPost decorator
