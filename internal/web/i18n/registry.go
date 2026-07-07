@@ -6,6 +6,9 @@ package i18n
 import (
 	"fmt"
 	"strings"
+	"sync"
+
+	"golang.org/x/text/language"
 )
 
 // Locale is one entry in the locale registry — a supported UI language and
@@ -62,4 +65,34 @@ func DefaultLocale() Locale {
 		}
 	}
 	panic(fmt.Sprintf("i18n: locale registry %v has no default", Registry))
+}
+
+var (
+	localeMatcher     language.Matcher
+	localeMatcherOnce sync.Once
+)
+
+func supportedLocaleTags() []language.Tag {
+	tags := make([]language.Tag, len(Registry))
+	for i, l := range Registry {
+		tags[i] = language.Make(l.Code)
+	}
+	return tags
+}
+
+// ResolveAcceptLanguage parses an Accept-Language header and returns the
+// best matching locale code from the registry, falling back to the default
+// locale when nothing matches or the header is empty/invalid.
+func ResolveAcceptLanguage(acceptLanguage string) string {
+	tags, _, err := language.ParseAcceptLanguage(acceptLanguage)
+	if err != nil || len(tags) == 0 {
+		return DefaultLocale().Code
+	}
+
+	localeMatcherOnce.Do(func() {
+		localeMatcher = language.NewMatcher(supportedLocaleTags())
+	})
+
+	_, index, _ := localeMatcher.Match(tags...)
+	return Registry[index].Code
 }

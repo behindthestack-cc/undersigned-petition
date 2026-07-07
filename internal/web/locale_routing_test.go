@@ -39,8 +39,8 @@ func TestLocaleRouting_articleDateRendersThroughCatalog(t *testing.T) {
 	}
 }
 
-// TestLocaleRouting_rootRedirectsToDefaultLocale checks the ADR-0022 "/" smart
-// redirect: the bare root 302s to the resolved (currently: only) locale.
+// TestLocaleRouting_rootRedirectsToDefaultLocale checks the bare root 302s to
+// the default locale (English) when no Accept-Language header is sent.
 func TestLocaleRouting_rootRedirectsToDefaultLocale(t *testing.T) {
 	app := testhelper.NewApp(t)
 
@@ -56,9 +56,66 @@ func TestLocaleRouting_rootRedirectsToDefaultLocale(t *testing.T) {
 	}
 }
 
+// TestLocaleRouting_rootRedirectHonorsAcceptLanguage checks the bare root 302s
+// to the locale the visitor prefers via Accept-Language.
+func TestLocaleRouting_rootRedirectHonorsAcceptLanguage(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	cases := []struct {
+		name     string
+		accept   string
+		want     string
+	}{
+		{name: "de", accept: "de", want: "/de/"},
+		{name: "fr", accept: "fr", want: "/fr/"},
+		{name: "de-DE regional", accept: "de-DE", want: "/de/"},
+		{name: "quality fr over de", accept: "fr;q=0.9, de;q=0.8", want: "/fr/"},
+		{name: "quality de over fr", accept: "fr;q=0.5, de;q=0.9", want: "/de/"},
+		{name: "unrecognized falls back", accept: "ja", want: "/en/"},
+		{name: "empty falls back", accept: "", want: "/en/"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			if c.accept != "" {
+				req.Header.Set("Accept-Language", c.accept)
+			}
+			app.Handler.ServeHTTP(rr, req)
+
+			if rr.Code != http.StatusFound {
+				t.Fatalf("status = %d, want 302", rr.Code)
+			}
+			if got := rr.Header().Get("Location"); got != c.want {
+				t.Errorf("Location = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestLocaleRouting_rootRedirectDoesNotSetCookie checks the / redirect does
+// not set a lang cookie — that's the language-switch ticket, not first-visit.
+func TestLocaleRouting_rootRedirectDoesNotSetCookie(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept-Language", "fr")
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusFound {
+		t.Fatalf("status = %d, want 302", rr.Code)
+	}
+	if got := rr.Header().Get("Set-Cookie"); got != "" {
+		t.Errorf("unexpected Set-Cookie header on root redirect: %q", got)
+	}
+}
+
 // TestLocaleRouting_rootRedirectPreservesQueryString checks a query string on
 // the bare root (e.g. a bookmarked or shared link with UTM params) survives
-// the redirect to the default locale instead of being silently dropped.
+// the redirect (including Accept-Language resolution) instead of being
+// silently dropped.
 func TestLocaleRouting_rootRedirectPreservesQueryString(t *testing.T) {
 	app := testhelper.NewApp(t)
 
