@@ -59,10 +59,72 @@ func TestAdminNav_activeHighlight(t *testing.T) {
 					t.Errorf("expected no aria-current=\"page\", got:\n%s", body)
 				}
 			} else {
-				// Exactly one aria-current="page" in the admin nav.
-				if strings.Count(body, `aria-current="page"`) != 1 {
-					t.Errorf("expected exactly one aria-current=\"page\", got:\n%s", body)
+				// Two aria-current="page" — one on the desktop inline link, one on the mobile sheet link.
+				if strings.Count(body, `aria-current="page"`) != 2 {
+					t.Errorf("expected two aria-current=\"page\" (desktop + mobile sheet), got:\n%s", body)
 				}
+			}
+		})
+	}
+}
+
+// TestAdminNav_mobileSheetRenders asserts every admin page renders the hamburger toggle
+// and the full-screen mobile sheet with four nav links, the admin email, and the logout form.
+func TestAdminNav_mobileSheetRenders(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	cases := []struct {
+		name string
+		path string
+	}{
+		{"dashboard", "/admin/"},
+		{"signatures", "/admin/signatures"},
+		{"edit petition", "/admin/petition"},
+		{"articles", "/admin/articles"},
+		{"purge pii", "/admin/purge"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rr := adminGetPage(t, app, c.path, cookies)
+			body := rr.Body.String()
+
+			// Toggle button with correct attributes
+			if !strings.Contains(body, `aria-controls="admin-sheet"`) {
+				t.Errorf("response missing aria-controls=\"admin-sheet\":\n%s", body)
+			}
+			if !strings.Contains(body, `:aria-expanded="open"`) {
+				t.Errorf("response missing :aria-expanded=\"open\" Alpine binding:\n%s", body)
+			}
+			if !strings.Contains(body, `aria-label="Toggle admin menu"`) {
+				t.Errorf("response missing accessible toggle label:\n%s", body)
+			}
+
+			// Mobile sheet container
+			if !strings.Contains(body, `id="admin-sheet"`) {
+				t.Errorf("response missing mobile sheet id=\"admin-sheet\":\n%s", body)
+			}
+			if !strings.Contains(body, `x-cloak`) {
+				t.Errorf("response missing x-cloak on sheet:\n%s", body)
+			}
+
+			// Four nav links in the sheet
+			for _, link := range []string{"/admin/signatures", "/admin/petition", "/admin/articles", "/admin/purge"} {
+				if !strings.Contains(body, `href="`+link+`"`) {
+					t.Errorf("sheet missing link %q:\n%s", link, body)
+				}
+			}
+
+			// Admin email rendered
+			if !strings.Contains(body, "admin@example.com") {
+				t.Errorf("sheet missing admin email:\n%s", body)
+			}
+
+			// Logout form present
+			if !strings.Contains(body, `action="/admin/logout"`) {
+				t.Errorf("sheet missing logout form:\n%s", body)
 			}
 		})
 	}
