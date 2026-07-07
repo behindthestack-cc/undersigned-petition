@@ -69,7 +69,8 @@ func TestAdminNav_activeHighlight(t *testing.T) {
 }
 
 // TestAdminNav_mobileSheetRenders asserts every admin page renders the hamburger toggle
-// and the full-screen mobile sheet with four nav links, the admin email, and the logout form.
+// and the full-screen mobile sheet with four nav links, the admin locale switch
+// (form POST /admin/locale with <select name="lang">), the admin email, and the logout form.
 func TestAdminNav_mobileSheetRenders(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
@@ -114,6 +115,19 @@ func TestAdminNav_mobileSheetRenders(t *testing.T) {
 			for _, link := range []string{"/admin/signatures", "/admin/petition", "/admin/articles", "/admin/purge"} {
 				if !strings.Contains(body, `href="`+link+`"`) {
 					t.Errorf("sheet missing link %q:\n%s", link, body)
+				}
+			}
+
+			// Locale switch form in the sheet (after nav links, before email + logout)
+			if !strings.Contains(body, `action="/admin/locale"`) {
+				t.Errorf("sheet missing locale switch form:\n%s", body)
+			}
+			if !strings.Contains(body, `<select name="lang"`) {
+				t.Errorf("sheet missing locale <select name=\"lang\">:\n%s", body)
+			}
+			for _, opt := range []string{"English", "Deutsch", "Français"} {
+				if !strings.Contains(body, opt) {
+					t.Errorf("sheet missing locale option %q:\n%s", opt, body)
 				}
 			}
 
