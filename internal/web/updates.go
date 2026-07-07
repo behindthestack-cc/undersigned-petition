@@ -16,18 +16,17 @@ import (
 )
 
 type adminArticlesData struct {
+	i18n.Loc
 	AdminEmail     string
 	CSRFToken      string
 	BypassActive   bool
 	ActiveAdminNav string
 	Articles       []store.Article
-	// DefaultLocale prefixes the "view on site" links below — admin isn't
-	// locale-aware yet (#117), so these always point at the default locale
-	// rather than hardcoding "en".
-	DefaultLocale string
+	DefaultLocale  string
 }
 
 type adminArticleEditData struct {
+	i18n.Loc
 	AdminEmail         string
 	CSRFToken          string
 	BypassActive       bool
@@ -95,6 +94,7 @@ func (h *Handler) adminArticleList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	loc := h.adminLoc(r)
 	articles, err := h.articles.ListAll()
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -102,6 +102,7 @@ func (h *Handler) adminArticleList(w http.ResponseWriter, r *http.Request) {
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_articles.html", adminArticlesData{
+		Loc:            loc,
 		AdminEmail:     adminEmail,
 		CSRFToken:      csrfToken,
 		BypassActive:   h.bypassActive(),
@@ -116,8 +117,10 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	loc := h.adminLoc(r)
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
+		Loc:            loc,
 		AdminEmail:     adminEmail,
 		CSRFToken:      csrfToken,
 		BypassActive:   h.bypassActive(),
@@ -154,6 +157,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	loc := h.adminLoc(r)
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
@@ -171,6 +175,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
+		Loc:                loc,
 		AdminEmail:         adminEmail,
 		CSRFToken:          csrfToken,
 		BypassActive:       h.bypassActive(),
@@ -182,6 +187,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	loc := h.adminLoc(r)
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
@@ -202,6 +208,7 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 	a, _ := h.articles.GetByID(id)
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
+		Loc:                loc,
 		AdminEmail:         adminEmail,
 		CSRFToken:          csrfToken,
 		BypassActive:       h.bypassActive(),

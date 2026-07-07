@@ -2,7 +2,7 @@
 {{$adminNavClass := "flex items-center px-3.5 text-neutral-300 no-underline text-[0.8125rem] border-r border-neutral-800 whitespace-nowrap hover:text-white hover:bg-[#222] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF] border-b-2 border-transparent aria-[current=page]:border-b-accent aria-[current=page]:text-white"}}
 {{$adminSheetLinkClass := "flex items-center min-h-[44px] px-6 py-3 text-[0.9375rem] no-underline border-l-4 border-transparent text-neutral-300 hover:bg-[#222] hover:text-white focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF] aria-[current=page]:border-l-accent aria-[current=page]:bg-[#222] aria-[current=page]:text-white aria-[current=page]:font-bold"}}
 <!DOCTYPE html>
-<html lang="{{if .AdminEmail}}en{{else if .AdminPage}}en{{else}}{{$.Lang}}{{end}}">
+<html lang="{{$.Lang}}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,31 +20,39 @@
 <body{{if .AdminEmail}} class="bg-gray-100 text-sm text-gray-900 min-h-screen"{{end}}>
   {{if .BypassActive}}
   <div class="bg-accent text-black py-2.5 px-5 font-black text-center border-b-[3px] border-black text-sm tracking-wider uppercase">
-    ⚠ VERIFICATION BYPASS IS ACTIVE — new signatures are confirmed without email verification ⚠
+    {{$.T "admin.bypass.banner"}}
   </div>
   {{end}}
   {{if .AdminEmail}}
-  <nav x-data="{ open: false }" class="bg-[#111] text-white border-b-2 border-black" aria-label="Admin navigation">
+  <nav x-data="{ open: false }" class="bg-[#111] text-white border-b-2 border-black" aria-label="{{$.T "admin.nav.aria_label"}}">
     <div class="flex items-stretch">
-      <a href="/admin/" class="flex items-center px-4 font-bold text-[0.8125rem] text-accent no-underline border-r border-neutral-700 whitespace-nowrap hover:bg-[#1a1a1a]">Admin</a>
+      <a href="/admin/" class="flex items-center px-4 font-bold text-[0.8125rem] text-accent no-underline border-r border-neutral-700 whitespace-nowrap hover:bg-[#1a1a1a]">{{$.T "admin.nav.dashboard"}}</a>
       <ul class="max-sm:hidden flex items-stretch list-none m-0 p-0 flex-1">
-        <li class="flex"><a href="/admin/signatures" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "signatures"}} aria-current="page"{{end}}>Signatures</a></li>
-        <li class="flex"><a href="/admin/petition" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>Edit Petition</a></li>
-        <li class="flex"><a href="/admin/articles" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "articles"}} aria-current="page"{{end}}>Articles</a></li>
-        <li class="flex"><a href="/admin/purge" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "purge"}} aria-current="page"{{end}}>Purge PII</a></li>
+        <li class="flex"><a href="/admin/signatures" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "signatures"}} aria-current="page"{{end}}>{{$.T "admin.nav.signatures"}}</a></li>
+        <li class="flex"><a href="/admin/petition" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>{{$.T "admin.nav.edit_petition"}}</a></li>
+        <li class="flex"><a href="/admin/articles" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "articles"}} aria-current="page"{{end}}>{{$.T "admin.nav.articles"}}</a></li>
+        <li class="flex"><a href="/admin/purge" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "purge"}} aria-current="page"{{end}}>{{$.T "admin.nav.purge_pii"}}</a></li>
       </ul>
       <div class="max-sm:hidden flex items-center gap-3 px-4 border-l border-neutral-700 ml-auto text-xs text-neutral-400 whitespace-nowrap">
+        <form method="POST" action="/admin/locale" class="flex items-center gap-1 m-0">
+          <span class="text-neutral-500">{{$.T "admin.locale.switch"}}</span>
+          <select name="lang" onchange="this.form.submit()" class="bg-[#222] text-white text-xs border border-neutral-600 rounded px-1 py-0.5 focus:outline-none">
+            <option value="en"{{if eq $.Lang "en"}} selected{{end}}>English</option>
+            <option value="de"{{if eq $.Lang "de"}} selected{{end}}>Deutsch</option>
+            <option value="fr"{{if eq $.Lang "fr"}} selected{{end}}>Français</option>
+          </select>
+        </form>
         <span>{{.AdminEmail}}</span>
         <form method="POST" action="/admin/logout" class="m-0">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn-logout">Log out</button>
+          <button type="submit" class="btn-logout">{{$.T "admin.nav.log_out"}}</button>
         </form>
       </div>
       <button @click="open = !open"
               class="sm:hidden ml-auto px-4 text-white text-xl leading-none focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]"
               :aria-expanded="open"
               aria-controls="admin-sheet"
-              aria-label="Toggle admin menu">
+              aria-label="{{$.T "admin.nav.toggle_menu"}}">
         <span x-show="!open">&#9776;</span>
         <span x-show="open" x-cloak>&#10005;</span>
       </button>
@@ -56,16 +64,16 @@
          x-effect="document.body.style.overflow = open ? 'hidden' : ''; if(open) $nextTick(() => $refs.firstLink?.focus())"
          class="fixed inset-0 z-50 bg-[#111] flex flex-col overflow-y-auto">
       <div class="flex justify-end px-4 pt-4 pb-2">
-        <button @click="open = false" class="text-white text-2xl p-2 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]" aria-label="Close menu">&#10005;</button>
+        <button @click="open = false" class="text-white text-2xl p-2 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]" aria-label="{{$.T "admin.nav.close_menu"}}">&#10005;</button>
       </div>
-      <a x-ref="firstLink" href="/admin/signatures" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "signatures"}} aria-current="page"{{end}}>Signatures</a>
-      <a href="/admin/petition" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>Edit Petition</a>
-      <a href="/admin/articles" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "articles"}} aria-current="page"{{end}}>Articles</a>
-      <a href="/admin/purge" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "purge"}} aria-current="page"{{end}}>Purge PII</a>
+      <a x-ref="firstLink" href="/admin/signatures" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "signatures"}} aria-current="page"{{end}}>{{$.T "admin.nav.signatures"}}</a>
+      <a href="/admin/petition" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>{{$.T "admin.nav.edit_petition"}}</a>
+      <a href="/admin/articles" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "articles"}} aria-current="page"{{end}}>{{$.T "admin.nav.articles"}}</a>
+      <a href="/admin/purge" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "purge"}} aria-current="page"{{end}}>{{$.T "admin.nav.purge_pii"}}</a>
       <div class="px-6 mt-6 text-xs text-neutral-500">{{.AdminEmail}}</div>
       <form method="POST" action="/admin/logout" class="px-6 mt-3 mb-6">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn-logout">Log out</button>
+        <button type="submit" class="btn-logout">{{$.T "admin.nav.log_out"}}</button>
       </form>
     </div>
   </nav>

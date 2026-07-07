@@ -1,30 +1,21 @@
-{{define "page_title"}}Admin Dashboard{{end}}
+{{define "page_title"}}{{$.T "admin.dashboard.page_title"}}{{end}}
 {{define "content"}}
 <div class="admin-main">
-  <h1 class="admin-page-title">Dashboard</h1>
-
-  <nav>
-    <ul>
-      <li><a href="/admin/signatures">Signatures</a></li>
-      <li><a href="/admin/petition">Edit Petition Body</a></li>
-      <li><a href="/admin/updates">Updates</a></li>
-      <li><a href="/admin/purge">Purge PII</a></li>
-    </ul>
-  </nav>
+  <h1 class="admin-page-title">{{$.T "admin.dashboard.heading"}}</h1>
 
   <section class="border-2 border-black p-4 bg-white shadow-card max-w-[480px] mt-5">
-    <h2 class="section-heading">Verification Bypass</h2>
+    <h2 class="section-heading">{{$.T "admin.dashboard.bypass_heading"}}</h2>
     {{if .BypassActive}}
       <p>Status: <span class="inline-block bg-accent text-black font-black py-[0.1875rem] px-2 border border-black text-[0.8125rem]">ON</span> — new signatures skip email verification</p>
       <form method="POST" action="/admin/bypass/disable">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn">Turn OFF bypass</button>
+        <button type="submit" class="btn">{{$.T "admin.dashboard.bypass_on"}}</button>
       </form>
     {{else}}
       <p>Status: <span class="inline-block bg-[#d1fae5] text-[#166534] font-bold py-[0.1875rem] px-2 border border-[#166534] text-[0.8125rem]">OFF</span> (default)</p>
       <form method="POST" action="/admin/bypass/enable">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn-primary">Turn ON bypass</button>
+        <button type="submit" class="btn-primary">{{$.T "admin.dashboard.bypass_off"}}</button>
       </form>
     {{end}}
   </section>

@@ -1,56 +1,56 @@
-{{define "page_title"}}Edit Petition — Admin{{end}}
+{{define "page_title"}}{{$.T "admin.petition.page_title"}}{{end}}
 {{define "content"}}
 <div class="admin-main">
-  <h1 class="admin-page-title">Edit Petition</h1>
+  <h1 class="admin-page-title">{{$.T "admin.petition.heading"}}</h1>
 
   <section class="bg-white border border-black shadow-card p-5 max-w-[600px] mb-5">
-    <h2 class="section-heading">Petition Status</h2>
+    <h2 class="section-heading">{{$.T "admin.petition.status_heading"}}</h2>
     {{if .PetitionOpen}}
-    <p class="text-sm">Status: <strong>Open</strong> — visitors can sign</p>
+    <p class="text-sm">{{$.HTML "admin.petition.status_open"}}</p>
     <form method="POST" action="/admin/petition/open">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <input type="hidden" name="action" value="close">
-      <button type="submit" class="btn">Close petition</button>
+      <button type="submit" class="btn">{{$.T "admin.petition.close"}}</button>
     </form>
     {{else}}
-    <p class="text-sm">Status: <strong>Closed</strong> — signing is frozen</p>
+    <p class="text-sm">{{$.HTML "admin.petition.status_closed"}}</p>
     <form method="POST" action="/admin/petition/open">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <input type="hidden" name="action" value="open">
-      <button type="submit" class="btn-primary">Reopen petition</button>
+      <button type="submit" class="btn-primary">{{$.T "admin.petition.reopen"}}</button>
     </form>
     {{end}}
   </section>
 
   <section class="bg-white border border-black shadow-card p-5 max-w-[600px] mb-5">
-    <h2 class="section-heading">Signature Goal</h2>
+    <h2 class="section-heading">{{$.T "admin.petition.goal_heading"}}</h2>
     {{if .CurrentGoal}}
     <p class="text-sm">Current goal: <strong>{{.CurrentGoal}}</strong></p>
     {{else}}
-    <p class="text-sm">No goal set.</p>
+    <p class="text-sm">{{$.T "admin.petition.goal_none"}}</p>
     {{end}}
     <form method="POST" action="/admin/petition/goal">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-field">
-        <label class="form-label" for="goal">Goal (leave empty to clear):</label>
+        <label class="form-label" for="goal">{{$.T "admin.petition.goal_label"}}</label>
         <input type="number" id="goal" name="goal" min="1" value="{{if .CurrentGoal}}{{.CurrentGoal}}{{end}}">
       </div>
-      <button type="submit" class="btn">Set/clear goal</button>
+      <button type="submit" class="btn">{{$.T "admin.petition.goal_set"}}</button>
     </form>
   </section>
 
   <section class="bg-white border border-black shadow-card p-5 max-w-[600px]">
-    <h2 class="section-heading">Edit Petition Body</h2>
+    <h2 class="section-heading">{{$.T "admin.petition.body_heading"}}</h2>
     {{if .Saved}}
-    <p class="text-[#166534] text-sm mb-3">Saved. A new petition version has been created.</p>
+    <p class="text-[#166534] text-sm mb-3">{{$.T "admin.petition.body_saved"}}</p>
     {{end}}
     <form method="POST" action="/admin/petition">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-field">
-        <label class="form-label" for="body">Text supporters endorse:</label>
+        <label class="form-label" for="body">{{$.T "admin.petition.body_label"}}</label>
         <textarea id="body" name="body" rows="10" class="w-full" required>{{.CurrentBody}}</textarea>
       </div>
-      <button type="submit" class="btn-primary">Save new version</button>
+      <button type="submit" class="btn-primary">{{$.T "admin.petition.body_save"}}</button>
     </form>
   </section>
 </div>

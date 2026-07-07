@@ -8,10 +8,11 @@ import (
 	"strconv"
 
 	"petition/internal/store"
+	"petition/internal/web/i18n"
 )
 
 // sigRowFromDetail converts a FullSignatureDetail to a sigRowData for row-fragment rendering.
-func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string) sigRowData {
+func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string, loc i18n.Loc) sigRowData {
 	ds := displayStatus(d.Status, d.RejectedAt)
 	pub, reason := store.Publishable(d.PublishConsent, d.Status, d.RejectedAt)
 	return sigRowData{
@@ -33,6 +34,7 @@ func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string) sigRowData
 		DisplayStatus: ds,
 		Publishable:   pub,
 		PublishReason: string(reason),
+		Loc:           loc,
 	}
 }
 
@@ -69,6 +71,7 @@ func (h *Handler) adminUnreject(w http.ResponseWriter, r *http.Request, adminEma
 }
 
 func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request, adminEmail string) {
+	loc := h.adminLoc(r)
 	f := bulkActionFilter(r)
 
 	action := r.FormValue("action")
@@ -92,16 +95,16 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request, adminE
 	switch action {
 	case "publish":
 		published, skipped, bulkErr = h.moderation.BulkPublish(ids, adminEmail)
-		actionLabel = "Published"
+		actionLabel = loc.T("admin.signatures.bulk_published_label")
 	case "unpublish":
 		published, skipped, bulkErr = h.moderation.BulkUnpublish(ids, adminEmail)
-		actionLabel = "Unpublished"
+		actionLabel = loc.T("admin.signatures.bulk_unpublished_label")
 	case "reject":
 		published, skipped, bulkErr = h.moderation.BulkReject(ids, adminEmail)
-		actionLabel = "Rejected"
+		actionLabel = loc.T("admin.signatures.bulk_rejected_label")
 	case "unreject":
 		published, skipped, bulkErr = h.moderation.BulkUnreject(ids, adminEmail)
-		actionLabel = "Un-rejected"
+		actionLabel = loc.T("admin.signatures.bulk_unrejected_label")
 	default:
 		http.Error(w, "unknown action", http.StatusBadRequest)
 		return
@@ -113,7 +116,7 @@ func (h *Handler) adminBulkAction(w http.ResponseWriter, r *http.Request, adminE
 
 	if isFragmentRequest(r) {
 		csrfToken := h.ensureCSRFCookie(w, r)
-		data, err := h.assembleSignaturesPage(f, csrfToken)
+		data, err := h.assembleSignaturesPage(f, csrfToken, loc)
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
@@ -173,6 +176,7 @@ func filterRedirectQuery(f store.SignatureFilter) string {
 }
 
 func (h *Handler) adminModerationAction(w http.ResponseWriter, r *http.Request, adminEmail string, action func(int64, string) error) {
+	loc := h.adminLoc(r)
 	idStr := r.PathValue("id")
 	sigID, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil || sigID <= 0 {
@@ -182,11 +186,11 @@ func (h *Handler) adminModerationAction(w http.ResponseWriter, r *http.Request, 
 
 	if err := action(sigID, adminEmail); err != nil {
 		if errors.Is(err, store.ErrNoConsent) {
-			http.Error(w, "No publish consent — the supporter didn't agree to be shown publicly.", http.StatusUnprocessableEntity)
+			http.Error(w, loc.T("admin.signatures.reason_no_consent"), http.StatusUnprocessableEntity)
 			return
 		}
 		if errors.Is(err, store.ErrPending) {
-			http.Error(w, "Not confirmed yet — the supporter must confirm their email first.", http.StatusUnprocessableEntity)
+			http.Error(w, loc.T("admin.signatures.reason_pending"), http.StatusUnprocessableEntity)
 			return
 		}
 		if errors.Is(err, store.ErrRejected) {
@@ -208,7 +212,7 @@ func (h *Handler) adminModerationAction(w http.ResponseWriter, r *http.Request, 
 			http.Error(w, "not found", http.StatusNotFound)
 			return
 		}
-		h.renderFragment(w, "admin_signatures.html", "sig_row_fragment", sigRowFromDetail(detail, csrfToken))
+		h.renderFragment(w, "admin_signatures.html", "sig_row_fragment", sigRowFromDetail(detail, csrfToken, loc))
 		return
 	}
 

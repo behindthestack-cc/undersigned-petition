@@ -30,9 +30,9 @@ func TestAdminNav_activeHighlight(t *testing.T) {
 	}
 
 	cases := []struct {
-		name     string
-		path     string
-		wantNav  string // expected ActiveAdminNav value; empty = no highlight
+		name    string
+		path    string
+		wantNav string // expected ActiveAdminNav value; empty = no highlight
 	}{
 		{"dashboard", "/admin/", ""},
 		{"signatures list", "/admin/signatures", "signatures"},

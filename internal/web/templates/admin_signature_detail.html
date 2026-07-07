@@ -1,69 +1,69 @@
-{{define "page_title"}}Signature #{{.Detail.ID}} — Admin{{end}}
+{{define "page_title"}}{{$.T "admin.detail.page_title" "ID" .Detail.ID}}{{end}}
 
 {{define "sig_detail_fragment"}}
 <div id="sig-detail-pane">
   <div class="bg-white border border-black shadow-card p-5 max-w-[680px] mb-5">
     <table class="w-full border-collapse text-[0.8125rem]">
-      <tr><th class="detail-th">Name</th><td class="detail-td">{{.Detail.Name}}</td></tr>
-      <tr><th class="detail-th">Email</th><td class="detail-td">{{.Detail.Email}}</td></tr>
-      <tr><th class="detail-th">Country</th><td class="detail-td">{{.Detail.Country}}</td></tr>
-      <tr><th class="detail-th">Profession</th><td class="detail-td">{{.Detail.Profession}}</td></tr>
-      <tr><th class="detail-th">Comment</th><td class="detail-td">{{.Detail.Comment}}</td></tr>
-      <tr><th class="detail-th">Status</th><td class="detail-td"><span class="badge badge-{{.DetailDisplayStatus}}">{{.DetailDisplayStatus}}</span></td></tr>
-      <tr><th class="detail-th">Verification</th><td class="detail-td">{{if eq .Detail.VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.Detail.VerificationMethod}}{{end}}</td></tr>
-      <tr><th class="detail-th">Publish Consent</th><td class="detail-td">{{if .Detail.PublishConsent}}yes{{else}}no{{end}}</td></tr>
-      <tr><th class="detail-th">Published</th><td class="detail-td">{{if .Detail.Published}}yes{{else}}no{{end}}</td></tr>
-      <tr><th class="detail-th">Created</th><td class="detail-td">{{.Detail.CreatedAt.Format "2006-01-02 15:04:05"}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.name"}}</th><td class="detail-td">{{.Detail.Name}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.email"}}</th><td class="detail-td">{{.Detail.Email}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.country"}}</th><td class="detail-td">{{.Detail.Country}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.profession"}}</th><td class="detail-td">{{.Detail.Profession}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.comment"}}</th><td class="detail-td">{{.Detail.Comment}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.status"}}</th><td class="detail-td"><span class="badge badge-{{.DetailDisplayStatus}}">{{.DetailDisplayStatus}}</span></td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.verification"}}</th><td class="detail-td">{{if eq .Detail.VerificationMethod "bypassed"}}<span class="badge badge-bypassed">bypassed</span>{{else}}{{.Detail.VerificationMethod}}{{end}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.publish_consent"}}</th><td class="detail-td">{{if .Detail.PublishConsent}}{{$.T "admin.detail.yes"}}{{else}}{{$.T "admin.detail.no"}}{{end}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.published"}}</th><td class="detail-td">{{if .Detail.Published}}{{$.T "admin.detail.yes"}}{{else}}{{$.T "admin.detail.no"}}{{end}}</td></tr>
+      <tr><th class="detail-th">{{$.T "admin.detail.created"}}</th><td class="detail-td">{{.Detail.CreatedAt.Format "2006-01-02 15:04:05"}}</td></tr>
     </table>
   </div>
 
-  <h2 class="section-heading">Actions</h2>
+  <h2 class="section-heading">{{$.T "admin.detail.actions_heading"}}</h2>
   <div class="flex gap-2 items-center flex-wrap">
     {{if eq .DetailDisplayStatus "rejected"}}
       <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unreject">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn">Un-reject</button>
+        <button type="submit" class="btn">{{$.T "admin.signatures.action_unreject"}}</button>
       </form>
     {{else}}
       <form method="POST" action="/admin/signatures/{{.Detail.ID}}/reject">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn">Reject</button>
+        <button type="submit" class="btn">{{$.T "admin.signatures.action_reject"}}</button>
       </form>
       {{if .Detail.Published}}
         <form method="POST" action="/admin/signatures/{{.Detail.ID}}/unpublish">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn">Unpublish</button>
+          <button type="submit" class="btn">{{$.T "admin.signatures.action_unpublish"}}</button>
         </form>
       {{else if .DetailPublishable}}
         <form method="POST" action="/admin/signatures/{{.Detail.ID}}/publish">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn-primary">Publish</button>
+          <button type="submit" class="btn-primary">{{$.T "admin.signatures.action_publish"}}</button>
         </form>
       {{else}}
         <span class="relative" x-data="{ show: false }">
           <button type="button" class="btn-disabled" aria-disabled="true"
                   @mouseenter="show = true" @mouseleave="show = false"
                   @focus="show = true" @blur="show = false"
-                  @click="show = !show">Publish</button>
+                  @click="show = !show">{{$.T "admin.signatures.action_publish"}}</button>
           <div x-show="show" x-cloak
                class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 text-[0.75rem] leading-tight text-white bg-gray-800 rounded shadow whitespace-nowrap z-10 pointer-events-none">
-            {{if eq .DetailPublishReason "no-consent"}}No publish consent — the supporter didn't agree to be shown publicly.{{end}}
-            {{if eq .DetailPublishReason "pending"}}Not confirmed yet — the supporter must confirm their email first.{{end}}
+            {{if eq .DetailPublishReason "no-consent"}}{{$.T "admin.signatures.reason_no_consent"}}{{end}}
+            {{if eq .DetailPublishReason "pending"}}{{$.T "admin.signatures.reason_pending"}}{{end}}
           </div>
         </span>
       {{end}}
     {{end}}
   </div>
 
-  <h2 class="section-heading">Petition Version</h2>
-  <p class="text-[0.8125rem] m-0 mb-[0.375rem]">Version ID: {{.Detail.PetitionVersionID}}</p>
+  <h2 class="section-heading">{{$.T "admin.detail.version_heading"}}</h2>
+  <p class="text-[0.8125rem] m-0 mb-[0.375rem]">{{$.T "admin.detail.version_id" "ID" .Detail.PetitionVersionID}}</p>
   <pre class="bg-gray-100 border border-gray-200 p-2.5 text-[0.8125rem] whitespace-pre-wrap break-words max-h-[200px] overflow-y-auto m-0">{{.Detail.PetitionVersionBody}}</pre>
 
-  <h2 class="section-heading">Audit History</h2>
+  <h2 class="section-heading">{{$.T "admin.detail.audit_heading"}}</h2>
   {{if .Detail.AuditHistory}}
   <table class="w-full border-collapse text-[0.8125rem]">
     <thead>
-      <tr><th class="audit-th">Timestamp</th><th class="audit-th">Actor</th><th class="audit-th">Action</th><th class="audit-th">Detail</th></tr>
+      <tr><th class="audit-th">{{$.T "admin.detail.audit_timestamp"}}</th><th class="audit-th">{{$.T "admin.detail.audit_actor"}}</th><th class="audit-th">{{$.T "admin.detail.audit_action"}}</th><th class="audit-th">{{$.T "admin.detail.audit_detail"}}</th></tr>
     </thead>
     <tbody>
       {{range .Detail.AuditHistory}}
@@ -77,14 +77,14 @@
     </tbody>
   </table>
   {{else}}
-  <p class="text-[0.8125rem] text-gray-500">No audit history.</p>
+  <p class="text-[0.8125rem] text-gray-500">{{$.T "admin.detail.no_audit"}}</p>
   {{end}}
 </div>
 {{end}}
 
 {{define "content"}}
 <div class="admin-main">
-  <h1 class="admin-page-title">Signature #{{.Detail.ID}}</h1>
+  <h1 class="admin-page-title">{{$.T "admin.detail.page_title" "ID" .Detail.ID}}</h1>
   {{template "sig_detail_fragment" .}}
 </div>
 {{end}}

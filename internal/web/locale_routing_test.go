@@ -249,6 +249,24 @@ func TestLocaleRouting_emailLocaleCapturedAtSign(t *testing.T) {
 	}
 }
 
+// TestLocaleRouting_adminPageDefaultEnglish checks admin pages render with
+// <html lang="en"> by default (the admin locale defaults to English when no
+// admin_locale cookie is set and Accept-Language is absent).
+func TestLocaleRouting_adminPageDefaultEnglish(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/admin/login", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/login: status = %d, want 200", rr.Code)
+	}
+	if !strings.Contains(rr.Body.String(), `<html lang="en">`) {
+		t.Errorf("GET /admin/login: missing <html lang=\"en\">\ngot: %s", rr.Body.String())
+	}
+}
+
 // csrfForPath fetches a CSRF token and cookies from the given locale-prefixed path.
 func csrfForPath(t *testing.T, app *testhelper.App, path string) (token string, cookies []*http.Cookie) {
 	t.Helper()
