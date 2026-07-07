@@ -12,11 +12,14 @@ import (
 )
 
 // Locale is one entry in the locale registry — a supported UI language and
-// its path prefix.
+// its URL path prefix.
 type Locale struct {
 	// Code is the BCP-47 language tag and the URL path-prefix segment
 	// (e.g. "en" for /en/...).
 	Code string
+	// Endonym is the locale's name in its own language, used in the
+	// language-switch links (e.g. "English", "Deutsch", "Français").
+	Endonym string
 	// Default marks the locale used for "/" and as the coverage baseline.
 	// Exactly one locale in Registry must set this.
 	Default bool
@@ -26,9 +29,9 @@ type Locale struct {
 // Consumed by the routing middleware and the Catalog loader. Adding a locale
 // means adding an entry here plus its catalog YAML file — nothing else.
 var Registry = []Locale{
-	{Code: "en", Default: true},
-	{Code: "de"},
-	{Code: "fr"},
+	{Code: "en", Endonym: "English", Default: true},
+	{Code: "de", Endonym: "Deutsch"},
+	{Code: "fr", Endonym: "Français"},
 }
 
 // Lookup finds a registered locale by its path-prefix code.

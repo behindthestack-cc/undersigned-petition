@@ -109,7 +109,8 @@ func NewHandler(svc *service.PetitionService, signing *service.SigningService, c
 			}
 			return others
 		},
-		"ogLocale": i18n.OGLocale,
+		"ogLocale":             i18n.OGLocale,
+		"languageSwitchLinks":  allLanguageSwitchLinks,
 	}
 	for _, page := range allPageNames {
 		tmpls[page] = template.Must(template.New("").Funcs(funcMap).ParseFS(templateFS, "templates/base.html", "templates/"+page))
@@ -169,11 +170,40 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.root.ServeHTTP(w, r)
 }
 
+// LanguageSwitchLink is one entry in the language-switch bar — the locale's
+// endonym and the URL the link points to under the current path.
+type LanguageSwitchLink struct {
+	Code     string
+	Endonym  string
+	URL      string
+	Current  bool
+}
+
+// allLanguageSwitchLinks builds the slice of LanguageSwitchLink values for
+// the full locale registry, each pointing to the same clean path under that
+// locale's prefix.
+func allLanguageSwitchLinks(cleanPath, currentCode string) []LanguageSwitchLink {
+	links := make([]LanguageSwitchLink, len(i18n.Registry))
+	for i, loc := range i18n.Registry {
+		u := "/" + loc.Code + cleanPath
+		links[i] = LanguageSwitchLink{
+			Code:    loc.Code,
+			Endonym: loc.Endonym,
+			URL:     u,
+			Current: loc.Code == currentCode,
+		}
+	}
+	return links
+}
+
 // loc builds the Loc for the request's context locale (resolved by the
 // withLocale middleware) — call once per handler and thread it into every
-// page-data literal the handler constructs.
+// page-data literal the handler constructs. CleanPath is populated from the
+// context so the language-switch template can construct links.
 func (h *Handler) loc(r *http.Request) i18n.Loc {
-	return h.catalog.NewLoc(i18n.FromContext(r.Context()).Code)
+	loc := h.catalog.NewLoc(i18n.FromContext(r.Context()).Code)
+	loc.CleanPath = i18n.CleanPathFromContext(r.Context())
+	return loc
 }
 
 // recoverI18nPanic recovers an i18n.MissingKeyError panicked by $.T during

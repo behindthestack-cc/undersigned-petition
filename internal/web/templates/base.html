@@ -91,12 +91,16 @@
 
 {{define "site_nav"}}
 {{$navLinkBase := "inline-flex items-center min-h-[44px] text-stone-900 no-underline border-b-[3px] border-transparent hover:text-gray-700 focus-visible:outline-none focus-visible:shadow-focus aria-[current=page]:border-b-accent aria-[current=page]:text-[#111] aria-[current=page]:font-bold"}}
+{{$langLinkBase := "inline-flex items-center min-h-[44px] text-stone-600 no-underline border-b-[3px] border-transparent text-[0.9375rem] font-medium hover:text-stone-900 focus-visible:outline-none focus-visible:shadow-focus aria-[current=page]:border-b-accent aria-[current=page]:text-[#111] aria-[current=page]:font-bold"}}
 <header id="site-nav" class="bg-white border-b border-black">
   <nav class="flex items-center justify-between flex-wrap gap-y-2 gap-x-6 px-5 max-w-[42rem] mx-auto max-sm:px-4 max-sm:gap-y-1 max-sm:gap-x-4" aria-label="{{$.T "nav.primary_aria_label"}}">
     <a href="/{{$.Lang}}/" x-target.push="main-content site-nav" class="{{$navLinkBase}} font-bold text-[1.0625rem]"{{if eq .ActiveNav "petition"}} aria-current="page"{{end}}>{{$.T "nav.petition"}}</a>
     <ul class="flex items-center gap-6 list-none m-0 p-0 max-sm:gap-4">
       <li><a href="/{{$.Lang}}/news" x-target.push="main-content site-nav" class="{{$navLinkBase}} text-[0.9375rem] font-medium"{{if eq .ActiveNav "news"}} aria-current="page"{{end}}>{{$.T "nav.news"}}</a></li>
       <li><a href="/{{$.Lang}}/contact" x-target.push="main-content site-nav" class="{{$navLinkBase}} text-[0.9375rem] font-medium"{{if eq .ActiveNav "contact"}} aria-current="page"{{end}}>{{$.T "nav.contact"}}</a></li>
+      <li class="flex items-center gap-1 text-stone-400" aria-label="Language switch">
+        {{range $i, $loc := languageSwitchLinks $.CleanPath $.Lang}}{{if $i}}<span class="text-stone-400 select-none"> · </span>{{end}}<a href="{{$loc.URL}}" class="{{$langLinkBase}}"{{if $loc.Current}} aria-current="page"{{end}}>{{$loc.Endonym}}</a>{{end}}
+      </li>
     </ul>
   </nav>
 </header>
