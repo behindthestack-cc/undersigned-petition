@@ -208,10 +208,16 @@ and ADR-0023 (mechanism).
   `{{$.Lang}}`, always via `$.` (root) so it survives `{{range}}`. Named interpolation
   (`{{.count}}`) lets translators reorder variables. Numbers and dates are localized too (numbers
   via x/text; dates via catalog-driven month names + format string).
-- **Language Switch** — inline endonym links (`Deutsch · English · Français`) in the Site Header
-  (and an analogous one in the admin topbar). A **full-page navigation, not boosted** — switching
-  changes `<html lang>`/title/meta outside the alpine-ajax fragments — pointing at the current path
-  under each prefix, and refreshing the `lang` cookie server-side.
+- **Language Switch** — the control that changes the public UI locale. On the **Site Header** it is
+  a **dropdown**: a globe icon + current locale **code** (`🌐 DE`) trigger opening a panel of full
+  **endonym** links (`English / Deutsch / Français`), each pointing at the current path under its
+  locale prefix. Real crawlable `<a href="/de/…">` links, a **full-page navigation, not boosted**
+  (switching changes `<html lang>`/title/meta outside the alpine-ajax fragments), refreshing the
+  `lang` cookie server-side. **Progressive enhancement**: the markup renders the panel as the *open*
+  list of links; Alpine collapses it into the dropdown on init, so with JS off it degrades to a
+  plain inline endonym bar. Scales to a growing locale set without crowding the header. The **admin
+  topbar** keeps its own, unrelated switcher — a native `<select>` that POSTs to `/admin/locale`
+  (admin is cookie-based, not URL-prefixed). See ADR-0029.
 - **Email Locale** — the supporter's locale, captured at sign time and stored as a first-class
   **`locale` column on `email_jobs`** (a dispatch axis like **Email Kind**); the **Worker** selects
   `(kind, locale) → template` and builds locale-prefixed links. English fallback.

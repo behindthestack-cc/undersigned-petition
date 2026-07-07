@@ -4,8 +4,9 @@ The admin topbar (`base.html`) rendered a single `flex` row — `Admin` wordmark
 `whitespace-nowrap` links (Signatures, Edit Petition, Articles, Purge PII), and a right cluster
 (admin email + Log out) — that overflowed and got cut off on phones. We decided that **below
 `sm` (640px)** the bar collapses to just the wordmark + a `☰` toggle; tapping opens a
-**full-screen dark (`#111`) sheet** listing the four links, the email as a muted label, and Log out
-as the visually-separated last item. At `≥640px` the current inline bar is unchanged.
+**full-screen dark (`#111`) sheet** listing the four links, the **admin locale switch**, the email
+as a muted label, and Log out as the visually-separated last item. At `≥640px` the current inline
+bar is unchanged.
 
 ## Why this reverses the earlier nav ADRs
 
@@ -29,10 +30,20 @@ hamburger:
 - **Full-screen sheet, not a dropdown.** The open sheet covers the viewport (dark `#111`, matching
   the bar so it reads as the bar expanding). The `☰` **morphs to `✕` in place** — the sheet's top
   row mirrors the bar (wordmark left, `✕` where `☰` was) so open/close happen in the same spot.
-  `Escape` also closes it; body scroll is locked while open.
+  `Escape` also closes it; body scroll is locked while open. *(Amended by [ADR-0028]: the glyphs
+  became inline SVG icons and the toggle's redundant in-place `✕` was removed — the sheet's close
+  icon is now the sole close affordance, still in the same spot.)*
 - **Everything collapses except the wordmark + toggle.** There is exactly one Admin
   ([CONTEXT.md]), so the email is low-value identity confirmation and does not earn permanent bar
   space; it sits inside the sheet. Links get `≥44px` tap targets, matching the public nav.
+- **The admin locale switch rides in the sheet too.** The desktop bar's language dropdown (a native
+  `<select>` POSTing to `/admin/locale`, switching on change — [ADR-0022]'s cookie-backed operator
+  preference) lives in the `max-sm:hidden` right cluster, so on mobile it vanished with no
+  replacement. The sheet reuses **the same `<select onchange="this.form.submit()">`** — not the
+  stacked link-rows — placed **after the four links, before the email + Log out**, mirroring the
+  desktop cluster order (switch → email → Log out). *This ADR predated the switch:* the admin locale
+  switch arrived later with the i18n admin work (issue #130) and the sheet's contents were never
+  revisited, which is how the switch ended up desktop-only until this amendment.
 - **Active-page highlight added (both viewports).** Previously the admin bar had *no* current-page
   indicator. Following [ADR-0010]'s pattern, each admin page's template data sets an explicit
   server-side `ActiveAdminNav` string (`signatures` / `petition` / `articles` / `purge`);
@@ -62,10 +73,15 @@ hamburger:
   the admin shell. It stays local — no global store, no boosting (ADR-0016 preserved).
 - Markup lives in Tailwind utility classes compiled by the build ([ADR-0015]); the served
   `app.css` is generated, never hand-edited.
+- The admin locale switch now renders in **two** places — the desktop cluster and the sheet. Any
+  change to it (new locale, label, action) must touch both; a control that lives only in the
+  `max-sm:hidden` cluster is invisible on mobile (the very gap this amendment closes).
 
 [ADR-0002]: 0002-server-rendered-go-alpine-not-spa.md
 [ADR-0008]: 0008-tailwind-alpine-ajax-design-system.md
 [ADR-0010]: 0010-public-site-navigation.md
 [ADR-0015]: 0015-utility-first-templates-minimal-apply-core.md
 [ADR-0016]: 0016-boosted-public-navigation.md
+[ADR-0022]: 0022-multilingual-ui-url-prefix-routing.md
+[ADR-0028]: 0028-inline-svg-nav-icons.md
 [CONTEXT.md]: ../../CONTEXT.md
