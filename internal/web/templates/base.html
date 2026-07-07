@@ -49,12 +49,13 @@
         </form>
       </div>
       <button @click="open = !open"
-              class="sm:hidden ml-auto px-4 text-white text-xl leading-none focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]"
+              class="sm:hidden ml-auto px-4 text-white focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]"
               :aria-expanded="open"
               aria-controls="admin-sheet"
               aria-label="{{$.T "admin.nav.toggle_menu"}}">
-        <span x-show="!open">&#9776;</span>
-        <span x-show="open" x-cloak>&#10005;</span>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+        </svg>
       </button>
     </div>
     <div id="admin-sheet"
@@ -64,7 +65,11 @@
          x-effect="document.body.style.overflow = open ? 'hidden' : ''; if(open) $nextTick(() => $refs.firstLink?.focus())"
          class="fixed inset-0 z-50 bg-[#111] flex flex-col overflow-y-auto">
       <div class="flex justify-end px-4 pt-4 pb-2">
-        <button @click="open = false" class="text-white text-2xl p-2 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]" aria-label="{{$.T "admin.nav.close_menu"}}">&#10005;</button>
+        <button @click="open = false" class="text-white p-2 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_#BFD7FF]" aria-label="{{$.T "admin.nav.close_menu"}}">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
       <a x-ref="firstLink" href="/admin/signatures" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "signatures"}} aria-current="page"{{end}}>{{$.T "admin.nav.signatures"}}</a>
       <a href="/admin/petition" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>{{$.T "admin.nav.edit_petition"}}</a>
