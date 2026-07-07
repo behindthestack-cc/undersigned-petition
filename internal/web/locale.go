@@ -44,7 +44,8 @@ func withLocale(next http.Handler) http.Handler {
 			return
 		}
 		if path == "/" {
-			target := "/" + i18n.DefaultLocale().Code + "/"
+			code := i18n.ResolveAcceptLanguage(r.Header.Get("Accept-Language"))
+			target := "/" + code + "/"
 			if r.URL.RawQuery != "" {
 				target += "?" + r.URL.RawQuery
 			}

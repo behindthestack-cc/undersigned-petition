@@ -3,7 +3,11 @@
 // reach it. See ADR-0022 (routing) and ADR-0023 (mechanism).
 package i18n
 
-import "fmt"
+import (
+	"fmt"
+
+	"golang.org/x/text/language"
+)
 
 // Locale is one entry in the locale registry — a supported UI language and
 // its path prefix.
@@ -21,7 +25,7 @@ type Locale struct {
 // means adding an entry here plus its catalog YAML file — nothing else.
 var Registry = []Locale{
 	{Code: "en", Default: true},
-{Code: "de"},
+	{Code: "de"},
 	{Code: "fr"},
 }
 
@@ -44,4 +48,23 @@ func DefaultLocale() Locale {
 		}
 	}
 	panic(fmt.Sprintf("i18n: locale registry %v has no default", Registry))
+}
+
+// ResolveAcceptLanguage parses an Accept-Language header and returns the
+// best matching locale code from the registry, falling back to the default
+// locale when nothing matches or the header is empty/invalid.
+func ResolveAcceptLanguage(acceptLanguage string) string {
+	tags, _, err := language.ParseAcceptLanguage(acceptLanguage)
+	if err != nil || len(tags) == 0 {
+		return DefaultLocale().Code
+	}
+
+	var supported []language.Tag
+	for _, l := range Registry {
+		supported = append(supported, language.Make(l.Code))
+	}
+	matcher := language.NewMatcher(supported)
+
+	_, index, _ := matcher.Match(tags...)
+	return Registry[index].Code
 }
