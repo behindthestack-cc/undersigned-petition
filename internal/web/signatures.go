@@ -11,11 +11,14 @@ import (
 )
 
 // sigRowData pairs a SignatureRow with the page's CSRF token so per-row
-// action forms can include it without a separate lookup.
+// action forms can include it without a separate lookup. Publishable and
+// PublishReason are derived from SignatureRow fields via store.Publishable.
 type sigRowData struct {
 	store.SignatureRow
 	CSRFToken     string
 	DisplayStatus string
+	Publishable   bool
+	PublishReason string
 }
 
 type signaturesPageData struct {
@@ -44,6 +47,8 @@ type signatureDetailData struct {
 	ActiveAdminNav      string
 	Detail              *store.FullSignatureDetail
 	DetailDisplayStatus string
+	DetailPublishable   bool
+	DetailPublishReason string
 }
 
 func (h *Handler) registerSignatureRoutes() {
@@ -67,7 +72,8 @@ func (h *Handler) assembleSignaturesPage(f store.SignatureFilter, csrfToken stri
 	sigRows := make([]sigRowData, len(rows))
 	for i, row := range rows {
 		ds := displayStatus(row.Status, row.RejectedAt)
-		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken, DisplayStatus: ds}
+		pub, reason := store.Publishable(row.PublishConsent, row.Status, row.RejectedAt)
+		sigRows[i] = sigRowData{SignatureRow: row, CSRFToken: csrfToken, DisplayStatus: ds, Publishable: pub, PublishReason: string(reason)}
 	}
 	return signaturesPageData{
 		CSRFToken:  csrfToken,
@@ -149,6 +155,7 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
+	pub, reason := store.Publishable(detail.PublishConsent, detail.Status, detail.RejectedAt)
 	detailData := signatureDetailData{
 		AdminEmail:          adminEmail,
 		CSRFToken:           csrfToken,
@@ -156,6 +163,8 @@ func (h *Handler) adminSignatureDetail(w http.ResponseWriter, r *http.Request) {
 		ActiveAdminNav:      "signatures",
 		Detail:              detail,
 		DetailDisplayStatus: displayStatus(detail.Status, detail.RejectedAt),
+		DetailPublishable:   pub,
+		DetailPublishReason: string(reason),
 	}
 	if isFragmentRequest(r) {
 		h.renderFragment(w, "admin_signature_detail.html", "sig_detail_fragment", detailData)

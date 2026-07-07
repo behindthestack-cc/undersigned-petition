@@ -11,30 +11,59 @@ import (
 
 var ErrNoConsent = errors.New("signature lacks publish consent")
 var ErrSigNotFound = errors.New("signature not found")
-var ErrCannotPublish = errors.New("signature is not confirmed and not rejected")
+var ErrPending = errors.New("signature is not yet confirmed")
+var ErrRejected = errors.New("signature is rejected")
 
-// PublishSignature sets published=1 iff publish_consent=1 AND status='confirmed' AND rejected_at IS NULL,
+type PublishReason string
+
+const (
+	PublishReasonNoConsent PublishReason = "no-consent"
+	PublishReasonPending   PublishReason = "pending"
+	PublishReasonRejected  PublishReason = "rejected"
+)
+
+// Publishable returns true if the signature meets all publish conditions,
+// plus a machine-readable reason when it does not.
+func Publishable(consent bool, status string, rejectedAt sql.NullTime) (bool, PublishReason) {
+	if !consent {
+		return false, PublishReasonNoConsent
+	}
+	if status != "confirmed" {
+		return false, PublishReasonPending
+	}
+	if rejectedAt.Valid {
+		return false, PublishReasonRejected
+	}
+	return true, ""
+}
+
+// PublishSignature sets published=1 iff Publishable returns true,
 // and writes an audit entry.
 func (s *PetitionStore) PublishSignature(sigID int64, actor string, now time.Time) error {
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		var consent int
-		var confirmed int
+		var consent bool
+		var status string
 		var rejectedAt sql.NullTime
 		err := tx.QueryRow(
-			`SELECT publish_consent, CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END, rejected_at
+			`SELECT publish_consent, status, rejected_at
 			 FROM signatures WHERE id = ? AND email IS NOT NULL`, sigID,
-		).Scan(&consent, &confirmed, &rejectedAt)
+		).Scan(&consent, &status, &rejectedAt)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrSigNotFound
 		}
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("publish: check consent: %w", err)
 		}
-		if consent == 0 {
-			return AuditEntry{}, ErrNoConsent
-		}
-		if confirmed == 0 || rejectedAt.Valid {
-			return AuditEntry{}, ErrCannotPublish
+		pub, reason := Publishable(consent, status, rejectedAt)
+		if !pub {
+			switch reason {
+			case PublishReasonNoConsent:
+				return AuditEntry{}, ErrNoConsent
+			case PublishReasonPending:
+				return AuditEntry{}, ErrPending
+			case PublishReasonRejected:
+				return AuditEntry{}, ErrRejected
+			}
 		}
 		if _, err := tx.Exec(`UPDATE signatures SET published = 1 WHERE id = ?`, sigID); err != nil {
 			return AuditEntry{}, fmt.Errorf("publish: update: %w", err)

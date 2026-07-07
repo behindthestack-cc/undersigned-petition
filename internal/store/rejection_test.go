@@ -370,8 +370,8 @@ func TestRejectedAt_publishGuard(t *testing.T) {
 	err := s.PublishSignature(sigID, actor, now)
 	if err == nil {
 		t.Error("PublishSignature on pending should return error")
-	} else if err != ErrCannotPublish {
-		t.Errorf("PublishSignature on pending: got %v, want ErrCannotPublish", err)
+	} else if err != ErrPending {
+		t.Errorf("PublishSignature on pending: got %v, want ErrPending", err)
 	}
 
 	// Confirmed, not rejected — should work
@@ -391,8 +391,8 @@ func TestRejectedAt_publishGuard(t *testing.T) {
 	err = s.PublishSignature(sigID2, actor, now)
 	if err == nil {
 		t.Error("PublishSignature on rejected should return error")
-	} else if err != ErrCannotPublish {
-		t.Errorf("PublishSignature on rejected: got %v, want ErrCannotPublish", err)
+	} else if err != ErrRejected {
+		t.Errorf("PublishSignature on rejected: got %v, want ErrRejected", err)
 	}
 }
 

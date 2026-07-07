@@ -12,6 +12,8 @@ import (
 
 // sigRowFromDetail converts a FullSignatureDetail to a sigRowData for row-fragment rendering.
 func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string) sigRowData {
+	ds := displayStatus(d.Status, d.RejectedAt)
+	pub, reason := store.Publishable(d.PublishConsent, d.Status, d.RejectedAt)
 	return sigRowData{
 		SignatureRow: store.SignatureRow{
 			ID:                 d.ID,
@@ -28,7 +30,9 @@ func sigRowFromDetail(d *store.FullSignatureDetail, csrfToken string) sigRowData
 			CreatedAt:          d.CreatedAt,
 		},
 		CSRFToken:     csrfToken,
-		DisplayStatus: displayStatus(d.Status, d.RejectedAt),
+		DisplayStatus: ds,
+		Publishable:   pub,
+		PublishReason: string(reason),
 	}
 }
 
@@ -178,11 +182,15 @@ func (h *Handler) adminModerationAction(w http.ResponseWriter, r *http.Request, 
 
 	if err := action(sigID, adminEmail); err != nil {
 		if errors.Is(err, store.ErrNoConsent) {
-			http.Error(w, "signature lacks publish consent", http.StatusUnprocessableEntity)
+			http.Error(w, "No publish consent — the supporter didn't agree to be shown publicly.", http.StatusUnprocessableEntity)
 			return
 		}
-		if errors.Is(err, store.ErrCannotPublish) {
-			http.Error(w, "signature must be confirmed and not rejected to publish", http.StatusUnprocessableEntity)
+		if errors.Is(err, store.ErrPending) {
+			http.Error(w, "Not confirmed yet — the supporter must confirm their email first.", http.StatusUnprocessableEntity)
+			return
+		}
+		if errors.Is(err, store.ErrRejected) {
+			http.Error(w, "Signature is rejected — cannot publish a rejected signature.", http.StatusUnprocessableEntity)
 			return
 		}
 		if errors.Is(err, store.ErrSigNotFound) {
