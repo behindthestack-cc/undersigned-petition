@@ -147,61 +147,53 @@ func htmlWrapper(content string) string {
 </html>`
 }
 
+func (m *Mailer) renderOrFallback(locale, key, fallback string, data ...any) string {
+	if m.renderer != nil {
+		return m.renderer(locale, key, data...)
+	}
+	return fallback
+}
+
 func (m *Mailer) SendConfirmation(address, confirmToken, withdrawalToken, locale string) error {
 	localePrefix := "/" + locale
-	var subject, textBody, htmlContent string
-	if m.renderer != nil {
-		subject = m.renderer(locale, "email.confirmation.subject")
-		textBody = m.renderer(locale, "email.confirmation.body.text",
-			"SiteURL", m.config.SiteURL, "LocalePrefix", localePrefix,
-			"Token", confirmToken, "WithdrawalToken", withdrawalToken)
-		htmlContent = m.renderer(locale, "email.confirmation.body.html",
-			"SiteURL", m.config.SiteURL, "LocalePrefix", localePrefix,
-			"Token", confirmToken, "WithdrawalToken", withdrawalToken)
-	} else {
-		subject = "Confirm your signature"
-		textBody = fmt.Sprintf(
-			"Please confirm your signature by clicking this link:\n%s%s/confirm?token=%s\n\nTo withdraw your signature, click this link:\n%s%s/withdraw?token=%s",
-			m.config.SiteURL, localePrefix, confirmToken, m.config.SiteURL, localePrefix, withdrawalToken,
-		)
-		htmlContent = fmt.Sprintf(
-			`<p style="font-size:16px;color:#333;line-height:1.5;">Please confirm your signature by clicking the button below.</p>
+	siteURL := m.config.SiteURL
+	textFallback := fmt.Sprintf(
+		"Please confirm your signature by clicking this link:\n%s%s/confirm?token=%s\n\nTo withdraw your signature, click this link:\n%s%s/withdraw?token=%s",
+		siteURL, localePrefix, confirmToken, siteURL, localePrefix, withdrawalToken,
+	)
+	htmlFallback := fmt.Sprintf(
+		`<p style="font-size:16px;color:#333;line-height:1.5;">Please confirm your signature by clicking the button below.</p>
 <div style="text-align:center;margin:24px 0;">
 <a href="%s%s/confirm?token=%s" style="display:inline-block;background:#bfd7ff;color:#000;padding:12px 32px;text-decoration:none;border-radius:4px;font-size:16px;font-weight:bold;">Confirm signature</a>
 </div>
 <p style="font-size:14px;color:#666;">To withdraw your signature, <a href="%s%s/withdraw?token=%s" style="color:#1f2937;">click here</a>.</p>`,
-			m.config.SiteURL, localePrefix, confirmToken, m.config.SiteURL, localePrefix, withdrawalToken,
-		)
-	}
-	return m.sendMessage(address, subject, textBody, htmlContent)
+		siteURL, localePrefix, confirmToken, siteURL, localePrefix, withdrawalToken,
+	)
+	return m.sendMessage(address,
+		m.renderOrFallback(locale, "email.confirmation.subject", "Confirm your signature"),
+		m.renderOrFallback(locale, "email.confirmation.body.text", textFallback,
+			"SiteURL", siteURL, "LocalePrefix", localePrefix,
+			"Token", confirmToken, "WithdrawalToken", withdrawalToken),
+		m.renderOrFallback(locale, "email.confirmation.body.html", htmlFallback,
+			"SiteURL", siteURL, "LocalePrefix", localePrefix,
+			"Token", confirmToken, "WithdrawalToken", withdrawalToken),
+	)
 }
 
 func (m *Mailer) SendAlreadySigned(address, locale string) error {
-	var sub, text, html string
-	if m.renderer != nil {
-		sub = m.renderer(locale, "email.already_signed.subject")
-		text = m.renderer(locale, "email.already_signed.body.text")
-		html = m.renderer(locale, "email.already_signed.body.html")
-	} else {
-		sub = "Already signed"
-		text = "You have already signed this petition."
-		html = `<p style="font-size:16px;color:#333;line-height:1.5;">You have already signed this petition.</p>`
-	}
-	return m.sendMessage(address, sub, text, html)
+	return m.sendMessage(address,
+		m.renderOrFallback(locale, "email.already_signed.subject", "Already signed"),
+		m.renderOrFallback(locale, "email.already_signed.body.text", "You have already signed this petition."),
+		m.renderOrFallback(locale, "email.already_signed.body.html", `<p style="font-size:16px;color:#333;line-height:1.5;">You have already signed this petition.</p>`),
+	)
 }
 
 func (m *Mailer) SendAlreadyOnFile(address, locale string) error {
-	var sub, text, html string
-	if m.renderer != nil {
-		sub = m.renderer(locale, "email.already_on_file.subject")
-		text = m.renderer(locale, "email.already_on_file.body.text")
-		html = m.renderer(locale, "email.already_on_file.body.html")
-	} else {
-		sub = "Signature already on file"
-		text = "Your signature is already on file."
-		html = `<p style="font-size:16px;color:#333;line-height:1.5;">Your signature is already on file.</p>`
-	}
-	return m.sendMessage(address, sub, text, html)
+	return m.sendMessage(address,
+		m.renderOrFallback(locale, "email.already_on_file.subject", "Signature already on file"),
+		m.renderOrFallback(locale, "email.already_on_file.body.text", "Your signature is already on file."),
+		m.renderOrFallback(locale, "email.already_on_file.body.html", `<p style="font-size:16px;color:#333;line-height:1.5;">Your signature is already on file.</p>`),
+	)
 }
 
 func (m *Mailer) sendMessage(address, subject, textBody, htmlContent string) error {
