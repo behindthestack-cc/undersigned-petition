@@ -15,6 +15,9 @@ CSS_OUT  := internal/web/static/css/app.css
 ADDR     ?= :8080
 DB_PATH  ?= petition.db
 
+# Port the tunnel points at — derived from ADDR (":8080" or "host:8080" -> "8080")
+SHARE_PORT := $(lastword $(subst :, ,$(ADDR)))
+
 .DEFAULT_GOAL := help
 
 ##@ Help
@@ -38,6 +41,23 @@ run: ## Run the server from source (uses ADDR / DB_PATH; does NOT rebuild CSS)
 .PHONY: watch
 watch: ## Watch src/app.css + templates and regenerate CSS on change (run in its own terminal)
 	npm run watch:css
+
+.PHONY: share
+share: ## Expose the running server over a public Cloudflare quick tunnel + phone QR (needs `make dev` in another terminal)
+	@command -v cloudflared >/dev/null 2>&1 || { \
+		echo "ERROR: cloudflared not found. Install it with: brew install cloudflared"; \
+		exit 1; }
+	@cloudflared tunnel --url http://localhost:$(SHARE_PORT) 2>&1 | \
+	while IFS= read -r line; do \
+		printf '%s\n' "$$line"; \
+		if [ -z "$$qr_shown" ]; then \
+			url=$$(printf '%s' "$$line" | grep -oE 'https://[a-z0-9.-]+\.trycloudflare\.com'); \
+			if [ -n "$$url" ]; then \
+				go run ./cmd/qr "$$url"; \
+				qr_shown=1; \
+			fi; \
+		fi; \
+	done
 
 ##@ CSS (Tailwind)
 
