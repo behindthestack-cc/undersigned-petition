@@ -503,7 +503,10 @@
       <a href="/admin/settings" class="underline ml-auto">Locales &amp; fallback →</a>
     </div>
 
-    <div class="sig-table-wrap">
+    {{/* ADR-0026: cards below md, table at md+, dual markup off one source.
+         The locale grid is this list's whole point, so on a card it becomes
+         the hero -- four real tap targets rather than 10px pills. */}}
+    <div class="sig-table-wrap hidden md:block">
       <table class="sig-table">
         <thead><tr><th>Title</th><th>Status</th><th>Locales</th><th>Created</th><th>Actions</th></tr></thead>
         <tbody>
@@ -531,6 +534,39 @@
       </table>
     </div>
 
+    <div class="md:hidden space-y-3">
+      <template x-for="d in docs" :key="d.id">
+        <div class="border border-black shadow-card bg-white p-3">
+          <div class="flex items-start justify-between gap-2">
+            <span class="font-bold text-sm" x-text="d.title"></span>
+            <span class="badge badge-confirmed shrink-0">published</span>
+          </div>
+          <div class="text-xs text-gray-400 mt-0.5">
+            <span x-text="d.kind"></span> · source <span class="font-bold uppercase" x-text="d.source"></span> · 2026-08-11
+          </div>
+
+          {{/* one tap target per locale, min 44px, colour-coded by state and
+               labelled -- on a phone a bare 3-letter pill says nothing */}}
+          <div class="grid grid-cols-4 gap-1 mt-2">
+            <template x-for="l in locales" :key="l.code">
+              <button type="button"
+                      @click="d.locales[l.code].state !== 'source' && openDoc(d.id, l.code)"
+                      class="min-h-[44px] border flex flex-col items-center justify-center leading-tight px-1"
+                      :class="pillClass(d.locales[l.code].state)"
+                      :aria-label="l.name + ' — ' + label(d.locales[l.code])">
+                <span class="text-xs font-black uppercase" x-text="l.code"></span>
+                <span class="text-[0.5625rem] uppercase tracking-wide" x-text="label(d.locales[l.code])"></span>
+              </button>
+            </template>
+          </div>
+
+          <div class="mt-2 pt-2 border-t border-gray-200">
+            <button type="button" @click="openDoc(d.id, d.source)" class="btn w-full">Edit</button>
+          </div>
+        </div>
+      </template>
+    </div>
+
     <div class="mt-3 text-[0.6875rem] text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
       <span><span class="inline-block w-3 h-3 align-middle border bg-black border-black"></span> source</span>
       <span><span class="inline-block w-3 h-3 align-middle border bg-[#dcfce7] border-[#166534]"></span> live &amp; current</span>
@@ -552,7 +588,7 @@
       <div class="flex border border-black text-xs bg-white" role="group" aria-label="Locale">
         <template x-for="l in locales" :key="l.code">
           <button type="button" @click="openDoc(open.doc.id, l.code)"
-                  class="px-2.5 py-1 border-r border-black last:border-r-0 uppercase relative"
+                  class="min-h-[44px] sm:min-h-0 px-3.5 sm:px-2.5 py-1 border-r border-black last:border-r-0 uppercase relative"
                   :class="l.code === open.loc ? 'bg-black text-white font-bold' : 'hover:bg-gray-100'"
                   x-text="l.code"></button>
         </template>
@@ -583,12 +619,18 @@
           {{/* the rail: this is the chrome Flow was designed not to have */}}
           <div class="absolute left-0 top-2 bottom-2 w-0.5" :class="railClass(b)" :title="railTitle(b)"></div>
 
-          {{/* gutter actions, hidden until hover, Flow-style */}}
-          <div class="absolute -left-8 top-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button type="button" x-show="open.loc !== open.doc.source && b.machine" @click="retranslateBlock(b)"
-                    class="w-6 h-6 border border-black bg-white text-xs cursor-pointer leading-none p-0 shadow-card-sm"
-                    title="Re-translate this block">↻</button>
-          </div>
+          {{/* Gutter action. Flow-style hover-reveal in the left gutter at sm+,
+               but on touch there is no hover AND the gutter is off-screen once
+               the card goes full-bleed -- the same trap #144 hit with a
+               handle-only reorder. Below sm it sits inside the block, visible. */}}
+          <button type="button" x-show="open.loc !== open.doc.source && b.machine"
+                  @click="retranslateBlock(b)"
+                  class="absolute z-10 border border-black bg-white cursor-pointer leading-none p-0 shadow-card-sm
+                         top-0 right-0 w-11 h-11 text-base
+                         sm:top-2 sm:right-auto sm:-left-8 sm:w-6 sm:h-6 sm:text-xs
+                         sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 sm:transition-opacity"
+                  :aria-label="'Re-translate this block (' + b.slots.filter(function (x) { return x.policy === \'machine\'; }).length + ' slot calls)'"
+                  title="Re-translate this block">↻</button>
 
           {{/* the stale + human-edited case: an inline strip above the block */}}
           <template x-if="b.conflict">
@@ -681,7 +723,9 @@
   {{end}}
 
   {{/* ═════════════════ harness: what the model actually holds ═══════════ */}}
-  <div class="max-w-[1000px] mt-8">
+  {{/* pb clears both fixed overlays: the approve bar (bottom-0) and the
+       variant switcher (bottom-16), which together hid this button. */}}
+  <div class="max-w-[1000px] mt-8 pb-40">
     <button type="button" @click="showState = !showState" class="btn text-xs">
       <span x-text="(showState ? '▾' : '▸') + ' Model state & action log'"></span>
     </button>
@@ -1066,6 +1110,17 @@
         return 'Block state is the OR over its ' + b.slots.length + ' slot(s): '
              + b.slots.map(function (s) { return s.path.split('.').pop() + '=' + (s.prov || 'inherited') + (s.stale ? '/stale' : ''); }).join(', ');
       },
+      // Re-translating a *block* is 1-2 slot calls, which is exactly the
+      // block-vs-slot granularity question this prototype does not settle --
+      // the log line makes the cost visible.
+      retranslateBlock: function (b) {
+        var self = this, n = 0;
+        b.slots.forEach(function (s) {
+          if (s.policy === 'machine') { self.retranslate(s); n++; }
+        });
+        this.note('re-translated block ' + b.key + ' — ' + n + ' slot call' + (n === 1 ? '' : 's'));
+      },
+
       writeBlock: function (b, v) { this.writeSlot(b.slot, v); },
       writeSlot: function (s, v) {
         if (!s) return;

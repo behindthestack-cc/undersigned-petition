@@ -77,9 +77,11 @@ func (h *Handler) translationReviewProto(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// C is the chosen base (issue #148, first round of feedback), so it is
+	// what a bare /admin/translations lands on.
 	v := r.URL.Query().Get("variant")
 	if _, known := transProtoNames[v]; !known {
-		v = "A"
+		v = "C"
 	}
 
 	h.renderTemplate(w, "admin_translation_review_prototype.html", translationProtoData{
