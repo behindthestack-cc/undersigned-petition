@@ -1,5 +1,10 @@
 # UI translation mechanism: go-i18n + per-locale YAML snippet catalog
 
+> **Sharpened by ADR-0036.** "No locale threads into domain/service/store" means **no translated
+> prose** below the web edge. Locale as a *data / dispatch axis* was never the target — ADR-0022
+> already put `locale` on `email_jobs`, and `content_documents` is keyed by locale by construction,
+> so content-document resolution happens in the store.
+
 How app-authored strings actually get translated, given the routing and scope fixed in ADR-0022.
 The design constraint that shaped every choice below: **missing translations must fail loudly**, and
 the domain must not learn what a "language" is.
