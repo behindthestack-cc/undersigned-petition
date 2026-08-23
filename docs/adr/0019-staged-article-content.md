@@ -1,5 +1,10 @@
 # Article content is staged: Working Copy vs Published Copy
 
+> **Amended by ADR-0034 and ADR-0038.** **Commit-on-every-action is superseded** by autosave —
+> its premise, that unsaved editor content exists, no longer holds. **Working Copy** and
+> **Published Copy** now name Petition stages too, and whole-content promotion applies per
+> `(entity, locale)`: the `stage` axis is also the translation approval gate.
+
 An Article now separates an editable **Working Copy** (title + body + image) from a
 **Published Copy** that the public renders by slug. Save and every editor action mutate only the
 Working Copy; **Publish** promotes the whole content unit atomically into the Published Copy. This

@@ -1,5 +1,9 @@
 # Transactional email via Amazon SES behind a Mailer interface
 
+> **Referenced by ADR-0035.** The `Translator` port follows this ADR's shape, but **not its EU
+> residency reasoning**: translation carries only already-published text and no Supporter PII, so
+> the residency line that pins SES to an EU region does not bind that flow.
+
 All transactional email goes through a single **Mailer** interface (`Send(ctx, msg) error`), with Amazon SES (EU region) as the implementation. The interface exists so the provider can be swapped (we evaluated Brevo first) without churning the codebase. We deliberately do **not** send via the VPS's own SMTP/sendmail — a fresh VPS IP has no sender reputation, so confirmation mail would land in spam and silently tank the confirmed count.
 
 ## Consequences

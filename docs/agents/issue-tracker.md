@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and PRDs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
+Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
 ## Conventions
 
@@ -32,3 +32,20 @@ Create a GitHub issue.
 ## When a skill says "fetch the relevant ticket"
 
 Run `gh issue view <number> --comments`.
+
+## Wayfinding operations
+
+GitHub natively supports both relationships the `wayfinder` skill needs. Both REST endpoints take the
+issue's **database id** (`gh api repos/{owner}/{repo}/issues/{n} --jq .id`), not its number, and the id
+must be sent typed — `gh api -F` (integer), never `-f` (string), which 422s.
+
+- **The map**: an issue labelled `wayfinder:map`. Tickets carry `wayfinder:research` / `:prototype` /
+  `:grilling` / `:task`.
+- **Make a ticket a child of the map**:
+  `gh api --method POST repos/{owner}/{repo}/issues/{map}/sub_issues -F sub_issue_id={ticket_db_id}`
+- **Wire a blocking edge** (native dependencies, so the frontier renders in GitHub's own UI):
+  `gh api --method POST repos/{owner}/{repo}/issues/{blocked}/dependencies/blocked_by -F issue_id={blocker_db_id}`
+- **List the map's children**: `gh api repos/{owner}/{repo}/issues/{map}/sub_issues --jq '.[] | "\(.number) \(.state) \(.title)"'`
+- **Read a ticket's blockers**: `gh api repos/{owner}/{repo}/issues/{n}/dependencies/blocked_by --jq '.[].number'`
+- **The frontier**: open children with every blocker closed and no assignee. A session **claims** a ticket
+  by assigning it to the driving dev *before* any work: `gh issue edit {n} --add-assignee @me`.

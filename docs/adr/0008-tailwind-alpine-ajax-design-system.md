@@ -1,5 +1,9 @@
 # Tailwind + alpine-ajax, progressive enhancement, minimal design system
 
+> **Amended by ADR-0038.** Progressive enhancement is **mandatory on the public site** and does
+> not apply to the admin block editor, which requires JavaScript. Crawlers, link unfurlers and
+> reach are the actual reason for PE, and none of them apply behind admin auth.
+
 Extends ADR-0002 (server-rendered Go + Alpine, not a SPA). We are giving the public page and
 admin a deliberate visual design and an "SPA feel" **without** becoming a SPA: Tailwind CSS v4
 (built and embedded), Alpine.js plus the `alpine-ajax` plugin for AJAX fragment navigation, all

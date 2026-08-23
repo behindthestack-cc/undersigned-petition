@@ -13,12 +13,14 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 
 - **Petition** — the single campaign this whole site exists for. There is exactly one. Has an
   editable **Petition Body**, an optional **Goal**, and an open/closed state.
-- **Petition Body** — the statement supporters endorse. Admin-editable through the UI and
-  **versioned**: every edit creates a new **Petition Version**. The public page renders the
-  current version.
-- **Petition Version** — an immutable revision of the Petition Body (text + timestamp). Each
-  **Signature** stamps the Petition Version it was signed under, so "what did this person
-  endorse?" is always answerable.
+- **Petition Body** — the statement supporters endorse, authored as a **Block Document**.
+  Admin-editable through the UI and **versioned**: editing writes a **Working Copy**, and
+  **Publish** mints a new **Petition Version** from it. The public page renders the current
+  version. (Minting is a deliberate act, not a side effect of typing — see ADR-0038.)
+- **Petition Version** — an immutable revision of the Petition Body (a Block Document +
+  timestamp). Each **Signature** stamps the Petition Version it was signed under, so "what did
+  this person endorse?" is always answerable. Immutability covers its **Source Locale** document;
+  translations of a Version stage and change like any other content (ADR-0034).
 - **Goal** — an optional target signature number. When set, the public page shows a progress
   display ("X of Y"); when unset (null), it shows a bare counter ("X people have signed").
 - **Signature** — one person's act of signing. Fields: **name**, **email** (both required);
@@ -135,25 +137,59 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 
 ### Content (CMS)
 
+- **Block Document** — the shape all admin-authored content takes: a JSON envelope
+  `{schema, title, blocks[], translation{}}` holding an **ordered array of Blocks**. Stored as one
+  row per `(entity, stage, **Locale**)`, so adding a language adds **rows, never columns**. Both
+  the **Petition Body** and an **Article** body are Block Documents. See ADR-0030.
+- **Block** — one typed unit of content inside a Block Document, carrying an immutable **UUIDv4
+  id** that is shared with its translations — that *is* the link between them, so there is no join
+  table. **Array position is the order**; reordering is a splice.
+- **Block Type** — the closed vocabulary of Blocks: **Rich Text**, **Heading**, **Image**,
+  **Quote**. A Heading is a Block, and `<h*>` is banned from Rich Text — one concept, one
+  representation.
+- **Text Slot** — a single translatable string inside a Block Document, addressed by a stable
+  **Slot Path** (`$.title`, `<block id>.<field>`) and carrying a **Slot Policy**. `Extract` yields
+  every slot in document reading order; `Fill` writes them back. One seam serves the editor, the
+  translator, the emptiness check and the meta-description builder. See ADR-0031.
+- **Slot Policy** — a *permission* declared statically by the Block Type: **machine** (the
+  translator may write it) or **manual** (per-**Locale**, human-set — e.g. a different image on
+  the German page; unset means *inherited from the Source Locale*). Distinct from **Provenance**,
+  which is a fact rather than a permission.
+- **Canonicalizer** — the allowlist pass that rewrites rich text into one canonical form on both
+  decode and encode, so a Block Document in memory is canonical whatever the row said. It replaces
+  the old regex denylist and is what makes translation **staleness** stable against markup churn.
+  See ADR-0032.
+- **Autosave** — the editor's save model: the whole Block Document is written to the **Working
+  Copy** on idle. It is **not** an **audited mutation** — the Audit Log records that someone
+  *published*, not that someone typed. See ADR-0038.
+- **Recovery Strip** — the inline "…removed — Undo" strip left in place after a destructive
+  editor action (block delete, lossy type conversion, paste). There is no undo *stack* for block
+  operations; `⌘Z` means text, inside the block you are in.
+
 - **Article** — a single published piece tied to the petition topic ("how it's going," related
-  content). WYSIWYG-authored (sanitized on save), supports **one optional image**
-  (served from `/uploads/`). Has a **draft / published** state and a **slug**-based URL frozen on
-  publish. Its content is **staged**: an editable **Working Copy** the admin edits vs. a
-  **Published Copy** the public renders (see below). **No public comments.** The **Body is
-  required**: it must contain visible text after sanitizing — whitespace- or markup-only (e.g.
-  `<br>`, `&nbsp;`) does not count. An Article **cannot be saved or published with an empty Body**,
-  so a published Article always has content. (Named **Article**, not "Update" or "Post" — "update"
+  content). Its body is a **Block Document**; it also carries a **hero image** — one per Article,
+  outside the document, served from `/uploads/`. Has a **draft / published** state and a
+  **slug**-based URL frozen on publish. Its content is **staged**: an editable **Working Copy**
+  the admin edits vs. a **Published Copy** the public renders (see below). **No public comments.**
+  The **Body is required**: at least one **Text Slot** must hold visible text — whitespace- or
+  markup-only does not count. Enforced at **Publish**, not at save, since **Autosave** accepts
+  anything (ADR-0038); a published Article therefore always has content. (Named **Article**, not "Update" or "Post" — "update"
   collides with the software sense of updating a record / an **audited mutation**'s "content edit,"
   and "Post" collides with HTTP POST. Article collides with neither.)
-- **Working Copy** — the editable content of an Article (title + body + image) the admin edits.
-  Every editor action mutates it; it is **invisible to the public**. See **Commit-on-every-action**.
-- **Published Copy** — the snapshot of an Article's content the public renders by slug. Overwritten
-  **atomically and whole** (title + body + image together) on **Publish** — never partially. A
-  Draft has no Published Copy yet. See ADR-0019.
+- **Working Copy** — the editable **Block Document** for one `(entity, **Locale**)`, **invisible
+  to the public**. Both Articles and the Petition Body have one. **Autosave** writes it on idle,
+  and an unapproved machine translation is physically a Working Copy too — same row state, which
+  is the point (ADR-0034).
+- **Published Copy** — the Block Document the public renders for one `(entity, **Locale**)`.
+  Overwritten **atomically and whole** on **Publish** — never partially. A Draft has no Published
+  Copy yet. See ADR-0019, ADR-0034.
 - **Publish / Publish changes** — promotes the Working Copy → Published Copy as one whole-content
-  unit (validating title + visible body). On **first** publish it also freezes the **slug** and
-  **first-published-at**. Button reads *Publish* for a Draft, *Publish changes* when Published +
-  dirty, and is inert when Published + up-to-date (nothing to promote).
+  unit, **for one Locale at a time** (validating title + visible body + alt-or-decorative on every
+  Image Block). On **first** publish it also freezes the **slug** and **first-published-at**.
+  Button reads *Publish* for a Draft, *Publish changes* when Published + dirty, and is inert when
+  Published + up-to-date. On the **Petition** it also mints a **Petition Version**. On a
+  non-source **Locale** it *is* the **approval gate** and reads *Approve & publish DE*. Publishing
+  the **Source Locale** enqueues a **Translation Job** per other registered Locale.
 - **Unpublished changes** — a **derived axis**, not a status value: `Working Copy ≠ Published
   Copy`. `status` stays `draft | published`; "dirty" is computed, surfaced with a badge/marker so
   the admin knows the public still sees the older Published Copy. Orthogonal to status, the same
@@ -161,9 +197,9 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 - **Discard changes** — resets the Working Copy ← Published Copy (whole content), returning the
   Article to Published + up-to-date. Available **only** when Published + dirty (a Draft has nothing
   to revert to). Light confirm; an **audited mutation**.
-- **Commit-on-every-action** — the edit-screen invariant that **every** action (Save, Publish,
-  image upload) first commits the current Working Copy, so there is never unsaved-but-visible
-  editor content after an action — no action can silently discard edits. See ADR-0019.
+- **Commit-on-every-action** — *superseded.* It was the edit-screen invariant that every action
+  first committed the Working Copy, so no action could silently discard edits. **Autosave** now
+  achieves that goal more strongly, by never having unsaved content at all. See ADR-0038.
 - **first-published-at / last-published-at** — an Article's two publish timestamps.
   **first-published-at** freezes on first publish and drives **News** order (+ the slug freeze);
   **last-published-at** moves on every promotion, for an "updated on" display. Publishing a
@@ -182,12 +218,16 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 
 ### Internationalization (i18n)
 
-The **UI** is multilingual: **English (default), German, French**. The scope line is
-*app-authored strings translate; user-authored **entities** don't (yet)*. See ADR-0022 (routing)
-and ADR-0023 (mechanism).
+The **UI** is multilingual: **English (default), German, French**. App-authored strings are
+covered here; human-authored **entities** are covered in *Entity translation* below. See ADR-0022
+(routing) and ADR-0023 (mechanism).
 
 - **Locale** — one of the supported languages (`en` / `de` / `fr`), BCP-47. The set lives in **one
-  ordered registry** in Go (English default); adding a locale = add the tag + its YAML file.
+  ordered registry** in Go; adding a locale = add the tag + its YAML file.
+- **Default Locale** — the registry's default (`en`). It has exactly two jobs: the `/` redirect
+  target (ADR-0022) and the coverage baseline for the **Snippet Catalog** check (ADR-0023) — plus
+  `x-default` for search engines, which is the same question. It is **not** the head of the
+  **Fallback Chain**, and the two must not be collapsed (ADR-0036).
 - **Locale Prefix** — the leading path segment that carries the locale on every public route
   (`/de/news`). A middleware resolves it into the request context; on a prefixed page the **URL is
   the sole source of truth** for locale. `/` 302-redirects to the resolved locale (explicit-choice
@@ -197,9 +237,11 @@ and ADR-0023 (mechanism).
   errors, static copy, transactional email, admin. Localized **only at the web edge** (handlers +
   templates); domain/service/store stay **language-blind**. The one bare-English exception is the
   generic `"internal server error"` (500).
-- **Translatable Entity** — content a *human* authored: **Petition Body** (+ versions),
-  **Articles**, **Signature** free-text (name/country/profession/comment). **Deferred** — stays in
-  its original language for now, but firmly on the roadmap (which is *why* routing is URL-prefixed).
+- **Translatable Entity** — content a *human* authored: the **Petition Body** (+ versions) and
+  **Articles**, both authored as **Block Documents** and machine-translated per **Text Slot**. See
+  *Entity translation* below. **Signature** free text is **never** translated: a supporter's
+  comment is attributed speech, and a translated quote under someone's real name misattributes
+  them.
 - **Snippet Catalog** — one embedded **YAML file per locale** (`en.yaml`/`de.yaml`/`fr.yaml`),
   dotted area-namespaced message IDs (`nav.news`, `sign.submit`), rendered via **go-i18n**
   (CLDR plurals). A **startup coverage check** (+ CI test) makes the app **refuse to start** if any
@@ -223,15 +265,59 @@ and ADR-0023 (mechanism).
   **`locale` column on `email_jobs`** (a dispatch axis like **Email Kind**); the **Worker** selects
   `(kind, locale) → template` and builds locale-prefixed links. English fallback.
 
+### Entity translation
+
+How a **Block Document** reaches a reader in a language nobody typed it in. The **UI** half is
+above; this half is about **Translatable Entities**.
+
+- **Source Locale** — the language an entity was actually authored in, stored per entity (per
+  **Petition Version** for the Petition). **Any** registered **Locale** may be it — a German-first
+  Article is authored in German and English is its translation — and it is changeable, which
+  re-baselines every other Locale as **stale**. There is no "fall back to English" rule.
+- **Fallback Chain** — the admin-editable preference order over Locales, consulted **only** when
+  choosing which content document to render. Stored as one `settings` row and normalised on read
+  into a total order, so it can never be invalid or incomplete. **It outranks the Source Locale**:
+  a German reader meeting an untranslated French Article gets English, not French. See ADR-0036.
+- **Provenance** — a *fact* about one **Text Slot** in one Locale: **machine** or **human** —
+  who wrote what is there now. **Absence of an entry means inherited from the Source Locale.**
+  Re-translation may overwrite `machine` freely and never silently overwrites `human`. Distinct
+  from **Slot Policy**, which is a permission.
+- **Stale** — a translated **Text Slot** whose stored hash of the source text no longer matches
+  the source's current **Published Copy**. **Derived, never stored.** A stale document still
+  renders, with a notice — a typo fix must never flip a whole page to another language. Public
+  pages see one document-level notice; only the admin editor sees per-Block markers. A **Petition
+  Version**'s translation can never go stale after approval, because its source text is frozen.
+- **Carry-forward** — what the "this changes the meaning" checkbox chooses when an edit mints a
+  new **Petition Version**: unchecked copies the old translations into both stages (the German
+  page stays live, marked out of date); checked copies them into the **Working Copy** only, so the
+  source language shows until a reviewer approves. There is no "withheld" state — withheld simply
+  means no **Published Copy** for that Locale. See ADR-0034.
+- **Translation Job** — a durable row in a queue shaped exactly like an **Email Job**: claimed,
+  attempt-counted, backed off, at most one unfinished job per `(entity, Locale)`, enqueued in the
+  same transaction as the **Publish** that caused it. It holds a **pointer, never text**, so a job
+  retried twice still translates the current source.
+- **Token** — a positional, paired placeholder (`{{1}}here{{/1}}`) standing in for inline markup
+  while a **Text Slot** is translated. Tag names and `href`s are held out of band and re-injected
+  from source, so the provider never sees a `<`, link integrity is structural, and markup churn
+  cannot fake **staleness**. See ADR-0035.
+- **Campaign Glossary** — the campaign's terms and their agreed target-language equivalents,
+  passed to the translator as domain data and then **checked deterministically** in the output. It
+  is the mitigation the whole per-slot translation design leans on: a silently unapplied term is
+  one of only two failure modes no structural check would otherwise catch. *(Shape undecided.)*
+- **Register** — the formality the translations commit to: **German *Sie*, French *vous***. Drift
+  into `du`/`tu` is the other unguarded failure mode, and is scanned for.
+
 ### Operations
 
 - **Audit Log** — append-only, tamper-evident record of every **Audited Action**. Admin-only;
   never public.
 - **Audited Action** — an admin action that must leave an Audit Log entry. Two kinds:
-  - **audited mutation** — changes state (Reject/Publish, settings incl. Verification Bypass and
-    Goal, open/close, content edits, login + failed logins, bypassed-signature creation). The
-    audit entry is written in the **same transaction** as the change, so a state change without
-    its log entry is not representable.
+  - **audited mutation** — changes state (Reject/Publish, settings incl. Verification Bypass,
+    Goal and the **Fallback Chain**, open/close, translation approval, login + failed logins,
+    bypassed-signature creation). The audit entry is written in the **same transaction** as the
+    change, so a state change without its log entry is not representable. **Autosave is
+    deliberately not audited** — the log records that someone *published*, not that someone typed
+    (ADR-0038).
   - **audited read** — changes nothing (currently only **Export**). Audited, but with no
     transaction to be atomic with.
 - **Export** — admin CSV of Signatures (full fields incl. Email). Default scope = `confirmed`,
@@ -285,41 +371,54 @@ and ADR-0023 (mechanism).
 - **Go + `html/template` + Alpine.js**, single static binary, server-rendered for SEO/OG.
 - **SQLite (WAL) + Litestream** off-server backup; image uploads on the VPS persistent disk.
 - **Single VPS**, **Caddy** reverse proxy (auto-TLS), CSRF tokens on all forms, secure session
-  cookies, strict CSP, secrets via env.
-- **EU data residency** (VPS, SES region, Litestream bucket). No analytics → no cookie banner.
+  cookies, secrets via env. **A CSP is planned, not shipped** — there is no such header in the
+  codebase today, and Alpine's inline expressions are what make the policy a real decision.
+- **EU data residency** (VPS, SES region, backup bucket) — because those hold personal data. It
+  does **not** bind machine translation, which carries only already-published text and no
+  Supporter PII (ADR-0035).
 
 Recorded in `docs/adr/`: 0001 SQLite-not-Postgres · 0002 Go+Alpine-not-SPA · 0003 two-gate
-publication · 0004 Reject (soft-delete) vs Withdrawal (erasure) · 0005 versioned Petition Body ·
-0006 SES-behind-Mailer · 0007 duplicate-feedback-by-email (anti-enumeration) · 0008
-Tailwind/Alpine AJAX design system · 0009 audited-mutation runner (audit owned by a seam) · 0010
-public site navigation (global header + server-set ActiveNav) · 0011 interfaces earn their place by
-narrowing · 0012 authenticated/CSRF POST behind a registration-time decorator · 0013 PublicSignature
-projection type (Email can't leak to the public list) · 0014 email-kind vocabulary (typed
-`EmailKind` in `domain`, one enqueue path) · 0015 utility-first templates + minimal `@apply` core
-(refines 0008: styling moves into templates as Tailwind utilities; tokens in `@theme`;
-buttons/badges/`.article-body` stay) · 0016 boosted public navigation · 0017 rejection is a
-separate axis from status · 0018 admin decorator parses multipart · 0019 staged Article content
-(Working Copy vs Published Copy; commit-on-every-action) · 0021 Publishability is one shared
-predicate (guard + templates), surfaced as a faux-disabled button + reason, not a doomed control ·
-0022 multilingual UI: URL-prefix routing + per-request locale resolution (app strings translate,
-entities deferred; en/de/fr; `/` redirect, 404 bad prefix; admin+email locale) · 0023 UI translation
-mechanism (go-i18n + per-locale YAML catalog; embedded `Loc`/`$.T`; loud-on-missing coverage check) ·
-0024 real Mailer: SES over SMTP (`net/smtp`, STARTTLS-only), env-configured all-or-nothing with
-logMailer fallback and hard-fail on partial config; multipart HTML+text bodies · 0025 `.env` loading
-via godotenv (non-override: real env wins; `.env` git-ignored, optional).
+publication · 0004 Reject (soft-delete) vs Withdrawal (erasure) · 0005 versioned Petition Body
+*(amended by 0034, 0038)* · 0006 SES-behind-Mailer · 0007 duplicate-feedback-by-email
+(anti-enumeration) · 0008 Tailwind/Alpine AJAX design system *(amended by 0038)* · 0009
+audited-mutation runner (audit owned by a seam) · 0010 public site navigation · 0011 interfaces
+earn their place by narrowing · 0012 authenticated/CSRF POST behind a registration-time decorator ·
+0013 PublicSignature projection type · 0014 email-kind vocabulary · 0015 utility-first templates +
+minimal `@apply` core · 0016 boosted public navigation · 0017 rejection is a separate axis from
+status · 0018 admin decorator parses multipart · 0019 staged Article content *(amended by 0034,
+0038)* · 0020 admin nav mobile sheet · 0021 Publishability is one shared predicate · 0022
+multilingual UI: URL-prefix routing · 0023 UI translation mechanism (go-i18n + YAML catalog)
+*(sharpened by 0036)* · 0024 real Mailer: SES over SMTP · 0025 `.env` loading via godotenv
+(non-override) · 0026 admin signature list mobile cards · 0027 form controls visible by default ·
+0028 inline SVG nav icons · 0029 public language-switch dropdown.
+
+**Blocks and entity translation**: 0030 content is a **Block Document**, one JSON document per
+`(entity, stage, Locale)` — rows, not columns · 0031 **Extract / Fill** is the one text seam,
+document-level and total · 0032 rich text is **canonicalized** against an allowlist, replacing the
+regex denylist · 0033 legacy bodies move in a **clean cut**, no converter · 0034 translation
+**approval is Publish** — the state rides the existing `stage` axis · 0035 machine translation:
+one call per **Text Slot**, positional paired **Tokens**, OpenRouter · 0036 the **Fallback Chain**
+is data, and it outranks the **Source Locale** · 0037 search engines see only the Locales an
+entity really has · 0038 the block editor **autosaves** the Working Copy; **Publish is the only
+act** · 0039 the block editor **is** the translation review surface.
 
 ## Deferred (decided: later, not unknown)
 
 CAPTCHA · PDF deliverable · RSS feed · scheduled Articles · admin 2FA · SES bounce/complaint
 (SNS) handling · **admin-editable SMTP config** (set-once infra config; env-only for now, DB-backed
-source can be added later behind the Mailer interface, see ADR-0024) · **email-job max-attempts /
-dead-letter** (the queue retries forever today; a genuinely-undeliverable address or full SES sandbox
-loops indefinitely — a give-up policy is a queue concern, see ADR-0024) · multiple images per
-Article · admin IP allowlist · **entity translation** (Petition
-Body, Articles, Signature free-text — firmly on the roadmap; UI routing is URL-prefixed *now* so it
-lands without a URL migration, see ADR-0022) · **multiple admins** (a stated
-future direction; makes the single mutable Article **Working Copy** a concurrent-edit hazard —
-needs optimistic concurrency/locking, see ADR-0019; the Audit Log already records `actor`).
+source can be added later behind the Mailer interface, see ADR-0024) · **job max-attempts /
+dead-letter** (both queues retry forever today; a give-up policy is a queue concern, and it must
+cover **Translation Jobs** as well as Email Jobs, see ADR-0024/ADR-0034) · admin IP allowlist ·
+**tables in rich text** · **image downscaling and `srcset`** (bytes are stored as uploaded, capped
+at 10MB, so an admin can put a 9MB phone photo on a page a supporter opens over mobile data; the
+honest fix needs a real scaler, a new dependency family) · **per-locale Article slugs** and
+**per-locale link targets** · **translation budget control** (nothing caps a bulk backfill or a
+runaway retry loop) · **multiple admins** (a stated future direction; the single shared **Working
+Copy** is a concurrent-edit hazard — the `rev`, `last_saved_by` and conflict-response seams are
+built, the three-way merge is not, see ADR-0019/ADR-0038; the Audit Log already records `actor`).
+
+*Superseded rather than deferred*: **multiple images per Article** — inline **Image** Blocks are
+exactly that. **Entity translation** is no longer deferred; it is specified above.
 
 ## Open Questions
 

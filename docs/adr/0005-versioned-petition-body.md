@@ -1,5 +1,11 @@
 # Versioned Petition Body with per-signature version stamp
 
+> **Amended by ADR-0034 and ADR-0038.** A Petition Version is now minted on **Publish**, not on
+> every edit — the Petition has a Working Copy, and minting a legally load-bearing Version to fix
+> a comma dilutes exactly the evidence this ADR protects. And a Version's immutability covers its
+> **source-locale document only**: non-source locales get the full working/published staging,
+> because the rendered locale is presentation, not identity.
+
 The Petition Body is admin-editable, which creates an integrity question: what statement did each person actually sign? Every edit creates a new immutable **Petition Version**, and each **Signature** stores the Petition Version it was signed under — so "what did this person endorse?" is always answerable, which is the entire integrity basis of a petition if the wording is ever disputed.
 
 ## Consequences
