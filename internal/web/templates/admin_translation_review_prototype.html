@@ -76,7 +76,7 @@
     {{/* ---- the worklist ---- */}}
     <div x-show="tab === 'Queue'">
       <div class="flex flex-wrap gap-1 mb-3">
-        <template x-for="f in ['All','Stale','Unreviewed','Blocked','Failed']" :key="f">
+        <template x-for="f in ['All','Stale','Unreviewed','Failed']" :key="f">
           <button type="button" @click="filter = f"
                   class="text-[0.6875rem] uppercase tracking-wider font-bold px-2 py-1 border border-black"
                   :class="filter === f ? 'bg-accent' : 'bg-white hover:bg-gray-100'"
@@ -257,7 +257,9 @@
     {{/* sticky approve bar — one act, for the whole document */}}
     <div class="fixed bottom-0 inset-x-0 bg-white border-t-2 border-black px-6 py-3 flex items-center gap-3 z-50">
       <div class="text-xs flex-1 min-w-0">
-        <span x-show="blockers().length === 0">Publishes <span x-text="slots.length"></span> slots as the German copy.</span>
+        <span x-show="blockers().length === 0 && inheritCount() === 0">Publishes <span x-text="slots.length"></span> slots as the German copy.</span>
+        <span x-show="blockers().length === 0 && inheritCount() > 0" x-cloak class="text-[#6b21a8] font-semibold"
+              x-text="'↳ inherits ' + inheritCount() + ' slot from source — approval is allowed, the marker stays'"></span>
         <span x-show="blockers().length > 0" class="text-[#991b1b] font-semibold" x-text="'Blocked: ' + blockers().join('; ')"></span>
       </div>
       <button type="button" @click="approve()" :disabled="blockers().length > 0"
@@ -496,10 +498,16 @@
     <h1 class="admin-page-title">Articles</h1>
     <p class="mb-3"><span class="btn-primary">New article</span></p>
 
-    {{/* the only new thing on the list screen: a nudge strip and locale pills */}}
+    {{/* DECIDED (#148): what C lost was not B's matrix but A's *queue*. It
+         comes back as a filter on this list rather than a second screen --
+         a queue of three reads fine on a phone where a 4-column grid does
+         not, and the list already exists. */}}
     <div class="bg-white border-l-4 border-l-[#7c3aed] border border-black px-3 py-2 mb-3 text-xs flex items-center gap-2 flex-wrap">
-      <span class="font-bold" x-text="queue().length + ' documents need a translation review'"></span>
-      <span class="text-gray-600">— open one and switch locale.</span>
+      <span class="font-bold" x-text="reviewDocs().length + ' documents need a translation review'"></span>
+      <button type="button" @click="listFilter = (listFilter === 'review' ? 'all' : 'review')"
+              class="btn text-[0.6875rem]"
+              :class="listFilter === 'review' && '!bg-accent font-bold'"
+              x-text="listFilter === 'review' ? '✕ Show all' : 'Show only these'"></button>
       <a href="/admin/settings" class="underline ml-auto">Locales &amp; fallback →</a>
     </div>
 
@@ -510,9 +518,15 @@
       <table class="sig-table">
         <thead><tr><th>Title</th><th>Status</th><th>Locales</th><th>Created</th><th>Actions</th></tr></thead>
         <tbody>
-          <template x-for="d in docs" :key="d.id">
+          <template x-for="d in listedDocs()" :key="d.id">
             <tr>
-              <td x-text="d.title"></td>
+              <td>
+                <span x-text="d.title"></span>
+                {{/* A's reason line, which is what made its queue legible */}}
+                <template x-if="listFilter === 'review'">
+                  <span class="block text-[0.6875rem] text-[#991b1b] mt-0.5" x-text="reasonFor(d)"></span>
+                </template>
+              </td>
               <td><span class="badge badge-confirmed">published</span></td>
               <td>
                 <span class="flex gap-1">
@@ -521,8 +535,8 @@
                             @click="d.locales[l.code].state !== 'source' && openDoc(d.id, l.code)"
                             class="text-[0.625rem] font-black uppercase px-1 py-0.5 border cursor-pointer"
                             :class="pillClass(d.locales[l.code].state)"
-                            :title="l.name + ' — ' + label(d.locales[l.code])"
-                            x-text="l.code"></button>
+                            :title="l.name + ' — ' + label(d.locales[l.code]) + inheritSuffix(d.locales[l.code])"
+                            x-text="l.code + (d.locales[l.code].inherits ? '·' : '')"></button>
                   </template>
                 </span>
               </td>
@@ -535,7 +549,7 @@
     </div>
 
     <div class="md:hidden space-y-3">
-      <template x-for="d in docs" :key="d.id">
+      <template x-for="d in listedDocs()" :key="d.id">
         <div class="border border-black shadow-card bg-white p-3">
           <div class="flex items-start justify-between gap-2">
             <span class="font-bold text-sm" x-text="d.title"></span>
@@ -544,6 +558,9 @@
           <div class="text-xs text-gray-400 mt-0.5">
             <span x-text="d.kind"></span> · source <span class="font-bold uppercase" x-text="d.source"></span> · 2026-08-11
           </div>
+          <template x-if="listFilter === 'review'">
+            <p class="m-0 mt-1 text-xs text-[#991b1b] font-semibold" x-text="reasonFor(d)"></p>
+          </template>
 
           {{/* one tap target per locale, min 44px, colour-coded by state and
                labelled -- on a phone a bare 3-letter pill says nothing */}}
@@ -556,6 +573,12 @@
                       :aria-label="l.name + ' — ' + label(d.locales[l.code])">
                 <span class="text-xs font-black uppercase" x-text="l.code"></span>
                 <span class="text-[0.5625rem] uppercase tracking-wide" x-text="label(d.locales[l.code])"></span>
+                {{/* DECIDED (#148): inheriting a manual slot never blocks
+                     approval, but the marker outlives it -- derived from the
+                     absent provenance entry, so it costs no schema. */}}
+                <span x-show="d.locales[l.code].inherits" x-cloak
+                      class="text-[0.5625rem] text-[#6b21a8] font-bold leading-none"
+                      x-text="'↳' + d.locales[l.code].inherits + ' inh'"></span>
               </button>
             </template>
           </div>
@@ -573,6 +596,7 @@
       <span><span class="inline-block w-3 h-3 align-middle border bg-[#fef3c7] border-[#92400e]"></span> live but stale</span>
       <span><span class="inline-block w-3 h-3 align-middle border bg-[#f3e8ff] border-[#6b21a8]"></span> draft, unreviewed</span>
       <span><span class="inline-block w-3 h-3 align-middle border bg-white border-gray-300"></span> missing</span>
+      <span><span class="text-[#6b21a8] font-bold">↳n inh</span> — n slots inherited from source (a manual slot nobody set)</span>
     </div>
   </div>
   </template>
@@ -688,8 +712,8 @@
                    :class="!b.manualSet && open.loc !== open.doc.source && 'border-dashed border-2 border-[#6b21a8]'">
                 <span x-show="b.manualSet || open.loc === open.doc.source">eastern-beds.jpg</span>
                 <span x-show="!b.manualSet && open.loc !== open.doc.source" class="text-center text-[#6b21a8] px-2">
-                  Using the English image.
-                  <button type="button" @click="setManual(b.slot)" class="btn text-[0.6875rem] mt-1 block mx-auto">Set a German image</button>
+                  Inheriting the English image — that is a valid outcome, not a blocker.
+                  <button type="button" @click="setManual(b.slot)" class="btn text-[0.6875rem] mt-1 block mx-auto">Set a German image instead</button>
                 </span>
               </div>
               <figcaption contenteditable="true" x-init="$el.textContent = b.caption"
@@ -706,6 +730,11 @@
       <span class="text-xs text-gray-500">Saved 4s ago</span>
       <div class="text-xs flex-1 min-w-0 text-right">
         <span x-show="blockers().length > 0" class="text-[#991b1b] font-semibold" x-text="blockers().join('; ')"></span>
+        {{/* DECIDED (#148): inheriting warns, it never disables. The button
+             stays live; the marker outlives the approval. */}}
+        <span x-show="blockers().length === 0 && inheritCount() > 0 && open.loc !== open.doc.source"
+              x-cloak class="text-[#6b21a8] font-semibold"
+              x-text="'↳ inherits ' + inheritCount() + ' slot from ' + open.doc.source.toUpperCase() + ' — approving keeps the marker'"></span>
       </div>
       <button type="button" @click="approve()" :disabled="blockers().length > 0"
               :class="blockers().length > 0 ? 'btn-disabled' : 'btn-primary'"
@@ -795,7 +824,6 @@
   //   live    a published row exists and every slot is current
   //   stale   a published row exists but the source moved under it
   //   draft   a working row exists, never approved -- readers see the fallback
-  //   blocked a working row that cannot be approved (a manual slot is unset)
   //   running a translation job is in flight
   //   failed  the job's verification rejected slots (#147's three checks)
   //   missing no row at all
@@ -829,7 +857,7 @@
         title: 'Three counts since spring',
         locales: {
           en: { state: 'source' },
-          de: { state: 'blocked', bar: true, done: 7, note: 'the per-locale image is unset' },
+          de: { state: 'draft', bar: true, done: 7, inherits: 1, note: 'inherits the per-locale image from English' },
           fr: { state: 'live', bar: true, done: 8 },
           pl: { state: 'missing' }
         } },
@@ -891,14 +919,13 @@
     live:    'text-[#166534] bg-[#dcfce7]',
     stale:   'text-[#92400e] bg-[#fef3c7]',
     draft:   'text-[#6b21a8] bg-[#f3e8ff]',
-    blocked: 'text-[#991b1b] bg-[#fee2e2]',
     running: 'text-[#1e40af] bg-[#dbeafe]',
     failed:  'text-[#991b1b] bg-[#fee2e2]',
     missing: 'text-gray-400 bg-white'
   };
   var LABEL = {
     source: 'source', live: 'live', stale: 'live · stale', draft: 'draft',
-    blocked: 'blocked', running: 'translating…', failed: 'failed', missing: '—'
+    running: 'translating…', failed: 'failed', missing: '—'
   };
 
   window.translationProto = function (variant) {
@@ -909,6 +936,7 @@
       slots: SLOTS(),
       tab: 'Queue',
       filter: 'All',
+      listFilter: 'all',
       colMenu: null,
       open: null,
       showSource: false,
@@ -958,30 +986,43 @@
             var reason = {
               stale:   'Live in ' + code.toUpperCase() + ' but the source moved — readers are seeing out-of-date text. ' + (st.note || ''),
               draft:   'Machine draft, never reviewed. Readers get the fallback locale until you approve.',
-              blocked: 'Cannot be approved: ' + (st.note || ''),
               running: 'Translation job in flight.',
               failed:  (st.note || 'The job failed.') + ' Repair retry already ran once.'
             }[st.state];
             out.push({ doc: d, loc: code, st: st, reason: reason, urgent: urgent,
-                       age: ({ stale: '2d', draft: '5d', blocked: '1d', running: 'now', failed: '4h' })[st.state] });
+                       age: ({ stale: '2d', draft: '5d', running: 'now', failed: '4h' })[st.state] });
           });
         });
         if (f === 'Stale')      out = out.filter(function (i) { return i.st.state === 'stale'; });
         if (f === 'Unreviewed') out = out.filter(function (i) { return i.st.state === 'draft'; });
-        if (f === 'Blocked')    out = out.filter(function (i) { return i.st.state === 'blocked'; });
         if (f === 'Failed')     out = out.filter(function (i) { return i.st.state === 'failed'; });
-        var rank = { stale: 0, failed: 1, blocked: 2, draft: 3, running: 4 };
+        var rank = { stale: 0, failed: 1, draft: 2, running: 3 };
         out.sort(function (a, b) { return rank[a.st.state] - rank[b.st.state]; });
         return out;
+      },
+
+      // Documents with at least one locale wanting attention. This is A's
+      // queue, collapsed onto the list C already has.
+      reviewDocs: function () {
+        var seen = {};
+        this.queue().forEach(function (i) { seen[i.doc.id] = true; });
+        return this.docs.filter(function (d) { return seen[d.id]; });
+      },
+      listedDocs: function () {
+        return this.listFilter === 'review' ? this.reviewDocs() : this.docs;
+      },
+      reasonFor: function (d) {
+        var mine = this.queue().filter(function (i) { return i.doc.id === d.id; });
+        return mine.map(function (i) { return i.loc.toUpperCase() + ': ' + i.reason; }).join('  |  ');
       },
 
       // ---- opening a document -------------------------------------------
       openDoc: function (id, code) {
         var d = this.docs.find(function (x) { return x.id === id; });
         this.slots = SLOTS();
-        // Only the fixture flagged "blocked" ships an unset manual slot; every
-        // other document already has its per-locale image chosen.
-        if (d.locales[code].state !== 'blocked') {
+        // Only the fixture that declares an inherited slot ships an unset
+        // manual slot; every other document has its per-locale image chosen.
+        if (!d.locales[code].inherits) {
           this.slots.forEach(function (s) {
             if (s.policy === 'manual') s.tgt = '/uploads/' + code + '/oestliche-becken.jpg';
           });
@@ -1011,9 +1052,20 @@
         var b = [];
         var unresolved = this.slots.filter(function (s) { return s.conflict && !s.choice; }).length;
         if (unresolved) b.push(unresolved + ' unresolved human edit' + (unresolved > 1 ? 's' : ''));
-        var manual = this.slots.filter(function (s) { return s.policy === 'manual' && !s.tgt; }).length;
-        if (manual) b.push(manual + ' manual slot unset');
         return b;
+      },
+
+      // DECIDED (#148): an unset manual slot does NOT block. #142's Fill starts
+      // from the source document, so "unset" means "inheriting" -- a working
+      // page, not a broken one, and blocking would gate every locale launch on
+      // sourcing an image. Instead the warning is durable: this count survives
+      // approval, and it is derived from the absent provenance entry (#146),
+      // so it costs no column.
+      inheritCount: function () {
+        return this.slots.filter(function (s) { return !s.prov; }).length;
+      },
+      inheritSuffix: function (st) {
+        return st.inherits ? ' - inherits ' + st.inherits + ' slot from source' : '';
       },
 
       markHuman: function (s) {
@@ -1042,7 +1094,9 @@
       },
       setManual: function (s) {
         s.tgt = '/uploads/de/oestliche-becken.jpg';
-        this.note('manual slot ' + s.path + ' set by hand');
+        s.prov = 'human';
+        if (this.open) this.open.st.inherits = this.inheritCount();
+        this.note('manual slot ' + s.path + ' set by hand -> provenance human');
       },
 
       backfill: function (code) {
@@ -1057,6 +1111,7 @@
         if (this.blockers().length) return;
         var st = this.open.st;
         st.state = 'live'; st.bar = true; st.done = 8; st.note = '';
+        st.inherits = this.inheritCount();   // survives approval, by design
         var self = this;
         this.slots.forEach(function (s) {
           if (s.conflict) {
