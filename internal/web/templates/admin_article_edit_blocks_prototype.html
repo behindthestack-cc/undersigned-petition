@@ -27,14 +27,15 @@
   <div class="flex justify-center py-4">
     <iframe src="{{.SelfPath}}?variant={{.Variant}}&frame=1"
             title="Mobile preview"
-            class="w-[390px] h-[760px] bg-white border-[10px] border-black rounded-[36px] shadow-card"></iframe>
+            class="w-[390px] h-[760px] bg-white border-y-2 border-black"></iframe>
   </div>
   {{else}}
 
   <!-- ═══════════════════════════ VARIANT A — FLOW ═══════════════════════════
-       Invisible chrome. One column that looks like the published page. Controls
-       appear in the gutter on hover/focus; text formatting is a floating
-       toolbar over the selection; insertion is "/" or the gutter +.
+       Invisible chrome. One column that looks like the published page.
+       Insertion is a circled + centred *between* blocks (so the landing spot is
+       unambiguous), or "/" in an empty block. Formatting is a floating toolbar
+       over the selection. Reorder: gutter handle on desktop, long-press on touch.
   -->
   {{if eq .Variant "A"}}
   <div class="max-w-[720px] mx-auto">
@@ -57,137 +58,186 @@
       <span>Machine translation, not yet approved. Editing here marks the slot human-written.</span>
     </div>
 
-    <div class="bg-white border border-black shadow-card px-4 sm:px-10 py-8">
+    {{/* Mobile: full-bleed white, top and bottom rules only. Dropping the side
+         border and escaping .admin-main's 1.5rem padding gives the writing
+         column ~50px more width on a 390px screen. Desktop keeps the card. */}}
+    <div class="bg-white border-black border-y border-x-0 px-4 py-6
+                max-sm:-mx-6
+                sm:border-x sm:shadow-card sm:px-10 sm:py-8">
 
       <div contenteditable="plaintext-only"
            x-init="$el.textContent = doc.title"
            @input="doc.title = $el.textContent"
            class="text-2xl font-black outline-none mb-1 focus-visible:shadow-focus"></div>
-      <p class="text-[0.6875rem] text-gray-400 mb-6 font-mono">$.title</p>
+      <p class="text-[0.6875rem] text-gray-400 mb-4 font-mono">$.title</p>
 
       <template x-for="(block, i) in doc.blocks" :key="block.id">
-        <div class="group relative"
-             @dragover.prevent="dragOver($event, i)"
-             @drop.prevent="drop()">
+        <div>
 
-          <div x-show="dropAt === i" x-cloak class="h-0.5 bg-[#7c3aed] -mx-2"></div>
-
-          <!-- gutter: hover-revealed on desktop, always-on under sm -->
-          <div class="absolute -left-9 sm:-left-16 top-0 flex sm:flex-row flex-col items-center gap-0.5
-                      opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+          {{/* Insertion point ABOVE block i. Centred circle, so it reads as
+               "the new block lands on this line". Doubles as the drop marker. */}}
+          <div class="relative h-6 -my-1 flex items-center justify-center group/ins">
+            <div class="absolute inset-x-0 transition-colors"
+                 :class="dropAt === i ? 'h-0.5 bg-[#7c3aed]' : 'h-px bg-black opacity-0 group-hover/ins:opacity-20'"></div>
             <button type="button" @click="insertAt = (insertAt === i ? null : i)"
-                    class="w-7 h-7 leading-none text-gray-400 hover:text-black hover:bg-gray-100 border-0"
-                    :aria-expanded="insertAt === i" aria-label="Insert block above">＋</button>
-            <button type="button" draggable="true"
-                    @dragstart="dragId = block.id"
-                    @dragend="dragId = null; dropAt = null"
-                    @click="menuFor = (menuFor === block.id ? null : block.id)"
-                    class="w-7 h-7 leading-none text-gray-400 hover:text-black hover:bg-gray-100 border-0 cursor-grab active:cursor-grabbing"
-                    aria-label="Drag to reorder, click for block menu">⠿</button>
+                    class="relative w-7 h-7 rounded-full bg-white border border-black shadow-card-sm
+                           flex items-center justify-center text-sm leading-none p-0
+                           opacity-0 max-sm:opacity-50 group-hover/ins:opacity-100 focus-visible:opacity-100 transition-opacity"
+                    :class="insertAt === i && 'opacity-100'"
+                    :aria-expanded="insertAt === i" aria-label="Insert a block here">＋</button>
           </div>
 
-          <!-- block menu -->
-          <div x-show="menuFor === block.id" x-cloak @click.outside="menuFor = null"
-               class="absolute -left-9 sm:-left-16 top-8 z-30 bg-white border border-black shadow-card text-xs w-44">
-            <template x-for="t in types" :key="t.id">
-              <button type="button" @click="convert(block, t.id); menuFor = null"
-                      class="w-full text-left px-3 py-2 border-0 hover:bg-gray-100 flex items-center gap-2"
-                      :class="block.type === t.id && 'font-bold'">
-                <span x-text="t.icon"></span><span x-text="'Turn into ' + t.label"></span>
-              </button>
-            </template>
-            <button type="button" @click="duplicate(block); menuFor = null" class="w-full text-left px-3 py-2 border-0 border-t border-gray-200 hover:bg-gray-100">⧉ Duplicate</button>
-            <button type="button" @click="removeBlock(block.id); menuFor = null" class="w-full text-left px-3 py-2 border-0 border-t border-gray-200 hover:bg-gray-100 text-red-700">✕ Delete</button>
-          </div>
-
-          <!-- inline insert picker -->
           <div x-show="insertAt === i" x-cloak @click.outside="insertAt = null"
-               class="my-2 border border-black bg-white shadow-card p-1.5 flex flex-wrap gap-1">
+               class="my-2 border border-black bg-white shadow-card p-1.5 flex flex-wrap justify-center gap-1">
             <template x-for="t in types" :key="t.id">
               <button type="button" @click="addBlock(t.id, i)"
                       class="btn text-xs px-2 py-1"><span x-text="t.icon + ' ' + t.label"></span></button>
             </template>
           </div>
 
-          <!-- the block itself, rendered as it will publish -->
-          <div class="relative py-1" :class="dragId === block.id && 'opacity-30'">
+          <!-- the block row -->
+          <div class="group relative" :data-blockrow="i"
+               @dragover.prevent="dragOver($event, i)"
+               @drop.prevent="drop()"
+               @touchstart="lpStart($event, block)"
+               @touchmove="lpMove($event)"
+               @touchend="lpEnd()"
+               @touchcancel="lpCancel()"
+               @contextmenu="lp.active && $event.preventDefault()">
 
-            <template x-if="block.type === 'rich_text'">
-              <div contenteditable="true" data-rt :data-block="block.id"
-                   x-init="$el.innerHTML = block.html"
-                   @input="block.html = $el.innerHTML; slashInput($el, block)"
-                   @keydown="richKeys($event, $el, block, i)"
-                   @focus="selectedId = block.id"
-                   class="outline-none leading-relaxed min-h-[1.6em] focus-visible:shadow-focus"></div>
-            </template>
+            {{/* Desktop gutter: drag handle only, top-aligned to the block's
+                 first line (headings sit lower than body text). Hidden on
+                 mobile — there is no gutter room, long-press replaces it. */}}
+            <div class="hidden sm:flex absolute -left-10 top-0 items-start
+                        opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
+                 :class="block.type === 'heading' ? 'pt-2' : 'pt-1'">
+              <button type="button" draggable="true"
+                      @dragstart="dragId = block.id"
+                      @dragend="dragId = null; dropAt = null"
+                      @click="menuFor = (menuFor === block.id ? null : block.id)"
+                      class="w-7 h-7 leading-none text-gray-400 hover:text-black hover:bg-gray-100 border-0 cursor-grab active:cursor-grabbing"
+                      aria-label="Drag to reorder, click for block menu">⠿</button>
+            </div>
 
-            <template x-if="block.type === 'heading'">
-              <div class="flex items-baseline gap-2">
-                <div contenteditable="plaintext-only" :data-block="block.id"
-                     x-init="$el.textContent = block.text"
-                     @input="block.text = $el.textContent"
-                     @keydown="plainKeys($event, block, i)"
+            <!-- mobile: the focused block gets a menu affordance, since there is no gutter -->
+            <button type="button" x-show="selectedId === block.id" x-cloak
+                    @click="menuFor = (menuFor === block.id ? null : block.id)"
+                    class="sm:hidden absolute right-0 top-0 z-20 w-8 h-8 border-0 bg-transparent text-gray-400 leading-none"
+                    aria-label="Block menu">⋮</button>
+
+            <!-- block menu -->
+            <div x-show="menuFor === block.id" x-cloak @click.outside="menuFor = null"
+                 class="absolute z-30 top-8 right-0 sm:right-auto sm:-left-10 bg-white border border-black shadow-card text-xs w-44">
+              <template x-for="t in types" :key="t.id">
+                <button type="button" @click="convert(block, t.id); menuFor = null"
+                        class="w-full text-left px-3 py-2 border-0 hover:bg-gray-100 flex items-center gap-2"
+                        :class="block.type === t.id && 'font-bold'">
+                  <span x-text="t.icon"></span><span x-text="'Turn into ' + t.label"></span>
+                </button>
+              </template>
+              <button type="button" @click="duplicate(block); menuFor = null" class="w-full text-left px-3 py-2 border-0 border-t border-gray-200 hover:bg-gray-100">⧉ Duplicate</button>
+              <button type="button" @click="removeBlock(block.id); menuFor = null" class="w-full text-left px-3 py-2 border-0 border-t border-gray-200 hover:bg-gray-100 text-red-700">✕ Delete</button>
+            </div>
+
+            <!-- the block itself, rendered as it will publish -->
+            <div class="relative py-1 transition-transform"
+                 :class="dragId !== block.id ? '' : (lp.active ? 'scale-[1.02] bg-white shadow-card' : 'opacity-30')">
+
+              <template x-if="block.type === 'rich_text'">
+                <div contenteditable="true" data-rt :data-block="block.id"
+                     x-init="$el.innerHTML = block.html"
+                     @input="block.html = $el.innerHTML; slashInput($el, block)"
+                     @keydown="richKeys($event, $el, block, i)"
                      @focus="selectedId = block.id"
-                     class="flex-1 font-black outline-none focus-visible:shadow-focus"
-                     :class="block.level === 2 ? 'text-xl' : 'text-base'"></div>
-                <select x-model.number="block.level"
-                        class="text-[0.6875rem] px-1 py-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                  <option :value="2">H2</option><option :value="3">H3</option>
-                </select>
-              </div>
-            </template>
+                     class="outline-none leading-relaxed min-h-[1.6em] focus-visible:shadow-focus"></div>
+              </template>
 
-            <template x-if="block.type === 'quote'">
-              <blockquote class="border-l-4 border-accent pl-4 py-1 my-1">
-                <div contenteditable="plaintext-only" :data-block="block.id"
-                     x-init="$el.textContent = block.text"
-                     @input="block.text = $el.textContent"
-                     @keydown="plainKeys($event, block, i)"
-                     @focus="selectedId = block.id"
-                     class="italic outline-none focus-visible:shadow-focus"></div>
-                <div contenteditable="plaintext-only"
-                     x-init="$el.textContent = block.attribution"
-                     @input="block.attribution = $el.textContent"
-                     class="text-xs text-gray-500 mt-1 outline-none focus-visible:shadow-focus"></div>
-              </blockquote>
-            </template>
-
-            <template x-if="block.type === 'image'">
-              <figure class="my-2">
-                <template x-if="block.src">
-                  <img :src="block.src" :alt="block.alt" class="max-w-full block border border-black">
-                </template>
-                <template x-if="!block.src">
-                  <label class="flex flex-col items-center justify-center gap-1 border-2 border-dashed border-gray-400 py-10 cursor-pointer hover:bg-gray-50 text-gray-500 text-xs"
-                         @dragover.prevent @drop.prevent="onDrop($event, block)">
-                    <span class="text-2xl">🖼</span>
-                    <span>Click, or drop an image here</span>
-                    <input type="file" accept="image/*" class="sr-only" @change="onFile($event, block)">
-                  </label>
-                </template>
-                <figcaption class="text-xs text-gray-500 mt-1">
-                  <div contenteditable="plaintext-only"
-                       x-init="$el.textContent = block.caption"
-                       @input="block.caption = $el.textContent"
-                       class="outline-none focus-visible:shadow-focus"></div>
-                </figcaption>
-                <div x-show="block.src" x-cloak class="mt-1 flex gap-2 text-xs opacity-0 group-hover:opacity-100 transition-opacity">
-                  <input type="text" :value="block.alt" @input="block.alt = $event.target.value"
-                         placeholder="alt text (required)" class="flex-1 text-xs py-0.5">
-                  <button type="button" @click="block.src = ''" class="btn text-xs px-2 py-0.5">Replace</button>
+              <template x-if="block.type === 'heading'">
+                <div class="flex items-baseline gap-2">
+                  <div contenteditable="plaintext-only" :data-block="block.id"
+                       x-init="$el.textContent = block.text"
+                       @input="block.text = $el.textContent"
+                       @keydown="plainKeys($event, block, i)"
+                       @focus="selectedId = block.id"
+                       class="flex-1 font-black outline-none focus-visible:shadow-focus"
+                       :class="block.level === 2 ? 'text-xl' : 'text-base'"></div>
+                  <select x-model.number="block.level"
+                          class="text-[0.6875rem] px-1 py-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                    <option :value="2">H2</option><option :value="3">H3</option>
+                  </select>
                 </div>
-              </figure>
-            </template>
+              </template>
 
+              <template x-if="block.type === 'quote'">
+                <blockquote class="border-l-4 border-accent pl-4 py-1 my-1">
+                  <div contenteditable="plaintext-only" :data-block="block.id"
+                       x-init="$el.textContent = block.text"
+                       @input="block.text = $el.textContent"
+                       @keydown="plainKeys($event, block, i)"
+                       @focus="selectedId = block.id"
+                       class="italic outline-none focus-visible:shadow-focus"></div>
+                  <div contenteditable="plaintext-only"
+                       x-init="$el.textContent = block.attribution"
+                       @input="block.attribution = $el.textContent"
+                       class="text-xs text-gray-500 mt-1 outline-none focus-visible:shadow-focus"></div>
+                </blockquote>
+              </template>
+
+              <template x-if="block.type === 'image'">
+                <figure class="my-2">
+                  <template x-if="block.src">
+                    <img :src="block.src" :alt="block.alt" class="max-w-full block border border-black">
+                  </template>
+                  <template x-if="!block.src">
+                    <label class="flex flex-col items-center justify-center gap-1 border-2 border-dashed border-gray-400 py-10 cursor-pointer hover:bg-gray-50 text-gray-500 text-xs"
+                           @dragover.prevent @drop.prevent="onDrop($event, block)">
+                      <span class="text-2xl">🖼</span>
+                      <span>Click, or drop an image here</span>
+                      <input type="file" accept="image/*" class="sr-only" @change="onFile($event, block)">
+                    </label>
+                  </template>
+                  <figcaption class="text-xs text-gray-500 mt-1">
+                    <div contenteditable="plaintext-only"
+                         x-init="$el.textContent = block.caption"
+                         @input="block.caption = $el.textContent"
+                         class="outline-none focus-visible:shadow-focus"></div>
+                  </figcaption>
+                  <div x-show="block.src" x-cloak class="mt-1 flex gap-2 text-xs sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <input type="text" :value="block.alt" @input="block.alt = $event.target.value"
+                           placeholder="alt text (required)" class="flex-1 text-xs py-0.5">
+                    <button type="button" @click="block.src = ''" class="btn text-xs px-2 py-0.5">Replace</button>
+                  </div>
+                </figure>
+              </template>
+
+            </div>
           </div>
-
-          <div x-show="dropAt === i + 1" x-cloak class="h-0.5 bg-[#7c3aed] -mx-2"></div>
         </div>
       </template>
 
+      <!-- final insertion point -->
+      <div class="relative h-6 -my-1 flex items-center justify-center group/ins">
+        <div class="absolute inset-x-0 transition-colors"
+             :class="dropAt === doc.blocks.length ? 'h-0.5 bg-[#7c3aed]' : 'h-px bg-black opacity-0 group-hover/ins:opacity-20'"></div>
+        <button type="button" @click="insertAt = (insertAt === doc.blocks.length ? null : doc.blocks.length)"
+                class="relative w-7 h-7 rounded-full bg-white border border-black shadow-card-sm
+                       flex items-center justify-center text-sm leading-none p-0
+                       opacity-0 max-sm:opacity-50 group-hover/ins:opacity-100 focus-visible:opacity-100 transition-opacity"
+                :class="insertAt === doc.blocks.length && 'opacity-100'"
+                aria-label="Insert a block at the end">＋</button>
+      </div>
+
+      <div x-show="insertAt === doc.blocks.length" x-cloak @click.outside="insertAt = null"
+           class="my-2 border border-black bg-white shadow-card p-1.5 flex flex-wrap justify-center gap-1">
+        <template x-for="t in types" :key="t.id">
+          <button type="button" @click="addBlock(t.id, doc.blocks.length)"
+                  class="btn text-xs px-2 py-1"><span x-text="t.icon + ' ' + t.label"></span></button>
+        </template>
+      </div>
+
       <!-- trailing click target: click below the last block to append -->
       <div @click="addBlock('rich_text', doc.blocks.length)"
-           class="min-h-[70px] cursor-text" aria-hidden="true"></div>
+           class="min-h-[60px] cursor-text" aria-hidden="true"></div>
     </div>
 
     <!-- slash menu -->
@@ -627,6 +677,7 @@
       log: [],
       slash: { open: false, blockId: null, query: '', index: 0, top: 0, left: 0 },
       sel: { open: false, top: 0, left: 0, hostId: null, host: null },
+      lp: { timer: null, id: null, startX: 0, startY: 0, active: false },
 
       boot: function () {
         if (this.variant === 'B') this.selectedId = this.doc.blocks[0].id;
@@ -747,6 +798,59 @@
         if (to > from) to--;
         this.move(from, to);
         this.dragId = null; this.dropAt = null;
+      },
+
+      // ---- long-press drag (touch) ----------------------------------------
+      // HTML5 drag-and-drop fires nothing on touch, so a phone gets the gesture
+      // people expect from a mobile app instead: press and hold the block
+      // itself, feel it lift, then drag. No handle to hit. Holding a block you
+      // are already editing is left alone, so text selection still works there.
+      LONG_PRESS_MS: 350,
+
+      lpStart: function (e, block) {
+        this.lpCancel();
+        if (this.selectedId === block.id) return;   // editing it: let the OS select text
+        var t = e.touches[0], self = this;
+        this.lp.id = block.id;
+        this.lp.startX = t.clientX;
+        this.lp.startY = t.clientY;
+        this.lp.timer = setTimeout(function () {
+          self.lp.active = true;
+          self.dragId = block.id;
+          var sel = document.getSelection();
+          if (sel) sel.removeAllRanges();
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+          if (navigator.vibrate) navigator.vibrate(15);
+          self.note('long-press grab ' + self.short(block.id));
+        }, this.LONG_PRESS_MS);
+      },
+
+      lpMove: function (e) {
+        var t = e.touches[0];
+        if (!this.lp.active) {
+          // Moved before the hold completed: that was a scroll, not a grab.
+          if (Math.abs(t.clientY - this.lp.startY) > 8 || Math.abs(t.clientX - this.lp.startX) > 8) this.lpCancel();
+          return;
+        }
+        e.preventDefault();                         // hold the page still while dragging
+        var el = document.elementFromPoint(t.clientX, t.clientY);
+        var row = el && el.closest && el.closest('[data-blockrow]');
+        if (!row) return;
+        var idx = parseInt(row.getAttribute('data-blockrow'), 10);
+        var r = row.getBoundingClientRect();
+        this.dropAt = (t.clientY < r.top + r.height / 2) ? idx : idx + 1;
+      },
+
+      lpEnd: function () {
+        if (this.lp.active) this.drop();
+        this.lpCancel();
+      },
+
+      lpCancel: function () {
+        if (this.lp.timer) clearTimeout(this.lp.timer);
+        this.lp = { timer: null, id: null, startX: 0, startY: 0, active: false };
+        this.dragId = null;
+        this.dropAt = null;
       },
 
       // ---- rich text ------------------------------------------------------
