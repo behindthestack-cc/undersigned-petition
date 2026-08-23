@@ -85,10 +85,11 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   `confirmed` with Verification Method = bypassed, the action is **audit-logged**, and a loud
   warning banner is shown in the admin.
 - **Confirmed Count** — the public headline number. Invariant:
-  `confirmed_count == COUNT(status='confirmed' AND rejected_at IS NULL)`. Cached in memory (not a
-  live `COUNT(*)` per request), so **every** count-mutating path (confirm, reject, un-reject,
-  withdraw, purge, bypass-create) must adjust it respecting **both** axes. Always **≥** the number
-  of publicly shown names (which is the consented + published subset). See ADR-0017.
+  `confirmed_count == COUNT(status='confirmed' AND rejected_at IS NULL)`. Cached as a **column on
+  `petitions`** (not a live `COUNT(*)` per request, and not in-process state — it survives restart),
+  so **every** count-mutating path (confirm, reject, un-reject, withdraw, purge, bypass-create) must
+  adjust it respecting **both** axes. Always **≥** the number of publicly shown names (which is the
+  consented + published subset). See ADR-0017.
 
 ### Admin actions on a Signature
 
