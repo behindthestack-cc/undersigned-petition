@@ -68,6 +68,7 @@ var allPageNames = []string{
 	"admin_signature_detail.html",
 	"admin_articles.html",
 	"admin_article_edit.html",
+	"admin_article_edit_blocks_prototype.html", // PROTOTYPE (issue #144, throwaway)
 	"admin_purge.html",
 }
 
@@ -109,8 +110,8 @@ func NewHandler(svc *service.PetitionService, signing *service.SigningService, c
 			}
 			return others
 		},
-		"ogLocale":             i18n.OGLocale,
-		"languageSwitchLinks":  allLanguageSwitchLinks,
+		"ogLocale":            i18n.OGLocale,
+		"languageSwitchLinks": allLanguageSwitchLinks,
 	}
 	for _, page := range allPageNames {
 		tmpls[page] = template.Must(template.New("").Funcs(funcMap).ParseFS(templateFS, "templates/base.html", "templates/"+page))
@@ -173,10 +174,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // LanguageSwitchLink is one entry in the language-switch bar — the locale's
 // endonym and the URL the link points to under the current path.
 type LanguageSwitchLink struct {
-	Code     string
-	Endonym  string
-	URL      string
-	Current  bool
+	Code    string
+	Endonym string
+	URL     string
+	Current bool
 }
 
 // allLanguageSwitchLinks builds the slice of LanguageSwitchLink values for

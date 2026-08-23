@@ -35,6 +35,16 @@ type adminArticleEditData struct {
 	Saved              bool
 	UnpublishedChanges bool
 	DefaultLocale      string
+
+	// PROTOTYPE (issue #144, throwaway): ?variant= gates the block-editor
+	// variants onto this same route. Zero values everywhere else.
+	Variant     string
+	VariantName string
+	PrevVariant string
+	NextVariant string
+	Narrow      bool
+	Frame       bool
+	SelfPath    string
 }
 
 type newsArticleView struct {
@@ -86,6 +96,17 @@ func (h *Handler) registerArticleRoutes() {
 	h.mux.HandleFunc("GET /news", h.publicNewsIndex)
 	h.mux.HandleFunc("GET /news/{slug}", h.publicArticleDetail)
 }
+
+// PROTOTYPE (issue #144, throwaway): the block-editor variants and how the
+// floating switcher cycles between them.
+var (
+	protoVariantNames = map[string]string{"A": "Flow", "B": "Outline", "C": "Cards"}
+	protoVariantCycle = map[string][2]string{
+		"A": {"C", "B"},
+		"B": {"A", "C"},
+		"C": {"B", "A"},
+	}
+)
 
 // --- Admin handlers ---
 
@@ -174,7 +195,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
+	data := adminArticleEditData{
 		Loc:                loc,
 		AdminEmail:         adminEmail,
 		CSRFToken:          csrfToken,
@@ -183,7 +204,23 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		UnpublishedChanges: a.HasUnpublishedChanges(),
 		ActiveAdminNav:     "articles",
 		DefaultLocale:      i18n.DefaultLocale().Code,
-	})
+	}
+
+	// PROTOTYPE (issue #144, throwaway): dev-mode only, ?variant=A|B|C swaps the
+	// rendering for a block-editor variant. Same route, same data, same chrome.
+	if v := r.URL.Query().Get("variant"); h.devMode && (v == "A" || v == "B" || v == "C") {
+		data.Variant = v
+		data.VariantName = protoVariantNames[v]
+		data.PrevVariant = protoVariantCycle[v][0]
+		data.NextVariant = protoVariantCycle[v][1]
+		data.Narrow = r.URL.Query().Get("narrow") == "1"
+		data.Frame = r.URL.Query().Get("frame") == "1"
+		data.SelfPath = "/admin/articles/" + strconv.FormatInt(id, 10) + "/edit"
+		h.renderTemplate(w, "admin_article_edit_blocks_prototype.html", data)
+		return
+	}
+
+	h.renderTemplate(w, "admin_article_edit.html", data)
 }
 
 func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, adminEmail string) {

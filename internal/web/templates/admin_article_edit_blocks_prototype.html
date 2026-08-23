@@ -1,0 +1,875 @@
+{{define "page_title"}}PROTOTYPE — block editor {{.Variant}}{{end}}
+{{define "content"}}
+{{/*
+  ============================================================================
+  THROWAWAY PROTOTYPE — issue #144 "Block editor UX".
+  Three variants of the block editor, switchable via ?variant=A|B|C on this
+  same route (/admin/articles/{id}/edit). Dev-mode only; the real template is
+  admin_article_edit.html and is untouched.
+
+  No persistence: the block document lives in memory, seeded below. Nothing
+  here talks to the server. Document shape follows issue #140 sections 2-4.
+  ============================================================================
+*/}}
+
+<div class="admin-main" x-data="blockEditorProto('{{.Variant}}')" x-init="boot()">
+
+  {{if not .Frame}}
+  <div class="bg-accent border-2 border-black shadow-card px-4 py-2 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <span class="font-black uppercase tracking-wider text-xs">Prototype</span>
+    <span class="text-xs">Issue #144 — block editor UX. In-memory only; nothing saves.</span>
+    <a href="?" class="text-xs underline ml-auto">← back to the real editor</a>
+  </div>
+  {{end}}
+
+  {{if .Narrow}}
+  {{/* Mobile rig: a real 390px viewport, so Tailwind's own breakpoints fire. */}}
+  <div class="flex justify-center py-4">
+    <iframe src="{{.SelfPath}}?variant={{.Variant}}&frame=1"
+            title="Mobile preview"
+            class="w-[390px] h-[760px] bg-white border-[10px] border-black rounded-[36px] shadow-card"></iframe>
+  </div>
+  {{else}}
+
+  <!-- ═══════════════════════════ VARIANT A — FLOW ═══════════════════════════
+       Invisible chrome. One column that looks like the published page. Controls
+       appear in the gutter on hover/focus; text formatting is a floating
+       toolbar over the selection; insertion is "/" or the gutter +.
+  -->
+  {{if eq .Variant "A"}}
+  <div class="max-w-[720px] mx-auto">
+
+    <div class="flex items-center justify-between mb-3">
+      <h1 class="text-lg font-bold m-0">Flow</h1>
+      <div class="flex border border-black text-xs bg-white" role="group" aria-label="Locale">
+        <template x-for="l in locales" :key="l">
+          <button type="button" @click="locale = l"
+                  class="px-2.5 py-1 border-r border-black last:border-r-0 uppercase"
+                  :class="locale === l ? 'bg-black text-white font-bold' : 'hover:bg-gray-100'"
+                  x-text="l"></button>
+        </template>
+      </div>
+    </div>
+
+    <div x-show="locale !== 'en'" x-cloak
+         class="border border-black bg-white px-3 py-2 mb-3 text-xs flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-[#7c3aed] shrink-0"></span>
+      <span>Machine translation, not yet approved. Editing here marks the slot human-written.</span>
+    </div>
+
+    <div class="bg-white border border-black shadow-card px-4 sm:px-10 py-8">
+
+      <div contenteditable="plaintext-only"
+           x-init="$el.textContent = doc.title"
+           @input="doc.title = $el.textContent"
+           class="text-2xl font-black outline-none mb-1 focus-visible:shadow-focus"></div>
+      <p class="text-[0.6875rem] text-gray-400 mb-6 font-mono">$.title</p>
+
+      <template x-for="(block, i) in doc.blocks" :key="block.id">
+        <div class="group relative"
+             @dragover.prevent="dragOver($event, i)"
+             @drop.prevent="drop()">
+
+          <div x-show="dropAt === i" x-cloak class="h-0.5 bg-[#7c3aed] -mx-2"></div>
+
+          <!-- gutter: hover-revealed on desktop, always-on under sm -->
+          <div class="absolute -left-9 sm:-left-16 top-0 flex sm:flex-row flex-col items-center gap-0.5
+                      opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+            <button type="button" @click="insertAt = (insertAt === i ? null : i)"
+                    class="w-7 h-7 leading-none text-gray-400 hover:text-black hover:bg-gray-100 border-0"
+                    :aria-expanded="insertAt === i" aria-label="Insert block above">＋</button>
+            <button type="button" draggable="true"
+                    @dragstart="dragId = block.id"
+                    @dragend="dragId = null; dropAt = null"
+                    @click="menuFor = (menuFor === block.id ? null : block.id)"
+                    class="w-7 h-7 leading-none text-gray-400 hover:text-black hover:bg-gray-100 border-0 cursor-grab active:cursor-grabbing"
+                    aria-label="Drag to reorder, click for block menu">⠿</button>
+          </div>
+
+          <!-- block menu -->
+          <div x-show="menuFor === block.id" x-cloak @click.outside="menuFor = null"
+               class="absolute -left-9 sm:-left-16 top-8 z-30 bg-white border border-black shadow-card text-xs w-44">
+            <template x-for="t in types" :key="t.id">
+              <button type="button" @click="convert(block, t.id); menuFor = null"
+                      class="w-full text-left px-3 py-2 border-0 hover:bg-gray-100 flex items-center gap-2"
+                      :class="block.type === t.id && 'font-bold'">
+                <span x-text="t.icon"></span><span x-text="'Turn into ' + t.label"></span>
+              </button>
+            </template>
+            <button type="button" @click="duplicate(block); menuFor = null" class="w-full text-left px-3 py-2 border-0 border-t border-gray-200 hover:bg-gray-100">⧉ Duplicate</button>
+            <button type="button" @click="removeBlock(block.id); menuFor = null" class="w-full text-left px-3 py-2 border-0 border-t border-gray-200 hover:bg-gray-100 text-red-700">✕ Delete</button>
+          </div>
+
+          <!-- inline insert picker -->
+          <div x-show="insertAt === i" x-cloak @click.outside="insertAt = null"
+               class="my-2 border border-black bg-white shadow-card p-1.5 flex flex-wrap gap-1">
+            <template x-for="t in types" :key="t.id">
+              <button type="button" @click="addBlock(t.id, i)"
+                      class="btn text-xs px-2 py-1"><span x-text="t.icon + ' ' + t.label"></span></button>
+            </template>
+          </div>
+
+          <!-- the block itself, rendered as it will publish -->
+          <div class="relative py-1" :class="dragId === block.id && 'opacity-30'">
+
+            <template x-if="block.type === 'rich_text'">
+              <div contenteditable="true" data-rt :data-block="block.id"
+                   x-init="$el.innerHTML = block.html"
+                   @input="block.html = $el.innerHTML; slashInput($el, block)"
+                   @keydown="richKeys($event, $el, block, i)"
+                   @focus="selectedId = block.id"
+                   class="outline-none leading-relaxed min-h-[1.6em] focus-visible:shadow-focus"></div>
+            </template>
+
+            <template x-if="block.type === 'heading'">
+              <div class="flex items-baseline gap-2">
+                <div contenteditable="plaintext-only" :data-block="block.id"
+                     x-init="$el.textContent = block.text"
+                     @input="block.text = $el.textContent"
+                     @keydown="plainKeys($event, block, i)"
+                     @focus="selectedId = block.id"
+                     class="flex-1 font-black outline-none focus-visible:shadow-focus"
+                     :class="block.level === 2 ? 'text-xl' : 'text-base'"></div>
+                <select x-model.number="block.level"
+                        class="text-[0.6875rem] px-1 py-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                  <option :value="2">H2</option><option :value="3">H3</option>
+                </select>
+              </div>
+            </template>
+
+            <template x-if="block.type === 'quote'">
+              <blockquote class="border-l-4 border-accent pl-4 py-1 my-1">
+                <div contenteditable="plaintext-only" :data-block="block.id"
+                     x-init="$el.textContent = block.text"
+                     @input="block.text = $el.textContent"
+                     @keydown="plainKeys($event, block, i)"
+                     @focus="selectedId = block.id"
+                     class="italic outline-none focus-visible:shadow-focus"></div>
+                <div contenteditable="plaintext-only"
+                     x-init="$el.textContent = block.attribution"
+                     @input="block.attribution = $el.textContent"
+                     class="text-xs text-gray-500 mt-1 outline-none focus-visible:shadow-focus"></div>
+              </blockquote>
+            </template>
+
+            <template x-if="block.type === 'image'">
+              <figure class="my-2">
+                <template x-if="block.src">
+                  <img :src="block.src" :alt="block.alt" class="max-w-full block border border-black">
+                </template>
+                <template x-if="!block.src">
+                  <label class="flex flex-col items-center justify-center gap-1 border-2 border-dashed border-gray-400 py-10 cursor-pointer hover:bg-gray-50 text-gray-500 text-xs"
+                         @dragover.prevent @drop.prevent="onDrop($event, block)">
+                    <span class="text-2xl">🖼</span>
+                    <span>Click, or drop an image here</span>
+                    <input type="file" accept="image/*" class="sr-only" @change="onFile($event, block)">
+                  </label>
+                </template>
+                <figcaption class="text-xs text-gray-500 mt-1">
+                  <div contenteditable="plaintext-only"
+                       x-init="$el.textContent = block.caption"
+                       @input="block.caption = $el.textContent"
+                       class="outline-none focus-visible:shadow-focus"></div>
+                </figcaption>
+                <div x-show="block.src" x-cloak class="mt-1 flex gap-2 text-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                  <input type="text" :value="block.alt" @input="block.alt = $event.target.value"
+                         placeholder="alt text (required)" class="flex-1 text-xs py-0.5">
+                  <button type="button" @click="block.src = ''" class="btn text-xs px-2 py-0.5">Replace</button>
+                </div>
+              </figure>
+            </template>
+
+          </div>
+
+          <div x-show="dropAt === i + 1" x-cloak class="h-0.5 bg-[#7c3aed] -mx-2"></div>
+        </div>
+      </template>
+
+      <!-- trailing click target: click below the last block to append -->
+      <div @click="addBlock('rich_text', doc.blocks.length)"
+           class="min-h-[70px] cursor-text" aria-hidden="true"></div>
+    </div>
+
+    <!-- slash menu -->
+    <div x-show="slash.open" x-cloak
+         :style="'position:absolute; top:' + slash.top + 'px; left:' + slash.left + 'px'"
+         class="z-40 bg-white border border-black shadow-card w-56 text-xs">
+      <p class="px-3 py-1.5 text-gray-400 border-b border-gray-200 m-0" x-text="slash.query ? '/' + slash.query : 'Blocks'"></p>
+      <template x-for="(t, si) in slashHits()" :key="t.id">
+        <button type="button" @mousedown.prevent="slashPick(t.id)"
+                class="w-full text-left px-3 py-2 border-0 flex items-center gap-2"
+                :class="si === slash.index ? 'bg-black text-white' : 'hover:bg-gray-100'">
+          <span x-text="t.icon"></span><span x-text="t.label"></span>
+        </button>
+      </template>
+      <p x-show="slashHits().length === 0" class="px-3 py-2 text-gray-400 m-0">No block matches</p>
+    </div>
+
+    <!-- floating selection toolbar -->
+    <div x-show="sel.open" x-cloak
+         :style="'position:absolute; top:' + sel.top + 'px; left:' + sel.left + 'px; transform:translateX(-50%)'"
+         class="z-40 bg-black text-white shadow-card flex items-center text-xs">
+      <button type="button" @mousedown.prevent="exec('bold')" class="px-2.5 py-1.5 border-0 hover:bg-[#333] font-bold">B</button>
+      <button type="button" @mousedown.prevent="exec('italic')" class="px-2.5 py-1.5 border-0 hover:bg-[#333] italic">I</button>
+      <button type="button" @mousedown.prevent="exec('strikeThrough')" class="px-2.5 py-1.5 border-0 hover:bg-[#333] line-through">S</button>
+      <button type="button" @mousedown.prevent="link()" class="px-2.5 py-1.5 border-0 hover:bg-[#333]">🔗</button>
+      <button type="button" @mousedown.prevent="exec('insertUnorderedList')" class="px-2.5 py-1.5 border-0 hover:bg-[#333]">•</button>
+      <button type="button" @mousedown.prevent="exec('insertOrderedList')" class="px-2.5 py-1.5 border-0 hover:bg-[#333]">1.</button>
+    </div>
+  </div>
+  {{end}}
+
+  <!-- ═══════════════════════════ VARIANT B — OUTLINE ═══════════════════════
+       Structure first. Left pane is the document's shape (reorderable list),
+       right pane edits exactly one block, with every slot as a labelled field.
+  -->
+  {{if eq .Variant "B"}}
+  <div class="max-w-[1000px] mx-auto">
+
+    <div class="flex border border-black bg-white mb-3 text-xs overflow-x-auto" role="group" aria-label="Locale">
+      <template x-for="l in locales" :key="l">
+        <button type="button" @click="locale = l"
+                class="px-4 py-2 border-r border-black uppercase whitespace-nowrap"
+                :class="locale === l ? 'bg-black text-white font-bold' : 'hover:bg-gray-100'">
+          <span x-text="l"></span>
+          <span x-show="l !== 'en'" class="ml-1.5 w-1.5 h-1.5 rounded-full bg-[#7c3aed] inline-block align-middle"></span>
+        </button>
+      </template>
+      <span class="px-3 py-2 text-gray-400 ml-auto whitespace-nowrap">source: en</span>
+    </div>
+
+    <button type="button" @click="outlineOpen = !outlineOpen"
+            class="btn w-full mb-2 md:hidden text-left">
+      <span x-text="(outlineOpen ? '▾ ' : '▸ ') + 'Blocks (' + doc.blocks.length + ')'"></span>
+    </button>
+
+    <div class="flex flex-col md:flex-row gap-3 items-start">
+
+      <!-- outline -->
+      <div class="w-full md:w-[300px] shrink-0 bg-white border border-black shadow-card"
+           :class="!outlineOpen && 'max-md:hidden'">
+        <p class="m-0 px-3 py-2 text-[0.6875rem] uppercase tracking-wider text-gray-500 border-b border-black">Document</p>
+
+        <button type="button" @click="selectedId = '$title'"
+                class="w-full text-left px-3 py-2 border-0 border-b border-gray-200 text-xs flex gap-2"
+                :class="selectedId === '$title' ? 'bg-accent font-bold' : 'hover:bg-gray-50'">
+          <span class="text-gray-400 font-mono">T</span>
+          <span class="truncate" x-text="doc.title || 'Untitled'"></span>
+        </button>
+
+        <template x-for="(block, i) in doc.blocks" :key="block.id">
+          <div @dragover.prevent="dragOver($event, i)" @drop.prevent="drop()">
+            <div x-show="dropAt === i" x-cloak class="h-0.5 bg-[#7c3aed]"></div>
+            <div class="flex items-stretch border-b border-gray-200 group"
+                 :class="[selectedId === block.id ? 'bg-accent' : 'hover:bg-gray-50', dragId === block.id && 'opacity-30']">
+              <button type="button" draggable="true"
+                      @dragstart="dragId = block.id" @dragend="dragId = null; dropAt = null"
+                      class="px-2 border-0 text-gray-300 group-hover:text-gray-600 cursor-grab active:cursor-grabbing"
+                      aria-label="Drag to reorder">⠿</button>
+              <button type="button" @click="selectedId = block.id"
+                      @keydown.alt.up.prevent="move(i, i - 1)"
+                      @keydown.alt.down.prevent="move(i, i + 1)"
+                      class="flex-1 min-w-0 text-left px-1 py-2 border-0 text-xs flex items-center gap-2">
+                <span class="shrink-0" x-text="typeOf(block.type).icon"></span>
+                <span class="truncate" x-text="preview(block) || typeOf(block.type).label"></span>
+              </button>
+              <div class="flex flex-col justify-center pr-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                <button type="button" @click="move(i, i - 1)" class="border-0 px-1 leading-none text-[0.625rem]" aria-label="Move up">▲</button>
+                <button type="button" @click="move(i, i + 1)" class="border-0 px-1 leading-none text-[0.625rem]" aria-label="Move down">▼</button>
+              </div>
+            </div>
+            <div x-show="dropAt === i + 1" x-cloak class="h-0.5 bg-[#7c3aed]"></div>
+          </div>
+        </template>
+
+        <div class="p-2 border-t border-black" x-data="{ pick: false }">
+          <button type="button" @click="pick = !pick" class="btn w-full text-xs">＋ Add block</button>
+          <div x-show="pick" x-cloak class="mt-1 grid grid-cols-2 gap-1">
+            <template x-for="t in types" :key="t.id">
+              <button type="button" @click="addBlock(t.id, doc.blocks.length); pick = false"
+                      class="btn text-xs px-1 py-1"><span x-text="t.icon + ' ' + t.label"></span></button>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- single-block editor -->
+      <div class="flex-1 min-w-0 w-full bg-white border border-black shadow-card">
+        <template x-if="selectedId === '$title'">
+          <div class="p-4">
+            <p class="form-label">Title <span class="font-mono text-gray-400 font-normal">$.title · machine</span></p>
+            <input type="text" class="w-full" :value="doc.title" @input="doc.title = $event.target.value">
+          </div>
+        </template>
+
+        <template x-if="current()">
+          <div>
+            <div class="flex items-center gap-2 px-3 py-2 border-b border-black bg-gray-50 flex-wrap">
+              <select class="text-xs py-0.5" :value="current().type" @change="convert(current(), $event.target.value)">
+                <template x-for="t in types" :key="t.id">
+                  <option :value="t.id" x-text="t.label"></option>
+                </template>
+              </select>
+              <template x-if="current().type === 'rich_text'">
+                <span class="flex gap-0.5">
+                  <button type="button" @mousedown.prevent="exec('bold')" class="btn text-xs px-2 py-0.5 font-bold">B</button>
+                  <button type="button" @mousedown.prevent="exec('italic')" class="btn text-xs px-2 py-0.5 italic">I</button>
+                  <button type="button" @mousedown.prevent="exec('strikeThrough')" class="btn text-xs px-2 py-0.5 line-through">S</button>
+                  <button type="button" @mousedown.prevent="link()" class="btn text-xs px-2 py-0.5">🔗</button>
+                  <button type="button" @mousedown.prevent="exec('insertUnorderedList')" class="btn text-xs px-2 py-0.5">•</button>
+                  <button type="button" @mousedown.prevent="exec('insertOrderedList')" class="btn text-xs px-2 py-0.5">1.</button>
+                </span>
+              </template>
+              <template x-if="current().type === 'heading'">
+                <select class="text-xs py-0.5" x-model.number="current().level">
+                  <option :value="2">H2</option><option :value="3">H3</option>
+                </select>
+              </template>
+              <button type="button" @click="removeBlock(selectedId)" class="btn-danger text-xs px-2 py-0.5 ml-auto">Delete</button>
+            </div>
+
+            <div class="p-4 space-y-3">
+              {{/* Keyed x-for, not x-if: switching between two rich_text blocks
+                   must re-create the contenteditable, or it keeps the old HTML. */}}
+              <template x-for="b in richOne()" :key="b.id">
+                <div>
+                  <p class="form-label">Body <span class="font-mono text-gray-400 font-normal">.html · machine</span></p>
+                  <div contenteditable="true" data-rt :data-block="b.id"
+                       x-init="$el.innerHTML = b.html"
+                       @input="b.html = $el.innerHTML"
+                       class="border border-black min-h-[220px] p-2 outline-none focus-visible:shadow-focus"></div>
+                </div>
+              </template>
+
+              <template x-if="current().type === 'heading'">
+                <div>
+                  <p class="form-label">Text <span class="font-mono text-gray-400 font-normal">.text · machine</span></p>
+                  <input type="text" class="w-full text-lg font-bold" :value="current().text" @input="current().text = $event.target.value">
+                </div>
+              </template>
+
+              <template x-if="current().type === 'quote'">
+                <div class="space-y-3">
+                  <div>
+                    <p class="form-label">Quote <span class="font-mono text-gray-400 font-normal">.text · machine</span></p>
+                    <textarea class="w-full min-h-[110px]" :value="current().text" @input="current().text = $event.target.value"></textarea>
+                  </div>
+                  <div>
+                    <p class="form-label">Attribution <span class="font-mono text-gray-400 font-normal">.attribution · machine</span></p>
+                    <input type="text" class="w-full" :value="current().attribution" @input="current().attribution = $event.target.value">
+                  </div>
+                </div>
+              </template>
+
+              <template x-if="current().type === 'image'">
+                <div class="space-y-3">
+                  <div>
+                    <p class="form-label">Image <span class="font-mono text-gray-400 font-normal">.src · manual</span></p>
+                    <template x-if="current().src">
+                      <img :src="current().src" alt="" class="max-w-[280px] block border border-black mb-2">
+                    </template>
+                    <input type="file" accept="image/*" @change="onFile($event, current())">
+                  </div>
+                  <div>
+                    <p class="form-label">Alt text <span class="font-mono text-gray-400 font-normal">.alt · machine</span></p>
+                    <input type="text" class="w-full" :value="current().alt" @input="current().alt = $event.target.value">
+                  </div>
+                  <div>
+                    <p class="form-label">Title <span class="font-mono text-gray-400 font-normal">.title · machine</span></p>
+                    <input type="text" class="w-full" :value="current().title" @input="current().title = $event.target.value">
+                  </div>
+                  <div>
+                    <p class="form-label">Caption <span class="font-mono text-gray-400 font-normal">.caption · machine</span></p>
+                    <input type="text" class="w-full" :value="current().caption" @input="current().caption = $event.target.value">
+                  </div>
+                </div>
+              </template>
+
+              <p class="text-[0.6875rem] text-gray-400 font-mono m-0 pt-2 border-t border-gray-200" x-text="'id ' + current().id"></p>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="!current() && selectedId !== '$title'">
+          <p class="p-8 text-center text-gray-400 text-sm m-0">Pick a block on the left.</p>
+        </template>
+      </div>
+    </div>
+  </div>
+  {{end}}
+
+  <!-- ═══════════════════════════ VARIANT C — CARDS ═════════════════════════
+       Nothing hidden, nothing hovered. Every block is a card with a visible
+       header of controls; insertion is an explicit divider between cards.
+       Built thumb-first: 44px targets, up/down as the primary reorder.
+  -->
+  {{if eq .Variant "C"}}
+  <div class="max-w-[720px] mx-auto">
+
+    <div class="bg-white border border-black shadow-card mb-3">
+      <div class="flex border-b border-black text-xs overflow-x-auto">
+        <template x-for="l in locales" :key="l">
+          <button type="button" @click="locale = l"
+                  class="px-4 min-h-[44px] border-r border-black uppercase whitespace-nowrap"
+                  :class="locale === l ? 'bg-black text-white font-bold' : 'hover:bg-gray-100'" x-text="l"></button>
+        </template>
+      </div>
+      <div class="p-3">
+        <label class="form-label" for="c-title">Title <span class="font-mono text-gray-400 font-normal">$.title</span></label>
+        <input id="c-title" type="text" class="w-full text-base font-bold" :value="doc.title" @input="doc.title = $event.target.value">
+      </div>
+    </div>
+
+    <template x-for="(block, i) in doc.blocks" :key="block.id">
+      <div>
+        <!-- insert divider -->
+        <div class="relative py-1">
+          <button type="button" @click="insertAt = (insertAt === i ? null : i)"
+                  class="w-full min-h-[32px] border border-dashed border-gray-400 bg-transparent text-gray-500 text-xs hover:bg-white hover:border-black hover:text-black"
+                  :aria-expanded="insertAt === i">＋ Insert here</button>
+          <div x-show="insertAt === i" x-cloak class="mt-1 grid grid-cols-2 sm:grid-cols-4 gap-1">
+            <template x-for="t in types" :key="t.id">
+              <button type="button" @click="addBlock(t.id, i)" class="btn text-xs min-h-[44px]">
+                <span x-text="t.icon + ' ' + t.label"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div class="bg-white border-2 border-black shadow-card"
+             :class="dragId === block.id && 'opacity-30'"
+             @dragover.prevent="dragOver($event, i)" @drop.prevent="drop()">
+
+          <!-- always-visible header -->
+          <div class="flex items-center gap-1 border-b-2 border-black bg-gray-50 px-1">
+            <span draggable="true" @dragstart="dragId = block.id" @dragend="dragId = null; dropAt = null"
+                  class="px-2 py-2 text-gray-400 cursor-grab active:cursor-grabbing select-none" title="Drag to reorder">⠿</span>
+            <select class="text-xs py-1 border-black" :value="block.type" @change="convert(block, $event.target.value)"
+                    aria-label="Block type">
+              <template x-for="t in types" :key="t.id">
+                <option :value="t.id" x-text="t.icon + ' ' + t.label"></option>
+              </template>
+            </select>
+            <template x-if="block.type === 'heading'">
+              <select class="text-xs py-1 border-black" x-model.number="block.level" aria-label="Heading level">
+                <option :value="2">H2</option><option :value="3">H3</option>
+              </select>
+            </template>
+            <div class="ml-auto flex">
+              <button type="button" @click="move(i, i - 1)" :disabled="i === 0"
+                      class="min-w-[44px] min-h-[44px] border-0 disabled:opacity-25" aria-label="Move up">▲</button>
+              <button type="button" @click="move(i, i + 1)" :disabled="i === doc.blocks.length - 1"
+                      class="min-w-[44px] min-h-[44px] border-0 disabled:opacity-25" aria-label="Move down">▼</button>
+              <button type="button" @click="duplicate(block)" class="min-w-[44px] min-h-[44px] border-0" aria-label="Duplicate">⧉</button>
+              <button type="button" @click="removeBlock(block.id)" class="min-w-[44px] min-h-[44px] border-0 text-red-700" aria-label="Delete">✕</button>
+            </div>
+          </div>
+
+          <div class="p-3 space-y-2">
+            <template x-if="block.type === 'rich_text'">
+              <div>
+                <div class="flex flex-wrap gap-0.5 border border-black border-b-0 bg-gray-100 p-1">
+                  <button type="button" @mousedown.prevent="exec('bold')" class="btn text-xs px-2 py-1 font-bold">B</button>
+                  <button type="button" @mousedown.prevent="exec('italic')" class="btn text-xs px-2 py-1 italic">I</button>
+                  <button type="button" @mousedown.prevent="exec('strikeThrough')" class="btn text-xs px-2 py-1 line-through">S</button>
+                  <button type="button" @mousedown.prevent="link()" class="btn text-xs px-2 py-1">🔗</button>
+                  <button type="button" @mousedown.prevent="exec('insertUnorderedList')" class="btn text-xs px-2 py-1">•</button>
+                  <button type="button" @mousedown.prevent="exec('insertOrderedList')" class="btn text-xs px-2 py-1">1.</button>
+                </div>
+                <div contenteditable="true" data-rt :data-block="block.id"
+                     x-init="$el.innerHTML = block.html"
+                     @input="block.html = $el.innerHTML"
+                     @focus="selectedId = block.id"
+                     class="border border-black min-h-[120px] p-2 outline-none focus-visible:shadow-focus"></div>
+              </div>
+            </template>
+
+            <template x-if="block.type === 'heading'">
+              <input type="text" class="w-full text-lg font-bold" :value="block.text"
+                     @input="block.text = $event.target.value" placeholder="Heading">
+            </template>
+
+            <template x-if="block.type === 'quote'">
+              <div class="space-y-2">
+                <textarea class="w-full min-h-[90px] italic" :value="block.text"
+                          @input="block.text = $event.target.value" placeholder="Quote"></textarea>
+                <input type="text" class="w-full text-xs" :value="block.attribution"
+                       @input="block.attribution = $event.target.value" placeholder="— attribution">
+              </div>
+            </template>
+
+            <template x-if="block.type === 'image'">
+              <div class="space-y-2">
+                <template x-if="block.src">
+                  <img :src="block.src" :alt="block.alt" class="max-w-full block border border-black">
+                </template>
+                <label class="btn inline-block min-h-[44px] leading-[2.2]">
+                  <span x-text="block.src ? 'Replace image' : 'Choose image'"></span>
+                  <input type="file" accept="image/*" class="sr-only" @change="onFile($event, block)">
+                </label>
+                <input type="text" class="w-full text-xs" :value="block.alt" @input="block.alt = $event.target.value" placeholder="alt text (required)">
+                <input type="text" class="w-full text-xs" :value="block.title" @input="block.title = $event.target.value" placeholder="title">
+                <input type="text" class="w-full text-xs" :value="block.caption" @input="block.caption = $event.target.value" placeholder="caption">
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div class="py-1" x-data="{ pick: false }">
+      <button type="button" @click="pick = !pick" class="btn w-full min-h-[44px]">＋ Add block at the end</button>
+      <div x-show="pick" x-cloak class="mt-1 grid grid-cols-2 sm:grid-cols-4 gap-1">
+        <template x-for="t in types" :key="t.id">
+          <button type="button" @click="addBlock(t.id, doc.blocks.length); pick = false" class="btn text-xs min-h-[44px]">
+            <span x-text="t.icon + ' ' + t.label"></span>
+          </button>
+        </template>
+      </div>
+    </div>
+  </div>
+  {{end}}
+
+  <!-- ═════════════════ harness: live document state ═════════════════════════ -->
+  <div class="max-w-[1000px] mx-auto mt-6">
+    <button type="button" @click="showJSON = !showJSON" class="btn text-xs">
+      <span x-text="(showJSON ? '▾' : '▸') + ' Document JSON (' + doc.blocks.length + ' blocks)'"></span>
+    </button>
+    <div x-show="showJSON" x-cloak class="mt-2 grid md:grid-cols-2 gap-2">
+      <pre class="bg-[#111] text-[#8f8] text-[0.6875rem] p-3 overflow-auto max-h-[420px] m-0 border border-black" x-text="JSON.stringify(doc, null, 2)"></pre>
+      <div class="bg-white border border-black p-3 text-xs max-h-[420px] overflow-auto">
+        <p class="font-bold m-0 mb-1">Slots in reading order (Extract)</p>
+        <ol class="m-0 pl-4 font-mono text-[0.6875rem] leading-relaxed">
+          <template x-for="s in slots()" :key="s.path">
+            <li><span x-text="s.path"></span> <span class="text-gray-400" x-text="'· ' + s.policy"></span></li>
+          </template>
+        </ol>
+        <p class="font-bold mt-3 mb-1">Action log</p>
+        <ul class="m-0 pl-4 text-[0.6875rem] leading-relaxed">
+          <template x-for="(l, li) in log" :key="li"><li x-text="l"></li></template>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  {{end}}{{/* .Narrow */}}
+</div>
+
+{{if not .Frame}}
+<!-- floating variant switcher -->
+<div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-[60] flex items-stretch bg-[#7c3aed] text-white border-2 border-black shadow-card text-xs">
+  <a href="{{.SelfPath}}?variant={{.PrevVariant}}{{if .Narrow}}&narrow=1{{end}}" class="px-3 flex items-center text-white no-underline hover:bg-[#6d28d9]" aria-label="Previous variant">←</a>
+  <span class="px-3 py-2 border-x-2 border-black font-bold whitespace-nowrap">{{.Variant}} — {{.VariantName}}</span>
+  <a href="{{.SelfPath}}?variant={{.NextVariant}}{{if .Narrow}}&narrow=1{{end}}" class="px-3 flex items-center text-white no-underline hover:bg-[#6d28d9]" aria-label="Next variant">→</a>
+  <a href="{{.SelfPath}}?variant={{.Variant}}{{if not .Narrow}}&narrow=1{{end}}"
+     class="px-3 flex items-center text-white no-underline border-l-2 border-black hover:bg-[#6d28d9]">{{if .Narrow}}🖥 Wide{{else}}📱 Narrow{{end}}</a>
+</div>
+{{end}}
+
+<script>
+(function () {
+  var SWITCH = {{if .Frame}}false{{else}}true{{end}};
+  var PREV = "{{.PrevVariant}}", NEXT = "{{.NextVariant}}", SELF = "{{.SelfPath}}";
+  var NARROW = {{if .Narrow}}"&narrow=1"{{else}}""{{end}};
+
+  if (SWITCH) {
+    document.addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (e.key === 'ArrowLeft')  location.href = SELF + '?variant=' + PREV + NARROW;
+      if (e.key === 'ArrowRight') location.href = SELF + '?variant=' + NEXT + NARROW;
+    });
+  }
+
+  var TYPES = [
+    { id: 'rich_text', label: 'Text',    icon: '¶' },
+    { id: 'heading',   label: 'Heading', icon: 'H' },
+    { id: 'image',     label: 'Image',   icon: '🖼' },
+    { id: 'quote',     label: 'Quote',   icon: '❝' }
+  ];
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  window.blockEditorProto = function (variant) {
+    return {
+      variant: variant,
+      types: TYPES,
+      locales: ['en', 'de', 'fr'],
+      locale: 'en',
+
+      // Document shape per issue #140. In memory only, never saved.
+      doc: {
+        schema: 1,
+        title: 'Why the wetlands still matter',
+        blocks: [
+          { id: uuid(), type: 'rich_text', html: '<p>The council votes in <strong>six weeks</strong>. Until then the draining permit sits unsigned, and the only thing standing between the marsh and the diggers is how many of us say so out loud.</p>' },
+          { id: uuid(), type: 'heading', text: 'What the survey found', level: 2 },
+          { id: uuid(), type: 'rich_text', html: '<p>Three counts since spring, all pointing the same way:</p><ul><li>Bittern territories down from 11 to 4</li><li>Water table 40cm below the ten-year mean</li><li>No <em>Carex</em> regeneration in the eastern beds at all</li></ul>' },
+          { id: uuid(), type: 'quote', text: 'You cannot drain half a wetland. You drain it or you keep it.', attribution: 'Dr. Ilse Brandt, hydrologist' },
+          { id: uuid(), type: 'image', src: '', alt: '', title: '', caption: 'The eastern beds, March.' }
+        ]
+      },
+
+      selectedId: null,
+      dragId: null,
+      dropAt: null,
+      menuFor: null,
+      insertAt: null,
+      outlineOpen: false,
+      showJSON: false,
+      log: [],
+      slash: { open: false, blockId: null, query: '', index: 0, top: 0, left: 0 },
+      sel: { open: false, top: 0, left: 0, hostId: null, host: null },
+
+      boot: function () {
+        if (this.variant === 'B') this.selectedId = this.doc.blocks[0].id;
+        var self = this;
+        document.addEventListener('selectionchange', function () { self.onSelection(); });
+      },
+
+      // ---- model ----------------------------------------------------------
+      note: function (m) { this.log.unshift(m); if (this.log.length > 12) this.log.pop(); },
+      typeOf: function (id) { return TYPES.find(function (t) { return t.id === id; }) || { label: id, icon: '?' }; },
+      byId: function (id) { return this.doc.blocks.find(function (b) { return b.id === id; }); },
+      indexOf: function (id) { return this.doc.blocks.findIndex(function (b) { return b.id === id; }); },
+      current: function () { return this.byId(this.selectedId); },
+      // Single-element keyed list so variant B's editor pane re-creates the
+      // contenteditable when the selection moves to a different rich_text block.
+      richOne: function () {
+        var c = this.current();
+        return (c && c.type === 'rich_text') ? [c] : [];
+      },
+
+      newBlock: function (type) {
+        var id = uuid();
+        if (type === 'heading') return { id: id, type: type, text: '', level: 2 };
+        if (type === 'image')   return { id: id, type: type, src: '', alt: '', title: '', caption: '' };
+        if (type === 'quote')   return { id: id, type: type, text: '', attribution: '' };
+        return { id: id, type: 'rich_text', html: '' };
+      },
+
+      addBlock: function (type, at) {
+        var b = this.newBlock(type);
+        if (at === null || at === undefined || at > this.doc.blocks.length) at = this.doc.blocks.length;
+        this.doc.blocks.splice(at, 0, b);      // order IS array position (#140)
+        this.selectedId = b.id;
+        this.insertAt = null;
+        this.note('insert ' + type + ' at ' + at);
+        var self = this;
+        this.$nextTick(function () { self.focus(b.id); });
+        return b;
+      },
+
+      removeBlock: function (id) {
+        var i = this.indexOf(id);
+        if (i < 0) return;
+        this.doc.blocks.splice(i, 1);
+        this.note('delete ' + this.short(id));
+        if (this.selectedId === id) {
+          var next = this.doc.blocks[Math.max(0, i - 1)];
+          this.selectedId = next ? next.id : null;
+        }
+      },
+
+      duplicate: function (block) {
+        var copy = JSON.parse(JSON.stringify(block));
+        copy.id = uuid();                       // a copy is a new block, new id
+        this.doc.blocks.splice(this.indexOf(block.id) + 1, 0, copy);
+        this.note('duplicate to ' + this.short(copy.id));
+      },
+
+      move: function (from, to) {
+        if (to < 0 || to >= this.doc.blocks.length || from === to) return;
+        var b = this.doc.blocks.splice(from, 1)[0];
+        this.doc.blocks.splice(to, 0, b);       // reorder IS a splice (#140)
+        this.note('move ' + from + ' to ' + to);
+      },
+
+      // Type conversion keeps the id, so a translation stays linked to its block.
+      convert: function (block, type) {
+        if (!block || block.type === type) return;
+        var text = this.plainOf(block);
+        var fresh = this.newBlock(type);
+        fresh.id = block.id;
+        if (type === 'rich_text') fresh.html = text ? '<p>' + text + '</p>' : '';
+        else if (type === 'image') fresh.alt = text;
+        else fresh.text = text;
+        this.doc.blocks.splice(this.indexOf(block.id), 1, fresh);
+        this.note('convert ' + block.type + ' to ' + type);
+      },
+
+      plainOf: function (b) {
+        if (b.type === 'rich_text') { var d = document.createElement('div'); d.innerHTML = b.html; return d.textContent.trim(); }
+        if (b.type === 'image') return b.caption || b.alt || '';
+        return b.text || '';
+      },
+      preview: function (b) { return this.plainOf(b).slice(0, 34); },
+      short: function (id) { return id.slice(0, 8); },
+
+      // Extract() in reading order: envelope title, then blocks, declared field
+      // order per type. Mirrors #140 so the panel shows the real slot list.
+      slots: function () {
+        var out = [{ path: '$.title', policy: 'machine' }];
+        this.doc.blocks.forEach(function (b) {
+          var p = b.id.slice(0, 8);
+          if (b.type === 'rich_text') out.push({ path: p + '.html', policy: 'machine' });
+          if (b.type === 'heading')   out.push({ path: p + '.text', policy: 'machine' });
+          if (b.type === 'quote') {
+            out.push({ path: p + '.text', policy: 'machine' });
+            out.push({ path: p + '.attribution', policy: 'machine' });
+          }
+          if (b.type === 'image') {
+            out.push({ path: p + '.src', policy: 'manual' });
+            out.push({ path: p + '.alt', policy: 'machine' });
+            out.push({ path: p + '.title', policy: 'machine' });
+            out.push({ path: p + '.caption', policy: 'machine' });
+          }
+        });
+        return out;
+      },
+
+      // ---- dragging -------------------------------------------------------
+      dragOver: function (e, i) {
+        if (!this.dragId) return;
+        var r = e.currentTarget.getBoundingClientRect();
+        this.dropAt = (e.clientY < r.top + r.height / 2) ? i : i + 1;
+      },
+      drop: function () {
+        if (!this.dragId || this.dropAt === null) return;
+        var from = this.indexOf(this.dragId), to = this.dropAt;
+        if (to > from) to--;
+        this.move(from, to);
+        this.dragId = null; this.dropAt = null;
+      },
+
+      // ---- rich text ------------------------------------------------------
+      focus: function (id) {
+        var el = document.querySelector('[data-block="' + id + '"]');
+        if (el && el.focus) el.focus();
+      },
+
+      onSelection: function () {
+        if (this.variant !== 'A') return;
+        var s = document.getSelection();
+        if (!s || s.isCollapsed || s.rangeCount === 0) { this.sel.open = false; return; }
+        var n = s.anchorNode;
+        var el = n && (n.nodeType === 1 ? n : n.parentElement);
+        var host = el && el.closest && el.closest('[data-rt]');
+        if (!host) { this.sel.open = false; return; }
+        var r = s.getRangeAt(0).getBoundingClientRect();
+        if (!r.width && !r.height) { this.sel.open = false; return; }
+        this.sel = {
+          open: true,
+          top: r.top + window.scrollY - 40,
+          left: r.left + window.scrollX + r.width / 2,
+          hostId: host.getAttribute('data-block'),
+          host: host
+        };
+      },
+
+      exec: function (cmd) {
+        document.execCommand(cmd, false, null);
+        this.syncRich();
+      },
+      link: function () {
+        var url = window.prompt('Link URL', 'https://');
+        if (!url) return;
+        document.execCommand('createLink', false, url);
+        this.syncRich();
+      },
+      syncRich: function () {
+        var host = this.sel.host;
+        if (!host) {
+          var s = document.getSelection();
+          var n = s && s.anchorNode;
+          var el = n && (n.nodeType === 1 ? n : n.parentElement);
+          host = el && el.closest && el.closest('[data-rt]');
+        }
+        if (!host) return;
+        var b = this.byId(host.getAttribute('data-block'));
+        if (b) b.html = host.innerHTML;
+      },
+
+      // ---- slash menu (variant A) -----------------------------------------
+      slashHits: function () {
+        var q = this.slash.query.toLowerCase();
+        return TYPES.filter(function (t) { return !q || t.label.toLowerCase().indexOf(q) === 0; });
+      },
+      slashInput: function (el) {
+        if (!this.slash.open) return;
+        var t = el.textContent;
+        var at = t.lastIndexOf('/');
+        if (at < 0) { this.slash.open = false; return; }
+        this.slash.query = t.slice(at + 1);
+        this.slash.index = 0;
+      },
+      richKeys: function (e, el, block, i) {
+        if (this.slash.open) {
+          var hits = this.slashHits();
+          if (e.key === 'Escape') { this.slash.open = false; e.preventDefault(); return; }
+          if (e.key === 'ArrowDown') { this.slash.index = (this.slash.index + 1) % Math.max(1, hits.length); e.preventDefault(); return; }
+          if (e.key === 'ArrowUp') { this.slash.index = (this.slash.index - 1 + hits.length) % Math.max(1, hits.length); e.preventDefault(); return; }
+          if (e.key === 'Enter') { e.preventDefault(); if (hits[this.slash.index]) this.slashPick(hits[this.slash.index].id); return; }
+        }
+        if (e.key === '/' && el.textContent.trim() === '') {
+          var r = el.getBoundingClientRect();
+          this.slash = { open: true, blockId: block.id, query: '', index: 0, top: r.bottom + window.scrollY + 4, left: r.left + window.scrollX };
+          return;
+        }
+        if (e.altKey && e.key === 'ArrowUp')   { e.preventDefault(); this.move(i, i - 1); return; }
+        if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); this.move(i, i + 1); return; }
+        if (e.key === 'Backspace' && el.textContent === '' && this.doc.blocks.length > 1) {
+          e.preventDefault();
+          this.removeBlock(block.id);
+          var prev = this.doc.blocks[Math.max(0, i - 1)];
+          var self = this;
+          if (prev) this.$nextTick(function () { self.focus(prev.id); });
+        }
+      },
+      slashPick: function (type) {
+        var i = this.indexOf(this.slash.blockId);
+        var host = this.byId(this.slash.blockId);
+        this.slash.open = false;
+        // The empty "/" block is consumed by the block it summoned.
+        if (host && this.plainOf(host).replace(/^\//, '').trim() === '') {
+          this.doc.blocks.splice(i, 1);
+          var el = document.querySelector('[data-block="' + host.id + '"]');
+          if (el) el.innerHTML = '';
+          this.addBlock(type, i);
+        } else {
+          this.addBlock(type, i + 1);
+        }
+      },
+
+      plainKeys: function (e, block, i) {
+        if (e.altKey && e.key === 'ArrowUp')   { e.preventDefault(); this.move(i, i - 1); }
+        if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); this.move(i, i + 1); }
+        if (e.key === 'Enter') { e.preventDefault(); this.addBlock('rich_text', i + 1); }
+      },
+
+      // ---- images (in-memory data URLs, no upload) -------------------------
+      onFile: function (e, block) {
+        var f = e.target.files && e.target.files[0];
+        if (f) this.readFile(f, block);
+      },
+      onDrop: function (e, block) {
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) this.readFile(f, block);
+      },
+      readFile: function (f, block) {
+        var self = this, r = new FileReader();
+        r.onload = function () { block.src = r.result; self.note('image set (' + Math.round(f.size / 1024) + 'kB, in memory)'); };
+        r.readAsDataURL(f);
+      }
+    };
+  };
+})();
+</script>
+{{end}}
