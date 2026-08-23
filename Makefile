@@ -50,6 +50,17 @@ proto: css ## PROTOTYPE (issue #144): run the server in dev mode with the block-
 	@echo ""
 	APP_ENV=development ADDR=$(ADDR) DB_PATH=$(DB_PATH) go run $(PKG)
 
+.PHONY: proto-translations
+proto-translations: css ## PROTOTYPE (issue #148): translation review UX, variants A / B / C
+	@echo ""
+	@echo "  Translation review prototype — issue #148. Variants A / B / C:"
+	@echo "    http://localhost$(ADDR)/admin/translations?variant=A"
+	@echo ""
+	@echo "  Log in first at http://localhost$(ADDR)/admin/login — 'make admin' creates a local one."
+	@echo "  Bottom bar cycles variants; arrow keys work too. All data is fake."
+	@echo ""
+	APP_ENV=development ADDR=$(ADDR) DB_PATH=$(DB_PATH) go run $(PKG)
+
 .PHONY: watch
 watch: ## Watch src/app.css + templates and regenerate CSS on change (run in its own terminal)
 	npm run watch:css

@@ -1,0 +1,1079 @@
+{{define "page_title"}}PROTOTYPE — translation review {{.Variant}}{{end}}
+{{define "content"}}
+{{/*
+  ============================================================================
+  THROWAWAY PROTOTYPE — issue #148 "Translation review UX".
+
+  Three answers to "where does translation review live?", on one throwaway
+  route (/admin/translations), switchable via ?variant=A|B|C. Dev-mode only.
+
+    A — Queue     work arrives at you. A worklist of (entity, locale) items
+                  sorted by urgency. Review is a stacked read-through of the
+                  document, approve at the end. The editor stays source-only.
+    B — Matrix    you survey the estate. An entity x locale grid; a cell is
+                  the unit. Drill-in is a locked side-by-side compare, with a
+                  locale tab strip so you never go back to the grid.
+    C — In place  there is no review surface. The block editor (#144's Flow)
+                  gains a real locale strip; Publish becomes Approve. Coverage
+                  is locale pills on the existing /admin/articles list.
+
+  A and B answer #144's inherited question "are translations edited in the
+  block editor?" with NO. C answers YES. That is the fork this ticket settles.
+
+  No persistence: everything is in memory, seeded in the script below. The
+  model follows #146 (stage axis, per-slot provenance, derived staleness) and
+  #142 (a Text Slot is {Path, Text, Policy}).
+  ============================================================================
+*/}}
+
+<div class="admin-main" x-data="translationProto('{{.Variant}}')">
+
+  {{if not .Frame}}
+  <div class="bg-accent border-2 border-black shadow-card px-4 py-2 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <span class="font-black uppercase tracking-wider text-xs">Prototype</span>
+    <span class="text-xs">Issue #148 — translation review UX. All data is fake; nothing saves.</span>
+    <span class="text-xs ml-auto text-neutral-700">Block editor prototype (#144): <a href="/admin/articles/new?variant=A" class="underline">Flow</a></span>
+  </div>
+  {{end}}
+
+  {{if .Narrow}}
+  {{/* Mobile rig: a real 390px viewport, so Tailwind's own breakpoints fire. */}}
+  <div class="flex justify-center py-4">
+    <iframe src="{{.SelfPath}}?variant={{.Variant}}&frame=1"
+            title="Mobile preview"
+            class="w-[390px] h-[760px] bg-white border-y-2 border-black"></iframe>
+  </div>
+  {{else}}
+
+  {{/* ══════════════════════════════════════════════════════════════════════
+       VARIANT A — QUEUE
+       Work arrives at you. The landing screen is one ordered worklist, not a
+       grid: each row is a job with a reason line saying why it is urgent.
+       Coverage is demoted to a tab, because "which cells are green" is not
+       what a reviewer opens the screen to find out.
+       Review is a stacked read-through: source above, translation below, one
+       card per slot, scrolled top to bottom like reading the article.
+       ══════════════════════════════════════════════════════════════════ */}}
+  {{if eq .Variant "A"}}
+
+  <template x-if="!open">
+  <div class="max-w-[860px]">
+
+    <div class="flex items-baseline gap-3 mb-1">
+      <h1 class="admin-page-title mb-0">Translations</h1>
+      <span class="text-xs text-gray-500" x-text="queue().length + ' need you · ' + docs.length + ' documents · ' + locales.length + ' locales'"></span>
+    </div>
+
+    <div class="flex border-b-2 border-black mb-4 text-xs">
+      <template x-for="t in ['Queue','Coverage','Locales']" :key="t">
+        <button type="button" @click="tab = t"
+                class="px-3 py-1.5 border border-b-0 border-black -mb-0.5 mr-1"
+                :class="tab === t ? 'bg-black text-white font-bold' : 'bg-white hover:bg-gray-100'"
+                x-text="t + (t === 'Queue' ? ' (' + queue().length + ')' : '')"></button>
+      </template>
+    </div>
+
+    {{/* ---- the worklist ---- */}}
+    <div x-show="tab === 'Queue'">
+      <div class="flex flex-wrap gap-1 mb-3">
+        <template x-for="f in ['All','Stale','Unreviewed','Blocked','Failed']" :key="f">
+          <button type="button" @click="filter = f"
+                  class="text-[0.6875rem] uppercase tracking-wider font-bold px-2 py-1 border border-black"
+                  :class="filter === f ? 'bg-accent' : 'bg-white hover:bg-gray-100'"
+                  x-text="f"></button>
+        </template>
+      </div>
+
+      <ul class="list-none m-0 p-0 flex flex-col gap-2">
+        <template x-for="it in queue()" :key="it.doc.id + it.loc">
+          <li class="bg-white border border-black shadow-card">
+            <button type="button" @click="openDoc(it.doc.id, it.loc)"
+                    class="w-full text-left bg-transparent border-0 p-0 cursor-pointer block hover:bg-[#fefce8] focus-visible:outline-none focus-visible:shadow-focus">
+              <div class="flex items-start gap-3 px-4 py-3">
+                <span class="mt-0.5 shrink-0 w-9 text-center border border-black text-[0.6875rem] font-black uppercase py-0.5"
+                      :class="chipClass(it.st.state)" x-text="it.loc"></span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-baseline gap-2 flex-wrap">
+                    <span class="font-bold text-sm" x-text="it.doc.title"></span>
+                    <span class="text-[0.6875rem] uppercase tracking-wider text-gray-500" x-text="it.doc.kind"></span>
+                  </div>
+                  {{/* The reason line is the whole point of a queue: it says why
+                       this is above the next one, so the order is legible. */}}
+                  <p class="m-0 mt-0.5 text-xs" :class="it.urgent ? 'text-[#991b1b] font-semibold' : 'text-gray-600'"
+                     x-text="it.reason"></p>
+                </div>
+                <span class="shrink-0 text-xs text-gray-400 self-center" x-text="it.age"></span>
+              </div>
+            </button>
+          </li>
+        </template>
+      </ul>
+
+      <p x-show="queue().length === 0" class="text-gray-500 text-sm">Nothing waiting.</p>
+    </div>
+
+    {{/* ---- coverage, demoted to a tab ---- */}}
+    <div x-show="tab === 'Coverage'" x-cloak>
+      <div class="sig-table-wrap">
+        <table class="sig-table">
+          <thead><tr><th>Document</th>
+            <template x-for="l in locales" :key="l.code"><th class="uppercase" x-text="l.code"></th></template>
+          </tr></thead>
+          <tbody>
+            <template x-for="d in docs" :key="d.id">
+              <tr>
+                <td><span x-text="d.title"></span></td>
+                <template x-for="l in locales" :key="l.code">
+                  <td><span class="badge" :class="chipClass(d.locales[l.code].state)" x-text="label(d.locales[l.code])"></span></td>
+                </template>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {{/* ---- locales tab: where backfill lives in this variant ---- */}}
+    <div x-show="tab === 'Locales'" x-cloak class="max-w-[620px]">
+      <template x-for="l in locales" :key="l.code">
+        <div class="bg-white border border-black shadow-card p-4 mb-2">
+          <div class="flex items-baseline gap-2">
+            <span class="font-bold text-sm" x-text="l.name"></span>
+            <span class="text-xs text-gray-500 uppercase" x-text="l.code"></span>
+            <span class="ml-auto text-xs" x-text="coverage(l.code) + ' of ' + docs.length + ' translated'"></span>
+          </div>
+          <template x-if="coverage(l.code) < docs.length">
+            <div class="mt-2 pt-2 border-t border-gray-200">
+              <p class="m-0 mb-2 text-xs text-gray-600">
+                Jobs enqueue on Publish, so anything published before
+                <span x-text="l.name"></span> was added never got one.
+              </p>
+              <button type="button" @click="backfill(l.code)" class="btn text-xs">
+                Translate the missing <span x-text="(docs.length - coverage(l.code))"></span> into <span x-text="l.name"></span>
+              </button>
+              <span class="text-[0.6875rem] text-gray-500 ml-2" x-text="estimate(docs.length - coverage(l.code))"></span>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+  </template>
+
+  {{/* ---- A's review screen: stacked read-through ---- */}}
+  <template x-if="open">
+  <div class="max-w-[860px]">
+    <button type="button" @click="close()" class="text-xs underline bg-transparent border-0 p-0 mb-3 cursor-pointer">← Queue</button>
+
+    <div class="flex items-baseline gap-2 flex-wrap mb-1">
+      <h1 class="admin-page-title mb-0" x-text="open.doc.title"></h1>
+      <span class="badge" :class="chipClass(open.st.state)" x-text="open.loc.toUpperCase() + ' · ' + label(open.st)"></span>
+    </div>
+    <p class="text-xs text-gray-600 mb-4">
+      Source is <span class="font-bold uppercase" x-text="open.doc.source"></span>.
+      <span x-text="staleCount() + ' of ' + slots.length + ' slots stale'"></span>.
+      <button type="button" @click="retranslateAll()" class="underline bg-transparent border-0 p-0 cursor-pointer">Re-translate the stale ones</button>
+    </p>
+
+    {{/* One card per slot, read top to bottom like the article itself. */}}
+    <div class="flex flex-col gap-2 pb-24">
+      <template x-for="s in slots" :key="s.path">
+        <div class="bg-white border border-black" :class="s.stale && 'border-l-4 border-l-[#d97706]'">
+
+          <div class="flex items-center gap-2 px-3 py-1.5 border-b border-gray-200 bg-gray-100">
+            <span class="font-mono text-[0.6875rem] text-gray-500" x-text="s.path"></span>
+            <span class="text-[0.625rem] uppercase tracking-wider border border-current px-1"
+                  :class="s.policy === 'manual' ? 'text-[#6b21a8]' : 'text-gray-400'" x-text="s.policy"></span>
+            <span x-show="s.stale" class="text-[0.6875rem] font-bold text-[#92400e]">⚡ source changed</span>
+            <span class="ml-auto flex items-center gap-1.5 text-[0.6875rem]" :title="provTitle(s)">
+              <span class="w-2 h-2 rounded-full border border-black" :class="provDot(s)"></span>
+              <span x-text="provLabel(s)"></span>
+            </span>
+            <button type="button" x-show="s.policy === 'machine'" @click="retranslate(s)"
+                    class="text-[0.6875rem] border border-black bg-white px-1.5 py-0.5 cursor-pointer hover:bg-gray-100"
+                    title="Re-translate just this slot">↻</button>
+          </div>
+
+          {{/* source, muted, always above */}}
+          <div class="px-3 py-2 text-xs text-gray-500 border-b border-dashed border-gray-300">
+            <span class="uppercase tracking-wider text-[0.625rem] font-bold mr-2" x-text="open.doc.source"></span>
+            <span x-html="s.src"></span>
+          </div>
+
+          {{/* the reconcile case, inline exactly where it happens */}}
+          <template x-if="s.conflict">
+            <div class="px-3 py-2 bg-[#fffbeb]">
+              <p class="m-0 mb-2 text-xs font-bold text-[#92400e]">
+                You edited this by hand. The machine has a new proposal — pick one, nothing is discarded silently.
+              </p>
+              <label class="flex gap-2 items-start p-2 border cursor-pointer mb-1"
+                     :class="s.choice === 'mine' ? 'border-black bg-white shadow-card-sm' : 'border-gray-300 bg-white/60'">
+                <input type="radio" :name="'rc-' + s.path" value="mine" x-model="s.choice" class="mt-0.5">
+                <span class="min-w-0">
+                  <span class="block text-[0.625rem] uppercase tracking-wider font-bold text-gray-500">Live now — yours</span>
+                  <span class="block text-sm" x-html="s.live"></span>
+                </span>
+              </label>
+              <label class="flex gap-2 items-start p-2 border cursor-pointer"
+                     :class="s.choice === 'machine' ? 'border-black bg-white shadow-card-sm' : 'border-gray-300 bg-white/60'">
+                <input type="radio" :name="'rc-' + s.path" value="machine" x-model="s.choice" class="mt-0.5">
+                <span class="min-w-0">
+                  <span class="block text-[0.625rem] uppercase tracking-wider font-bold text-[#7c3aed]">Machine proposal</span>
+                  <span class="block text-sm" x-html="s.proposal"></span>
+                </span>
+              </label>
+              <p x-show="!s.choice" class="m-0 mt-2 text-[0.6875rem] text-[#991b1b] font-semibold">Approval is blocked until you choose.</p>
+            </div>
+          </template>
+
+          {{/* the manual slot */}}
+          <template x-if="s.policy === 'manual'">
+            <div class="px-3 py-3">
+              <template x-if="!s.tgt">
+                <div class="border-2 border-dashed border-[#6b21a8] p-3 text-center">
+                  <p class="m-0 text-xs text-[#6b21a8] font-bold">No German image set — the English one is being used.</p>
+                  <p class="m-0 mt-0.5 mb-2 text-[0.6875rem] text-gray-500">A manual slot is never machine-written. Leaving it inherits from source.</p>
+                  <button type="button" @click="setManual(s)" class="btn text-xs">Upload a German image</button>
+                </div>
+              </template>
+              <template x-if="s.tgt">
+                <p class="m-0 text-xs">Per-locale image set: <span class="font-mono" x-text="s.tgt"></span>
+                  <button type="button" @click="s.tgt = ''; note('cleared ' + s.path)" class="underline ml-2 bg-transparent border-0 p-0 cursor-pointer text-[0.6875rem]">clear</button></p>
+              </template>
+            </div>
+          </template>
+
+          {{/* the ordinary editable translation */}}
+          <template x-if="s.policy === 'machine' && !s.conflict">
+            <div contenteditable="true"
+                 x-init="$el.innerHTML = s.tgt"
+                 @input="s.tgt = $el.innerHTML; markHuman(s)"
+                 class="px-3 py-2 text-sm outline-none focus-visible:bg-[#fefce8]"></div>
+          </template>
+        </div>
+      </template>
+    </div>
+
+    {{/* sticky approve bar — one act, for the whole document */}}
+    <div class="fixed bottom-0 inset-x-0 bg-white border-t-2 border-black px-6 py-3 flex items-center gap-3 z-50">
+      <div class="text-xs flex-1 min-w-0">
+        <span x-show="blockers().length === 0">Publishes <span x-text="slots.length"></span> slots as the German copy.</span>
+        <span x-show="blockers().length > 0" class="text-[#991b1b] font-semibold" x-text="'Blocked: ' + blockers().join('; ')"></span>
+      </div>
+      <button type="button" @click="approve()" :disabled="blockers().length > 0"
+              :class="blockers().length > 0 ? 'btn-disabled' : 'btn-primary'">
+        Approve &amp; publish <span x-text="open.loc.toUpperCase()"></span>
+      </button>
+    </div>
+  </div>
+  </template>
+  {{end}}
+
+  {{/* ══════════════════════════════════════════════════════════════════════
+       VARIANT B — MATRIX
+       You survey the estate. The grid is the home screen: rows are documents,
+       columns are locales, the cell is the unit of work. Bulk operations hang
+       off the column header, which is where backfill naturally belongs.
+       Drill-in is a locked side-by-side: source left, target right, aligned
+       row for row, with a locale tab strip so a reviewer walks de then fr
+       without returning to the grid.
+       ══════════════════════════════════════════════════════════════════ */}}
+  {{if eq .Variant "B"}}
+
+  <template x-if="!open">
+  <div>
+    <h1 class="admin-page-title">Translation coverage</h1>
+
+    <div class="flex flex-wrap gap-2 mb-4">
+      <template x-for="l in locales" :key="l.code">
+        <div class="bg-white border border-black px-3 py-2 min-w-[130px]">
+          <div class="flex items-baseline gap-1.5">
+            <span class="font-black text-sm uppercase" x-text="l.code"></span>
+            <span class="text-[0.6875rem] text-gray-500" x-text="l.name"></span>
+          </div>
+          <div class="h-1.5 bg-gray-200 mt-1.5 mb-1">
+            <div class="h-full bg-black" :style="'width:' + Math.round(coverage(l.code) / docs.length * 100) + '%'"></div>
+          </div>
+          <span class="text-[0.6875rem] text-gray-600" x-text="coverage(l.code) + '/' + docs.length + ' live'"></span>
+        </div>
+      </template>
+    </div>
+
+    <div class="sig-table-wrap">
+      <table class="sig-table">
+        <thead>
+          <tr>
+            <th class="!w-auto">Document</th>
+            <template x-for="l in locales" :key="l.code">
+              <th class="relative">
+                <div class="flex items-center gap-1">
+                  <span class="uppercase" x-text="l.code"></span>
+                  {{/* bulk column menu — backfill lives here */}}
+                  <button type="button" @click="colMenu = (colMenu === l.code ? null : l.code)"
+                          class="bg-transparent border-0 cursor-pointer p-0 leading-none text-gray-500 hover:text-black"
+                          :aria-expanded="colMenu === l.code" :aria-label="'Bulk actions for ' + l.name">⋯</button>
+                </div>
+                <div x-show="colMenu === l.code" x-cloak @click.outside="colMenu = null"
+                     class="absolute right-0 top-full mt-1 z-40 bg-white border border-black shadow-card p-2 w-[260px] text-left normal-case tracking-normal font-normal">
+                  <p class="m-0 mb-1 text-xs font-bold" x-text="l.name"></p>
+                  <p class="m-0 mb-2 text-[0.6875rem] text-gray-600 leading-snug">
+                    <span x-text="docs.length - coverage(l.code)"></span> documents have no
+                    <span x-text="l.name"></span> copy. Jobs only enqueue on Publish, so anything
+                    published before this locale existed never got one.
+                  </p>
+                  <button type="button" @click="backfill(l.code); colMenu = null"
+                          class="btn text-xs w-full mb-1"
+                          :class="docs.length - coverage(l.code) === 0 && 'btn-disabled'">
+                    Translate all missing
+                  </button>
+                  <p class="m-0 text-[0.6875rem] text-gray-500" x-text="estimate(docs.length - coverage(l.code))"></p>
+                </div>
+              </th>
+            </template>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="d in docs" :key="d.id">
+            <tr>
+              <td>
+                <span class="font-semibold" x-text="d.title"></span>
+                <span class="block text-[0.6875rem] uppercase tracking-wider text-gray-500">
+                  <span x-text="d.kind"></span> · source <span class="font-bold" x-text="d.source"></span>
+                </span>
+              </td>
+              <template x-for="l in locales" :key="l.code">
+                <td class="!p-0">
+                  <button type="button"
+                          @click="d.locales[l.code].state !== 'source' && openDoc(d.id, l.code)"
+                          class="w-full h-full text-left bg-transparent border-0 px-2 py-1.5 flex flex-col gap-0.5"
+                          :class="d.locales[l.code].state === 'source' ? 'cursor-default' : 'cursor-pointer hover:bg-[#fefce8]'">
+                    <span class="badge" :class="chipClass(d.locales[l.code].state)" x-text="label(d.locales[l.code])"></span>
+                    <span x-show="d.locales[l.code].bar" class="flex gap-px" x-cloak>
+                      <template x-for="n in 8" :key="n">
+                        <span class="w-1.5 h-1.5 border border-gray-400"
+                              :class="n <= (d.locales[l.code].done || 0) ? 'bg-black border-black' : 'bg-white'"></span>
+                      </template>
+                    </span>
+                  </button>
+                </td>
+              </template>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-[0.6875rem] text-gray-500 mt-2">Each cell is one <span class="font-mono">(entity, locale)</span> row in <span class="font-mono">content_documents</span>. Click one to review it.</p>
+  </div>
+  </template>
+
+  {{/* ---- B's review screen: locked side-by-side ---- */}}
+  <template x-if="open">
+  <div>
+    <button type="button" @click="close()" class="text-xs underline bg-transparent border-0 p-0 mb-3 cursor-pointer">← Coverage</button>
+
+    <div class="bg-white border border-black shadow-card mb-3">
+      <div class="flex items-center gap-3 px-4 py-2 border-b border-black flex-wrap">
+        <span class="font-bold text-sm" x-text="open.doc.title"></span>
+        {{/* locale tabs: walk de then fr without going back to the grid */}}
+        <div class="flex border border-black text-xs ml-auto" role="group" aria-label="Locale">
+          <template x-for="l in locales" :key="l.code">
+            <button type="button" @click="l.code !== open.doc.source && openDoc(open.doc.id, l.code)"
+                    class="px-2.5 py-1 border-r border-black last:border-r-0 uppercase"
+                    :class="l.code === open.loc ? 'bg-black text-white font-bold'
+                            : (l.code === open.doc.source ? 'bg-gray-200 text-gray-500 cursor-default' : 'hover:bg-gray-100')"
+                    x-text="l.code + (l.code === open.doc.source ? ' (src)' : '')"></button>
+          </template>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 px-4 py-2 text-xs flex-wrap">
+        <span class="badge" :class="chipClass(open.st.state)" x-text="label(open.st)"></span>
+        <span x-text="staleCount() + ' of ' + slots.length + ' slots stale'"></span>
+        <button type="button" @click="retranslateAll()" class="btn text-xs">↻ Re-translate stale</button>
+        <div class="ml-auto flex items-center gap-2">
+          <span x-show="blockers().length > 0" class="text-[#991b1b] font-semibold" x-text="blockers().join('; ')"></span>
+          <button type="button" @click="approve()" :disabled="blockers().length > 0"
+                  :class="blockers().length > 0 ? 'btn-disabled' : 'btn-primary'">
+            Approve &amp; publish <span x-text="open.loc.toUpperCase()"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    {{/* column headers, sticky so the two panes never lose their labels */}}
+    <div class="grid grid-cols-[1fr_2.5rem_1fr] gap-0 sticky top-0 z-30">
+      <div class="bg-[#111] text-white text-[0.6875rem] uppercase tracking-wider font-bold px-3 py-1.5 border border-black">
+        Source — <span x-text="open.doc.source"></span> (published)
+      </div>
+      <div class="bg-[#111] border-y border-black"></div>
+      <div class="bg-[#7c3aed] text-white text-[0.6875rem] uppercase tracking-wider font-bold px-3 py-1.5 border border-black">
+        <span x-text="open.loc"></span> — working copy
+      </div>
+    </div>
+
+    <template x-for="s in slots" :key="s.path">
+      <div class="grid grid-cols-[1fr_2.5rem_1fr] items-stretch border-x border-b border-black bg-white"
+           :class="s.stale && 'bg-[#fffbeb]'">
+
+        <div class="px-3 py-2 text-sm border-r border-gray-200 min-w-0">
+          <span class="block font-mono text-[0.625rem] text-gray-400 mb-0.5" x-text="s.path"></span>
+          <span x-html="s.src" class="text-gray-700"></span>
+        </div>
+
+        {{/* the gutter carries per-slot state, so neither pane is cluttered */}}
+        <div class="flex flex-col items-center justify-start gap-1 py-2 bg-gray-100 border-r border-gray-200">
+          <span class="w-2.5 h-2.5 rounded-full border border-black" :class="provDot(s)" :title="provTitle(s)"></span>
+          <span x-show="s.stale" class="text-xs leading-none" title="Source changed since this was written">⚡</span>
+          <span x-show="s.policy === 'manual'" class="text-[0.5625rem] font-black text-[#6b21a8] leading-none" title="Manual slot: never machine-written">MAN</span>
+          <button type="button" x-show="s.policy === 'machine'" @click="retranslate(s)"
+                  class="bg-transparent border-0 cursor-pointer p-0 text-xs text-gray-500 hover:text-black"
+                  title="Re-translate this slot">↻</button>
+        </div>
+
+        <div class="min-w-0">
+          {{/* reconcile: the right pane splits, so source|live|proposal really
+               is three columns for the one row that needs it */}}
+          <template x-if="s.conflict">
+            <div class="p-2">
+              <p class="m-0 mb-1.5 text-[0.6875rem] font-bold text-[#92400e] uppercase tracking-wider">Human edit vs new proposal</p>
+              <label class="block p-2 border mb-1 cursor-pointer"
+                     :class="s.choice === 'mine' ? 'border-black bg-white shadow-card-sm' : 'border-gray-300'">
+                <span class="flex items-center gap-1.5">
+                  <input type="radio" :name="'rcb-' + s.path" value="mine" x-model="s.choice">
+                  <span class="text-[0.625rem] uppercase tracking-wider font-bold text-gray-500">Live now — yours</span>
+                </span>
+                <span class="block text-sm mt-1" x-html="s.live"></span>
+              </label>
+              <label class="block p-2 border cursor-pointer"
+                     :class="s.choice === 'machine' ? 'border-black bg-white shadow-card-sm' : 'border-gray-300'">
+                <span class="flex items-center gap-1.5">
+                  <input type="radio" :name="'rcb-' + s.path" value="machine" x-model="s.choice">
+                  <span class="text-[0.625rem] uppercase tracking-wider font-bold text-[#7c3aed]">Machine proposal</span>
+                </span>
+                <span class="block text-sm mt-1" x-html="s.proposal"></span>
+              </label>
+            </div>
+          </template>
+
+          <template x-if="s.policy === 'manual'">
+            <div class="p-2">
+              <template x-if="!s.tgt">
+                <div class="border-2 border-dashed border-[#6b21a8] p-2 text-center">
+                  <p class="m-0 text-[0.6875rem] text-[#6b21a8] font-bold">Inheriting the source image</p>
+                  <button type="button" @click="setManual(s)" class="btn text-xs mt-1">Set a per-locale image</button>
+                </div>
+              </template>
+              <template x-if="s.tgt">
+                <p class="m-0 text-xs font-mono px-1" x-text="s.tgt"></p>
+              </template>
+            </div>
+          </template>
+
+          <template x-if="s.policy === 'machine' && !s.conflict">
+            <div contenteditable="true" x-init="$el.innerHTML = s.tgt"
+                 @input="s.tgt = $el.innerHTML; markHuman(s)"
+                 class="px-3 py-2 text-sm outline-none h-full focus-visible:bg-[#fefce8]"></div>
+          </template>
+        </div>
+      </div>
+    </template>
+  </div>
+  </template>
+  {{end}}
+
+  {{/* ══════════════════════════════════════════════════════════════════════
+       VARIANT C — IN PLACE
+       There is no review surface. Translation is an aspect of the document you
+       are already editing: #144's Flow gains a real locale strip, Publish
+       becomes Approve, and every block carries a provenance rail. Coverage is
+       locale pills on the existing /admin/articles list.
+       This is the variant that answers #144's inherited question with YES, and
+       it is the one that costs Flow its invisible chrome.
+       ══════════════════════════════════════════════════════════════════ */}}
+  {{if eq .Variant "C"}}
+
+  <template x-if="!open">
+  <div class="max-w-[860px]">
+    <h1 class="admin-page-title">Articles</h1>
+    <p class="mb-3"><span class="btn-primary">New article</span></p>
+
+    {{/* the only new thing on the list screen: a nudge strip and locale pills */}}
+    <div class="bg-white border-l-4 border-l-[#7c3aed] border border-black px-3 py-2 mb-3 text-xs flex items-center gap-2 flex-wrap">
+      <span class="font-bold" x-text="queue().length + ' documents need a translation review'"></span>
+      <span class="text-gray-600">— open one and switch locale.</span>
+      <a href="/admin/settings" class="underline ml-auto">Locales &amp; fallback →</a>
+    </div>
+
+    <div class="sig-table-wrap">
+      <table class="sig-table">
+        <thead><tr><th>Title</th><th>Status</th><th>Locales</th><th>Created</th><th>Actions</th></tr></thead>
+        <tbody>
+          <template x-for="d in docs" :key="d.id">
+            <tr>
+              <td x-text="d.title"></td>
+              <td><span class="badge badge-confirmed">published</span></td>
+              <td>
+                <span class="flex gap-1">
+                  <template x-for="l in locales" :key="l.code">
+                    <button type="button"
+                            @click="d.locales[l.code].state !== 'source' && openDoc(d.id, l.code)"
+                            class="text-[0.625rem] font-black uppercase px-1 py-0.5 border cursor-pointer"
+                            :class="pillClass(d.locales[l.code].state)"
+                            :title="l.name + ' — ' + label(d.locales[l.code])"
+                            x-text="l.code"></button>
+                  </template>
+                </span>
+              </td>
+              <td class="text-gray-500">2026-08-11</td>
+              <td><button type="button" @click="openDoc(d.id, d.source)" class="bg-transparent border-0 p-0 underline cursor-pointer text-[#1d4ed8] font-semibold">Edit</button></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-3 text-[0.6875rem] text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
+      <span><span class="inline-block w-3 h-3 align-middle border bg-black border-black"></span> source</span>
+      <span><span class="inline-block w-3 h-3 align-middle border bg-[#dcfce7] border-[#166534]"></span> live &amp; current</span>
+      <span><span class="inline-block w-3 h-3 align-middle border bg-[#fef3c7] border-[#92400e]"></span> live but stale</span>
+      <span><span class="inline-block w-3 h-3 align-middle border bg-[#f3e8ff] border-[#6b21a8]"></span> draft, unreviewed</span>
+      <span><span class="inline-block w-3 h-3 align-middle border bg-white border-gray-300"></span> missing</span>
+    </div>
+  </div>
+  </template>
+
+  {{/* ---- C's review screen: the block editor itself ---- */}}
+  <template x-if="open">
+  <div class="max-w-[720px] mx-auto">
+
+    <button type="button" @click="close()" class="text-xs underline bg-transparent border-0 p-0 mb-3 cursor-pointer">← Articles</button>
+
+    <div class="flex items-center justify-between mb-3">
+      <h1 class="text-lg font-bold m-0" x-text="open.doc.title"></h1>
+      <div class="flex border border-black text-xs bg-white" role="group" aria-label="Locale">
+        <template x-for="l in locales" :key="l.code">
+          <button type="button" @click="openDoc(open.doc.id, l.code)"
+                  class="px-2.5 py-1 border-r border-black last:border-r-0 uppercase relative"
+                  :class="l.code === open.loc ? 'bg-black text-white font-bold' : 'hover:bg-gray-100'"
+                  x-text="l.code"></button>
+        </template>
+      </div>
+    </div>
+
+    {{/* the band that Flow has to make room for */}}
+    <template x-if="open.loc !== open.doc.source">
+      <div class="border-2 border-[#7c3aed] bg-[#f3e8ff] px-3 py-2 mb-3 text-xs">
+        <p class="m-0 font-bold text-[#6b21a8]">
+          Machine translation — not published. Readers still see
+          <span class="uppercase" x-text="open.st.state === 'live' ? open.loc : open.doc.source"></span>.
+        </p>
+        <p class="m-0 mt-0.5 text-gray-700">
+          Typing in a block marks that slot <span class="font-bold">human</span>, and re-translation will never overwrite it silently.
+          <button type="button" @click="showSource = !showSource" class="underline bg-transparent border-0 p-0 cursor-pointer ml-1"
+                  x-text="showSource ? 'hide the source text' : 'show the source text'"></button>
+        </p>
+      </div>
+    </template>
+
+    <div class="bg-white border-black border-y border-x-0 px-4 py-6 max-sm:-mx-6 sm:border-x sm:shadow-card sm:px-10 sm:py-8 pb-24">
+
+      {{/* Flow's blocks, each with a provenance rail down its left edge */}}
+      <template x-for="b in blocks()" :key="b.key">
+        <div class="group relative -mx-4 px-4 py-1">
+
+          {{/* the rail: this is the chrome Flow was designed not to have */}}
+          <div class="absolute left-0 top-2 bottom-2 w-0.5" :class="railClass(b)" :title="railTitle(b)"></div>
+
+          {{/* gutter actions, hidden until hover, Flow-style */}}
+          <div class="absolute -left-8 top-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <button type="button" x-show="open.loc !== open.doc.source && b.machine" @click="retranslateBlock(b)"
+                    class="w-6 h-6 border border-black bg-white text-xs cursor-pointer leading-none p-0 shadow-card-sm"
+                    title="Re-translate this block">↻</button>
+          </div>
+
+          {{/* the stale + human-edited case: an inline strip above the block */}}
+          <template x-if="b.conflict">
+            <div class="border border-[#92400e] bg-[#fffbeb] px-3 py-2 mb-2 text-xs">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-[#92400e]">⚡ The English changed. Machine has a new proposal for your edit.</span>
+                <button type="button" @click="b.slot.expand = !b.slot.expand"
+                        class="underline bg-transparent border-0 p-0 cursor-pointer ml-auto"
+                        x-text="b.slot.expand ? 'hide' : 'compare'"></button>
+              </div>
+              <div x-show="b.slot.expand" x-cloak class="mt-2 grid sm:grid-cols-2 gap-2">
+                <div class="border p-2" :class="b.slot.choice === 'mine' ? 'border-black bg-white shadow-card-sm' : 'border-gray-300 bg-white/60'">
+                  <span class="block text-[0.625rem] uppercase tracking-wider font-bold text-gray-500 mb-1">Live now — yours</span>
+                  <span class="block text-sm" x-html="b.slot.live"></span>
+                  <button type="button" @click="b.slot.choice = 'mine'" class="btn text-[0.6875rem] mt-2">Keep mine</button>
+                </div>
+                <div class="border p-2" :class="b.slot.choice === 'machine' ? 'border-black bg-white shadow-card-sm' : 'border-gray-300 bg-white/60'">
+                  <span class="block text-[0.625rem] uppercase tracking-wider font-bold text-[#7c3aed] mb-1">Machine proposal</span>
+                  <span class="block text-sm" x-html="b.slot.proposal"></span>
+                  <button type="button" @click="b.slot.choice = 'machine'" class="btn text-[0.6875rem] mt-2">Take the machine's</button>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          {{/* the source text, on demand only — Flow's bargain */}}
+          <div x-show="showSource && open.loc !== open.doc.source" x-cloak
+               class="text-xs text-gray-400 italic border-l-2 border-gray-200 pl-2 mb-1" x-html="b.src"></div>
+
+          {{/* the block itself, rendered as it will publish */}}
+          <template x-if="b.kind === 'heading'">
+            <div contenteditable="true" x-init="$el.textContent = b.text" @input="writeBlock(b, $el.textContent)"
+                 class="text-xl font-black outline-none focus-visible:bg-[#fefce8]"></div>
+          </template>
+          <template x-if="b.kind === 'title'">
+            <div contenteditable="true" x-init="$el.textContent = b.text" @input="writeBlock(b, $el.textContent)"
+                 class="text-2xl font-black outline-none mb-2 focus-visible:bg-[#fefce8]"></div>
+          </template>
+          <template x-if="b.kind === 'rich_text'">
+            <div contenteditable="true" x-init="$el.innerHTML = b.text" @input="writeBlock(b, $el.innerHTML)"
+                 class="outline-none leading-relaxed focus-visible:bg-[#fefce8]"></div>
+          </template>
+          <template x-if="b.kind === 'quote'">
+            <blockquote class="border-l-4 border-black pl-3 m-0">
+              <div contenteditable="true" x-init="$el.textContent = b.text" @input="writeBlock(b, $el.textContent)"
+                   class="italic outline-none focus-visible:bg-[#fefce8]"></div>
+              <cite class="text-xs not-italic text-gray-500 block outline-none focus-visible:bg-[#fefce8]"
+                    contenteditable="true" x-init="$el.textContent = b.attribution"
+                    @input="writeSlot(b.slots[1], $el.textContent)"></cite>
+            </blockquote>
+          </template>
+          <template x-if="b.kind === 'image'">
+            <figure class="m-0">
+              <div class="bg-gray-200 border border-gray-300 h-32 flex items-center justify-center text-xs text-gray-500"
+                   :class="!b.manualSet && open.loc !== open.doc.source && 'border-dashed border-2 border-[#6b21a8]'">
+                <span x-show="b.manualSet || open.loc === open.doc.source">eastern-beds.jpg</span>
+                <span x-show="!b.manualSet && open.loc !== open.doc.source" class="text-center text-[#6b21a8] px-2">
+                  Using the English image.
+                  <button type="button" @click="setManual(b.slot)" class="btn text-[0.6875rem] mt-1 block mx-auto">Set a German image</button>
+                </span>
+              </div>
+              <figcaption contenteditable="true" x-init="$el.textContent = b.caption"
+                          @input="writeSlot(b.slots[1], $el.textContent)"
+                          class="text-xs text-gray-600 mt-1 outline-none focus-visible:bg-[#fefce8]"></figcaption>
+            </figure>
+          </template>
+        </div>
+      </template>
+    </div>
+
+    {{/* Publish becomes Approve when you are not in the source locale */}}
+    <div class="fixed bottom-0 inset-x-0 bg-white border-t-2 border-black px-6 py-3 flex items-center gap-3 z-50">
+      <span class="text-xs text-gray-500">Saved 4s ago</span>
+      <div class="text-xs flex-1 min-w-0 text-right">
+        <span x-show="blockers().length > 0" class="text-[#991b1b] font-semibold" x-text="blockers().join('; ')"></span>
+      </div>
+      <button type="button" @click="approve()" :disabled="blockers().length > 0"
+              :class="blockers().length > 0 ? 'btn-disabled' : 'btn-primary'"
+              x-text="open.loc === open.doc.source ? 'Publish' : 'Approve & publish ' + open.loc.toUpperCase()"></button>
+    </div>
+
+    <div class="mt-3 text-[0.6875rem] text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
+      <span><span class="inline-block w-2 h-3 align-middle bg-[#7c3aed]"></span> machine</span>
+      <span><span class="inline-block w-2 h-3 align-middle bg-black"></span> human</span>
+      <span><span class="inline-block w-2 h-3 align-middle bg-gray-300"></span> inherited from source</span>
+      <span><span class="inline-block w-2 h-3 align-middle bg-[#d97706]"></span> stale</span>
+    </div>
+  </div>
+  </template>
+  {{end}}
+
+  {{/* ═════════════════ harness: what the model actually holds ═══════════ */}}
+  <div class="max-w-[1000px] mt-8">
+    <button type="button" @click="showState = !showState" class="btn text-xs">
+      <span x-text="(showState ? '▾' : '▸') + ' Model state & action log'"></span>
+    </button>
+    <div x-show="showState" x-cloak class="mt-2 grid md:grid-cols-2 gap-2">
+      <div class="bg-white border border-black p-3 text-xs max-h-[380px] overflow-auto">
+        <p class="font-bold m-0 mb-1">Slots (Extract order) — #142 {Path, Text, Policy} + #146 sidecar</p>
+        <table class="w-full text-[0.6875rem] font-mono">
+          <tbody>
+            <template x-for="s in slots" :key="s.path">
+              <tr class="border-b border-gray-100">
+                <td class="pr-2" x-text="s.path"></td>
+                <td class="pr-2 text-gray-500" x-text="s.policy"></td>
+                <td class="pr-2" x-text="s.prov || 'inherited'"></td>
+                <td x-text="s.stale ? 'stale' : ''"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div class="bg-[#111] text-[#8f8] text-[0.6875rem] p-3 overflow-auto max-h-[380px] border border-black">
+        <p class="m-0 mb-1 text-white font-bold">Action log</p>
+        <template x-for="(l, i) in log" :key="i"><div x-text="'· ' + l"></div></template>
+        <div x-show="log.length === 0" class="text-gray-500">nothing yet</div>
+      </div>
+    </div>
+  </div>
+
+  {{end}}{{/* .Narrow */}}
+</div>
+
+{{if not .Frame}}
+<!-- floating variant switcher -->
+<div class="fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] flex items-stretch bg-[#7c3aed] text-white border-2 border-black shadow-card text-xs">
+  <a href="{{.SelfPath}}?variant={{.PrevVariant}}{{if .Narrow}}&narrow=1{{end}}" class="px-3 flex items-center text-white no-underline hover:bg-[#6d28d9]" aria-label="Previous variant">←</a>
+  <span class="px-3 py-2 border-x-2 border-black font-bold whitespace-nowrap">{{.Variant}} — {{.VariantName}}</span>
+  <a href="{{.SelfPath}}?variant={{.NextVariant}}{{if .Narrow}}&narrow=1{{end}}" class="px-3 flex items-center text-white no-underline hover:bg-[#6d28d9]" aria-label="Next variant">→</a>
+  <a href="{{.SelfPath}}?variant={{.Variant}}{{if not .Narrow}}&narrow=1{{end}}"
+     class="px-3 flex items-center text-white no-underline border-l-2 border-black hover:bg-[#6d28d9]">{{if .Narrow}}🖥 Wide{{else}}📱 Narrow{{end}}</a>
+</div>
+{{end}}
+
+<script>
+(function () {
+  var SWITCH = {{if .Frame}}false{{else}}true{{end}};
+  var PREV = "{{.PrevVariant}}", NEXT = "{{.NextVariant}}", SELF = "{{.SelfPath}}";
+  var NARROW = {{if .Narrow}}"&narrow=1"{{else}}""{{end}};
+
+  if (SWITCH) {
+    document.addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (e.key === 'ArrowLeft')  location.href = SELF + '?variant=' + PREV + NARROW;
+      if (e.key === 'ArrowRight') location.href = SELF + '?variant=' + NEXT + NARROW;
+    });
+  }
+
+  var LOCALES = [
+    { code: 'en', name: 'English' },
+    { code: 'de', name: 'German' },
+    { code: 'fr', name: 'French' },
+    { code: 'pl', name: 'Polish' }   // registered last week; nothing translated yet
+  ];
+
+  // (entity, locale) states, straight off #146's model:
+  //   source  this locale IS the source; nothing to review
+  //   live    a published row exists and every slot is current
+  //   stale   a published row exists but the source moved under it
+  //   draft   a working row exists, never approved -- readers see the fallback
+  //   blocked a working row that cannot be approved (a manual slot is unset)
+  //   running a translation job is in flight
+  //   failed  the job's verification rejected slots (#147's three checks)
+  //   missing no row at all
+  function DOCS() {
+    return [
+      { id: 'petition-v7', kind: 'Petition · Version 7', source: 'en',
+        title: 'Stop the draining permit',
+        locales: {
+          en: { state: 'source' },
+          de: { state: 'stale', bar: true, done: 6, note: '2 slots stale, 1 of them hand-edited' },
+          fr: { state: 'draft', bar: true, done: 8, note: 'machine draft, never reviewed' },
+          pl: { state: 'missing' }
+        } },
+      { id: 'wetlands', kind: 'Article', source: 'en',
+        title: 'Why the wetlands still matter',
+        locales: {
+          en: { state: 'source' },
+          de: { state: 'live', bar: true, done: 8 },
+          fr: { state: 'missing', note: 'published before French was registered' },
+          pl: { state: 'missing' }
+        } },
+      { id: 'ratsbeschluss', kind: 'Article', source: 'de',
+        title: 'Der Ratsbeschluss vom Dienstag',
+        locales: {
+          de: { state: 'source' },
+          en: { state: 'draft', bar: true, done: 8, note: 'machine draft, never reviewed' },
+          fr: { state: 'missing' },
+          pl: { state: 'missing' }
+        } },
+      { id: 'counts', kind: 'Article', source: 'en',
+        title: 'Three counts since spring',
+        locales: {
+          en: { state: 'source' },
+          de: { state: 'blocked', bar: true, done: 7, note: 'the per-locale image is unset' },
+          fr: { state: 'live', bar: true, done: 8 },
+          pl: { state: 'missing' }
+        } },
+      { id: 'bittern', kind: 'Article', source: 'en',
+        title: 'Bittern territories, 11 down to 4',
+        locales: {
+          en: { state: 'source' },
+          de: { state: 'running' },
+          fr: { state: 'failed', note: 'verification rejected 2 slots: informal register' },
+          pl: { state: 'missing' }
+        } }
+    ];
+  }
+
+  // One slot fixture, reused for whichever document you open. Eight slots over
+  // five blocks plus the envelope title, per #140's shape.
+  function SLOTS() {
+    return [
+      { path: '$.title', policy: 'machine', block: 'title', prov: 'machine', stale: false,
+        src: 'Why the wetlands still matter',
+        tgt: 'Warum die Feuchtgebiete weiterhin zählen' },
+
+      // THE reconcile case: hand-edited, and the source has since moved.
+      { path: '$.blocks[0].html', policy: 'machine', block: 'b0', prov: 'human', stale: true,
+        conflict: true, choice: null, expand: false,
+        src: '<p>The council votes in <strong>four weeks</strong>. Until then the draining permit sits unsigned, and the only thing between the marsh and the diggers is how many of us say so out loud.</p>',
+        live: '<p>Der Rat entscheidet in <strong>sechs Wochen</strong>. Bis dahin bleibt die Entwässerungsgenehmigung unterschrieben — und zwischen Moor und Bagger steht nur, wie viele von uns es laut sagen.</p>',
+        proposal: '<p>Der Rat stimmt in <strong>vier Wochen</strong> ab. Bis dahin ist die Entwässerungsgenehmigung nicht unterzeichnet, und das Einzige, was zwischen dem Moor und den Baggern steht, ist, wie viele von uns sich äußern.</p>',
+        get tgt() { return this.live; }, set tgt(v) { this.live = v; } },
+
+      { path: '$.blocks[1].text', policy: 'machine', block: 'b1', prov: 'machine', stale: true,
+        src: 'What the third count found',
+        tgt: 'Was die Erhebung ergab' },
+
+      { path: '$.blocks[2].html', policy: 'machine', block: 'b2', prov: 'machine', stale: false,
+        src: '<p>Three counts since spring, all pointing the same way:</p><ul><li>Bittern territories down from 11 to 4</li><li>Water table 40cm below the ten-year mean</li></ul>',
+        tgt: '<p>Drei Zählungen seit dem Frühjahr, alle in dieselbe Richtung:</p><ul><li>Rohrdommel-Reviere von 11 auf 4 gesunken</li><li>Grundwasserspiegel 40 cm unter dem Zehnjahresmittel</li></ul>' },
+
+      { path: '$.blocks[3].text', policy: 'machine', block: 'b3', prov: 'machine', stale: false,
+        src: 'You cannot drain half a wetland. You drain it or you keep it.',
+        tgt: 'Man kann ein Feuchtgebiet nicht halb entwässern. Entweder Sie entwässern es oder Sie erhalten es.' },
+
+      { path: '$.blocks[3].attribution', policy: 'machine', block: 'b3', prov: 'machine', stale: false,
+        src: 'Dr. Ilse Brandt, hydrologist',
+        tgt: 'Dr. Ilse Brandt, Hydrologin' },
+
+      // manual policy: never machine-written, absent means inherited from source
+      { path: '$.blocks[4].src', policy: 'manual', block: 'b4', prov: null, stale: false,
+        src: '/uploads/eastern-beds.jpg', tgt: '' },
+
+      { path: '$.blocks[4].caption', policy: 'machine', block: 'b4', prov: 'machine', stale: false,
+        src: 'The eastern beds, March.',
+        tgt: 'Die östlichen Becken, März.' }
+    ];
+  }
+
+  var CHIP = {
+    source:  'text-white bg-black border-black',
+    live:    'text-[#166534] bg-[#dcfce7]',
+    stale:   'text-[#92400e] bg-[#fef3c7]',
+    draft:   'text-[#6b21a8] bg-[#f3e8ff]',
+    blocked: 'text-[#991b1b] bg-[#fee2e2]',
+    running: 'text-[#1e40af] bg-[#dbeafe]',
+    failed:  'text-[#991b1b] bg-[#fee2e2]',
+    missing: 'text-gray-400 bg-white'
+  };
+  var LABEL = {
+    source: 'source', live: 'live', stale: 'live · stale', draft: 'draft',
+    blocked: 'blocked', running: 'translating…', failed: 'failed', missing: '—'
+  };
+
+  window.translationProto = function (variant) {
+    return {
+      variant: variant,
+      locales: LOCALES,
+      docs: DOCS(),
+      slots: SLOTS(),
+      tab: 'Queue',
+      filter: 'All',
+      colMenu: null,
+      open: null,
+      showSource: false,
+      showState: false,
+      log: [],
+
+      note: function (m) { this.log.unshift(m); if (this.log.length > 14) this.log.pop(); },
+
+      // ---- shared presentation ------------------------------------------
+      chipClass: function (state) { return CHIP[state] || CHIP.missing; },
+      label: function (st) { return LABEL[st.state] || st.state; },
+      pillClass: function (state) {
+        if (state === 'source') return 'bg-black text-white border-black cursor-default';
+        return (CHIP[state] || CHIP.missing) + ' border-current';
+      },
+      provDot: function (s) {
+        if (s.prov === 'human') return 'bg-black';
+        if (s.prov === 'machine') return 'bg-[#7c3aed]';
+        return 'bg-white';
+      },
+      provLabel: function (s) { return s.prov || 'inherited'; },
+      provTitle: function (s) {
+        if (s.prov === 'human') return 'Human-written. Re-translation will never overwrite this silently.';
+        if (s.prov === 'machine') return 'Machine-written. Re-translation overwrites it freely.';
+        return 'No entry in the sidecar: inherited from the source document.';
+      },
+
+      coverage: function (code) {
+        return this.docs.filter(function (d) {
+          var st = d.locales[code].state;
+          return st === 'source' || st === 'live' || st === 'stale';
+        }).length;
+      },
+      estimate: function (n) {
+        if (n <= 0) return 'Nothing to do.';
+        return n + ' documents · ~' + (n * 8) + ' slot calls · under €0.05 at #167 rates.';
+      },
+
+      // ---- the queue -----------------------------------------------------
+      queue: function () {
+        var out = [], f = this.filter;
+        this.docs.forEach(function (d) {
+          Object.keys(d.locales).forEach(function (code) {
+            var st = d.locales[code];
+            if (st.state === 'source' || st.state === 'live' || st.state === 'missing') return;
+            var urgent = (st.state === 'stale' || st.state === 'failed');
+            var reason = {
+              stale:   'Live in ' + code.toUpperCase() + ' but the source moved — readers are seeing out-of-date text. ' + (st.note || ''),
+              draft:   'Machine draft, never reviewed. Readers get the fallback locale until you approve.',
+              blocked: 'Cannot be approved: ' + (st.note || ''),
+              running: 'Translation job in flight.',
+              failed:  (st.note || 'The job failed.') + ' Repair retry already ran once.'
+            }[st.state];
+            out.push({ doc: d, loc: code, st: st, reason: reason, urgent: urgent,
+                       age: ({ stale: '2d', draft: '5d', blocked: '1d', running: 'now', failed: '4h' })[st.state] });
+          });
+        });
+        if (f === 'Stale')      out = out.filter(function (i) { return i.st.state === 'stale'; });
+        if (f === 'Unreviewed') out = out.filter(function (i) { return i.st.state === 'draft'; });
+        if (f === 'Blocked')    out = out.filter(function (i) { return i.st.state === 'blocked'; });
+        if (f === 'Failed')     out = out.filter(function (i) { return i.st.state === 'failed'; });
+        var rank = { stale: 0, failed: 1, blocked: 2, draft: 3, running: 4 };
+        out.sort(function (a, b) { return rank[a.st.state] - rank[b.st.state]; });
+        return out;
+      },
+
+      // ---- opening a document -------------------------------------------
+      openDoc: function (id, code) {
+        var d = this.docs.find(function (x) { return x.id === id; });
+        this.slots = SLOTS();
+        // Only the fixture flagged "blocked" ships an unset manual slot; every
+        // other document already has its per-locale image chosen.
+        if (d.locales[code].state !== 'blocked') {
+          this.slots.forEach(function (s) {
+            if (s.policy === 'manual') s.tgt = '/uploads/' + code + '/oestliche-becken.jpg';
+          });
+        }
+        // A reconcile conflict needs a *published* human text to conflict with,
+        // so only a live-but-stale copy can have one. A draft was never
+        // approved: there is nothing live to preserve, and the machine is free
+        // to overwrite. Same for the source locale.
+        if (d.locales[code].state !== 'stale') {
+          this.slots.forEach(function (s) {
+            if (s.conflict) { s.conflict = false; s.prov = 'machine'; }
+          });
+        }
+        this.open = { doc: d, loc: code, st: d.locales[code] };
+        this.showSource = false;
+        this.note('opened ' + id + ' / ' + code);
+      },
+      close: function () { this.open = null; },
+
+      // ---- the model's rules ---------------------------------------------
+      staleCount: function () { return this.slots.filter(function (s) { return s.stale; }).length; },
+
+      // What actually stops an approval. Worth arguing about: this asserts that
+      // an unresolved human-vs-machine conflict and an unset manual slot are
+      // both hard gates, not warnings.
+      blockers: function () {
+        var b = [];
+        var unresolved = this.slots.filter(function (s) { return s.conflict && !s.choice; }).length;
+        if (unresolved) b.push(unresolved + ' unresolved human edit' + (unresolved > 1 ? 's' : ''));
+        var manual = this.slots.filter(function (s) { return s.policy === 'manual' && !s.tgt; }).length;
+        if (manual) b.push(manual + ' manual slot unset');
+        return b;
+      },
+
+      markHuman: function (s) {
+        if (s.prov !== 'human') { s.prov = 'human'; this.note('provenance ' + s.path + ' → human'); }
+      },
+
+      retranslate: function (s) {
+        // The one rule that must never bend: a human slot is not overwritten.
+        // Re-translating one produces a *proposal* beside it, not a write.
+        if (s.prov === 'human') {
+          if (!s.conflict) { s.conflict = true; s.live = s.tgt; }
+          s.choice = null;
+          s.proposal = String(s.proposal || s.live).replace(/\s*\(neu\)$/, '') + ' (neu)';
+          this.note('re-translated ' + s.path + ' → proposal only; the human text stays live');
+          return;
+        }
+        s.stale = false; s.prov = 'machine';
+        this.note('re-translated ' + s.path + ' → machine, overwritten');
+      },
+      retranslateAll: function () {
+        var self = this, n = 0;
+        this.slots.forEach(function (s) {
+          if (s.stale && s.policy === 'machine') { self.retranslate(s); n++; }
+        });
+        this.note('re-translated ' + n + ' stale slots (1 job, ' + n + ' calls)');
+      },
+      setManual: function (s) {
+        s.tgt = '/uploads/de/oestliche-becken.jpg';
+        this.note('manual slot ' + s.path + ' set by hand');
+      },
+
+      backfill: function (code) {
+        var self = this, n = 0;
+        this.docs.forEach(function (d) {
+          if (d.locales[code].state === 'missing') { d.locales[code] = { state: 'running' }; n++; }
+        });
+        this.note('backfill: enqueued ' + n + ' documents into ' + code.toUpperCase());
+      },
+
+      approve: function () {
+        if (this.blockers().length) return;
+        var st = this.open.st;
+        st.state = 'live'; st.bar = true; st.done = 8; st.note = '';
+        var self = this;
+        this.slots.forEach(function (s) {
+          if (s.conflict) {
+            // Applying the choice is what makes "nothing is discarded silently"
+            // true: the losing text is gone only because a human picked.
+            if (s.choice === 'machine') { s.live = s.proposal; s.prov = 'machine'; }
+            else { s.prov = 'human'; }
+            s.conflict = false; s.expand = false;
+            self.note('reconciled ' + s.path + ' → kept the ' + (s.choice === 'machine' ? 'machine proposal' : 'human text'));
+          }
+          s.stale = false;
+        });
+        this.note('audited mutation translation_approved — ' + this.open.doc.id + ' / ' + this.open.loc + ' promoted working → published');
+      },
+
+      // ---- variant C only: slots regrouped into blocks --------------------
+      blocks: function () {
+        var self = this, byBlock = {};
+        this.slots.forEach(function (s) { (byBlock[s.block] = byBlock[s.block] || []).push(s); });
+        var src = this.open && this.open.loc === this.open.doc.source;
+        function txt(s) { return src ? s.src : s.tgt; }
+        var out = [];
+        var kinds = { title: 'title', b0: 'rich_text', b1: 'heading', b2: 'rich_text', b3: 'quote', b4: 'image' };
+        Object.keys(kinds).forEach(function (k) {
+          var group = byBlock[k]; if (!group) return;
+          var main = group[0];
+          out.push({
+            key: k, kind: kinds[k], slot: main, slots: group,
+            text: txt(main), src: main.src,
+            attribution: k === 'b3' && group[1] ? txt(group[1]) : '',
+            caption: k === 'b4' && group[1] ? txt(group[1]) : '',
+            manualSet: k === 'b4' ? !!group[0].tgt : true,
+            conflict: !src && group.some(function (s) { return s.conflict; }),
+            stale: group.some(function (s) { return s.stale; }),
+            machine: group.some(function (s) { return s.policy === 'machine'; }),
+            prov: group.some(function (s) { return s.prov === 'human'; }) ? 'human'
+                : (group.some(function (s) { return s.prov === 'machine'; }) ? 'machine' : null)
+          });
+        });
+        return out;
+      },
+      // A block's badge is the OR over its slots -- #146's rule, made visible.
+      railClass: function (b) {
+        if (this.open.loc === this.open.doc.source) return 'bg-transparent';
+        if (b.stale) return 'bg-[#d97706]';
+        if (b.prov === 'human') return 'bg-black';
+        if (b.prov === 'machine') return 'bg-[#7c3aed]';
+        return 'bg-gray-300';
+      },
+      railTitle: function (b) {
+        return 'Block state is the OR over its ' + b.slots.length + ' slot(s): '
+             + b.slots.map(function (s) { return s.path.split('.').pop() + '=' + (s.prov || 'inherited') + (s.stale ? '/stale' : ''); }).join(', ');
+      },
+      writeBlock: function (b, v) { this.writeSlot(b.slot, v); },
+      writeSlot: function (s, v) {
+        if (!s) return;
+        s.tgt = v;
+        this.markHuman(s);
+      }
+    };
+  };
+})();
+</script>
+{{end}}

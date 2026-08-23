@@ -31,6 +31,7 @@
         <li class="flex"><a href="/admin/signatures" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "signatures"}} aria-current="page"{{end}}>{{$.T "admin.nav.signatures"}}</a></li>
         <li class="flex"><a href="/admin/petition" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>{{$.T "admin.nav.edit_petition"}}</a></li>
         <li class="flex"><a href="/admin/articles" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "articles"}} aria-current="page"{{end}}>{{$.T "admin.nav.articles"}}</a></li>
+        {{/* PROTOTYPE (issue #148, throwaway) */}}<li class="flex"><a href="/admin/translations" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "translations"}} aria-current="page"{{end}}>Translations <span class="ml-1.5 bg-accent text-black text-[0.625rem] font-black px-1 leading-[1.3]">4</span></a></li>
         <li class="flex"><a href="/admin/purge" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "purge"}} aria-current="page"{{end}}>{{$.T "admin.nav.purge_pii"}}</a></li>
       </ul>
       <div class="max-sm:hidden flex items-center gap-3 px-4 border-l border-neutral-700 ml-auto text-xs text-neutral-400 whitespace-nowrap">

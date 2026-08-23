@@ -70,6 +70,7 @@ var allPageNames = []string{
 	"admin_article_edit.html",
 	"admin_article_edit_blocks_prototype.html", // PROTOTYPE (issue #144, throwaway)
 	"admin_purge.html",
+	"admin_translation_review_prototype.html", // PROTOTYPE (issue #148, throwaway)
 }
 
 type Handler struct {
@@ -163,6 +164,7 @@ func NewHandler(svc *service.PetitionService, signing *service.SigningService, c
 	h.registerPetitionAdminRoutes()
 	h.registerArticleRoutes()
 	h.registerPurgeRoutes()
+	h.registerTranslationProtoRoutes() // PROTOTYPE (issue #148, throwaway)
 	h.root = withLocale(h.mux)
 	return h
 }
