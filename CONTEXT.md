@@ -135,7 +135,7 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 ### Content (CMS)
 
 - **Article** — a single published piece tied to the petition topic ("how it's going," related
-  content). WYSIWYG-authored (sanitized on save and render), supports **one optional image**
+  content). WYSIWYG-authored (sanitized on save), supports **one optional image**
   (served from `/uploads/`). Has a **draft / published** state and a **slug**-based URL frozen on
   publish. Its content is **staged**: an editable **Working Copy** the admin edits vs. a
   **Published Copy** the public renders (see below). **No public comments.** The **Body is
