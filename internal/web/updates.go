@@ -108,6 +108,34 @@ var (
 	}
 )
 
+// renderBlockEditorPrototype serves a block-editor variant when ?variant=A|B|C
+// is present, and reports whether it wrote the response.
+//
+// PROTOTYPE (issue #144, throwaway). Dev-mode only so a stray merge cannot ship
+// it, but an out-of-dev-mode request says so loudly rather than falling back to
+// the real editor -- a silent fallback just looks like the prototype is broken.
+func (h *Handler) renderBlockEditorPrototype(w http.ResponseWriter, r *http.Request, data adminArticleEditData, selfPath string) bool {
+	v := r.URL.Query().Get("variant")
+	if _, known := protoVariantNames[v]; !known {
+		return false
+	}
+	if !h.devMode {
+		http.Error(w, "The block-editor prototype (issue #144) is dev-mode only.\n"+
+			"Restart the server with APP_ENV=development, e.g. `make proto`.", http.StatusNotFound)
+		return true
+	}
+
+	data.Variant = v
+	data.VariantName = protoVariantNames[v]
+	data.PrevVariant = protoVariantCycle[v][0]
+	data.NextVariant = protoVariantCycle[v][1]
+	data.Narrow = r.URL.Query().Get("narrow") == "1"
+	data.Frame = r.URL.Query().Get("frame") == "1"
+	data.SelfPath = selfPath
+	h.renderTemplate(w, "admin_article_edit_blocks_prototype.html", data)
+	return true
+}
+
 // --- Admin handlers ---
 
 func (h *Handler) adminArticleList(w http.ResponseWriter, r *http.Request) {
@@ -140,14 +168,20 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 	}
 	loc := h.adminLoc(r)
 	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
+	data := adminArticleEditData{
 		Loc:            loc,
 		AdminEmail:     adminEmail,
 		CSRFToken:      csrfToken,
 		BypassActive:   h.bypassActive(),
 		ActiveAdminNav: "articles",
 		DefaultLocale:  i18n.DefaultLocale().Code,
-	})
+	}
+
+	if h.renderBlockEditorPrototype(w, r, data, "/admin/articles/new") {
+		return
+	}
+
+	h.renderTemplate(w, "admin_article_edit.html", data)
 }
 
 func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adminEmail string) {
@@ -206,17 +240,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		DefaultLocale:      i18n.DefaultLocale().Code,
 	}
 
-	// PROTOTYPE (issue #144, throwaway): dev-mode only, ?variant=A|B|C swaps the
-	// rendering for a block-editor variant. Same route, same data, same chrome.
-	if v := r.URL.Query().Get("variant"); h.devMode && (v == "A" || v == "B" || v == "C") {
-		data.Variant = v
-		data.VariantName = protoVariantNames[v]
-		data.PrevVariant = protoVariantCycle[v][0]
-		data.NextVariant = protoVariantCycle[v][1]
-		data.Narrow = r.URL.Query().Get("narrow") == "1"
-		data.Frame = r.URL.Query().Get("frame") == "1"
-		data.SelfPath = "/admin/articles/" + strconv.FormatInt(id, 10) + "/edit"
-		h.renderTemplate(w, "admin_article_edit_blocks_prototype.html", data)
+	if h.renderBlockEditorPrototype(w, r, data, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit") {
 		return
 	}
 
