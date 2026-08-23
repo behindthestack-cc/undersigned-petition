@@ -2,7 +2,7 @@
 
 Fix issue {{TASK_ID}}: {{ISSUE_TITLE}}
 
-Pull in the issue using `gh issue view <ID>`. If it has a parent PRD, pull that in too.
+Pull in the issue using `gh issue view <ID>`. If it has a parent spec, pull that in too.
 
 Only work on the issue specified.
 
@@ -42,7 +42,7 @@ Before committing, run `npm run typecheck` and `npm run test` to ensure the test
 Make a git commit. The commit message must:
 
 1. Start with `RALPH:` prefix
-2. Include task completed + PRD reference
+2. Include task completed + spec reference
 3. Key decisions made
 4. Files changed
 5. Blockers or notes for next iteration
