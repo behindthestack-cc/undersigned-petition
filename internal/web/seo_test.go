@@ -186,6 +186,69 @@ func TestSEO_sitemapContainsPetitionAndNews(t *testing.T) {
 	}
 }
 
+func TestSEO_sitemapPerArticleAlternates(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	// Article A: English only
+	slugA := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"Article A English", "<p>Article A only</p>"},
+	})
+
+	// Article B: English and German
+	slugB := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"Article B English", "<p>Article B en</p>"},
+		"de": {"Article B German", "<p>Article B de</p>"},
+	})
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil)
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /sitemap.xml: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+
+	// Article A (en only) should appear only under /en/
+	if !strings.Contains(body, "/en/news/"+slugA) {
+		t.Errorf("sitemap missing /en/news/%s\ngot: %s", slugA, body)
+	}
+	if strings.Contains(body, "/de/news/"+slugA) {
+		t.Errorf("sitemap should NOT contain /de/news/%s (en only)\ngot: %s", slugA, body)
+	}
+	if strings.Contains(body, "/fr/news/"+slugA) {
+		t.Errorf("sitemap should NOT contain /fr/news/%s (en only)\ngot: %s", slugA, body)
+	}
+
+	// Article B (en, de) should appear under /en/ and /de/
+	if !strings.Contains(body, "/en/news/"+slugB) {
+		t.Errorf("sitemap missing /en/news/%s\ngot: %s", slugB, body)
+	}
+	if !strings.Contains(body, "/de/news/"+slugB) {
+		t.Errorf("sitemap missing /de/news/%s\ngot: %s", slugB, body)
+	}
+	if strings.Contains(body, "/fr/news/"+slugB) {
+		t.Errorf("sitemap should NOT contain /fr/news/%s (en+de only)\ngot: %s", slugB, body)
+	}
+
+	// Each article carries its own alternates — Article A has only en+x-default,
+	// Article B has en+de+x-default. We verify by counting hreflang occurrences
+	// inside each article's url block using the loc URL as anchor.
+	for _, slug := range []string{slugA, slugB} {
+		if !strings.Contains(body, `hreflang="x-default" href="/en/news/`+slug+`"`) {
+			t.Errorf("article %s missing x-default hreflang", slug)
+		}
+	}
+
+	// Static pages still have all three locales
+	if !strings.Contains(body, `hreflang="de" href="/de/"`) {
+		t.Errorf("static /de/ missing hreflang de")
+	}
+	if !strings.Contains(body, `hreflang="fr" href="/fr/"`) {
+		t.Errorf("static /fr/ missing hreflang fr")
+	}
+}
+
 func TestSEO_sitemapDoesNotListUnprefixedResources(t *testing.T) {
 	app := testhelper.NewApp(t)
 

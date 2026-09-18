@@ -21,6 +21,7 @@ type articleStore interface {
 	SlugExists(slug string, excludeID int64) (bool, error)
 	UpdateImagePath(id int64, imagePath string) error
 	AvailableLocales(entityType string, entityID int64, stage string) ([]string, error)
+	BulkAvailableLocales(entityType string, entityIDs []int64, stage string) (map[int64][]string, error)
 }
 
 // ArticleService manages the Article lifecycle.
@@ -103,6 +104,12 @@ func (s *ArticleService) Discard(id int64, actor string) error {
 // for the given article ID.
 func (s *ArticleService) AvailableLocales(articleID int64) ([]string, error) {
 	return s.store.AvailableLocales("article", articleID, "published")
+}
+
+// BulkAvailableLocales returns, for each article ID, the locale codes that have
+// a published content_document, fetched in one bulk query.
+func (s *ArticleService) BulkAvailableLocales(articleIDs []int64) (map[int64][]string, error) {
+	return s.store.BulkAvailableLocales("article", articleIDs, "published")
 }
 
 // makeSlug converts a title to a URL-safe slug.

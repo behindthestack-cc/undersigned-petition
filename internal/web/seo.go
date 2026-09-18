@@ -68,13 +68,25 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Article pages — narrowed by available locales
+	// Article pages — narrowed by available locales, one bulk query
+	articleIDs := make([]int64, 0, len(articles))
+	for _, a := range articles {
+		if a.Slug != "" {
+			articleIDs = append(articleIDs, a.ID)
+		}
+	}
+	availMap, err := h.articles.BulkAvailableLocales(articleIDs)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
 	for _, a := range articles {
 		if a.Slug == "" {
 			continue
 		}
-		availCodes, err := h.articles.AvailableLocales(a.ID)
-		if err != nil || len(availCodes) == 0 {
+		availCodes := availMap[a.ID]
+		if len(availCodes) == 0 {
 			continue
 		}
 		path := "/news/" + a.Slug

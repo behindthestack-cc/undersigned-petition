@@ -583,6 +583,45 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 	})
 }
 
+// BulkAvailableLocales returns, for each entity ID, the distinct locale codes
+// that have a content_document row for the given entity type and stage, in one
+// bulk query. IDs with no rows are absent from the map.
+func (s *PetitionStore) BulkAvailableLocales(entityType string, entityIDs []int64, stage string) (map[int64][]string, error) {
+	if len(entityIDs) == 0 {
+		return map[int64][]string{}, nil
+	}
+
+	placeholders := make([]string, len(entityIDs))
+	args := make([]interface{}, 0, len(entityIDs)+2)
+	args = append(args, entityType)
+	for i, id := range entityIDs {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	args = append(args, stage)
+
+	query := fmt.Sprintf(
+		`SELECT entity_id, locale FROM content_documents WHERE entity_type = ? AND entity_id IN (%s) AND stage = ?`,
+		strings.Join(placeholders, ","),
+	)
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("bulk available locales: %w", err)
+	}
+	defer rows.Close()
+
+	result := make(map[int64][]string)
+	for rows.Next() {
+		var entityID int64
+		var locale string
+		if err := rows.Scan(&entityID, &locale); err != nil {
+			return nil, fmt.Errorf("scan bulk available locale: %w", err)
+		}
+		result[entityID] = append(result[entityID], locale)
+	}
+	return result, rows.Err()
+}
+
 // AvailableLocales returns the distinct locale codes that have a content_document
 // row for the given entity type, entity ID, and stage.
 func (s *PetitionStore) AvailableLocales(entityType string, entityID int64, stage string) ([]string, error) {
