@@ -374,13 +374,13 @@ func TestMailer_multipartAlternative_containsBothParts(t *testing.T) {
 // the mailer calls through the renderer when one is set.
 func testRenderer(_ string, key string, data ...any) string {
 	msgs := map[string]string{
-		"email.confirmation.subject":    "Confirm your signature",
-		"email.confirmation.body.text":  "Please confirm: {{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}",
-		"email.confirmation.body.html":  "<a href=\"{{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}\">confirm</a>",
-		"email.already_signed.subject":  "Already signed",
-		"email.already_signed.body.text": "You have already signed.",
-		"email.already_signed.body.html": "<p>Already signed</p>",
-		"email.already_on_file.subject":  "Already on file",
+		"email.confirmation.subject":      "Confirm your signature",
+		"email.confirmation.body.text":    "Please confirm: {{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}",
+		"email.confirmation.body.html":    "<a href=\"{{.SiteURL}}{{.LocalePrefix}}/confirm?token={{.Token}}\">confirm</a>",
+		"email.already_signed.subject":    "Already signed",
+		"email.already_signed.body.text":  "You have already signed.",
+		"email.already_signed.body.html":  "<p>Already signed</p>",
+		"email.already_on_file.subject":   "Already on file",
 		"email.already_on_file.body.text": "Already on file.",
 		"email.already_on_file.body.html": "<p>Already on file</p>",
 	}

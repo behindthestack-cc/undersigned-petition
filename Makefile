@@ -105,6 +105,10 @@ check: fmt vet test css-check ## Run fmt, vet, tests, and the stale-CSS check
 
 ##@ Admin / DB
 
+.PHONY: migrate
+migrate: ## Run database migrations and seed, then exit (no HTTP server)
+	DB_PATH=$(DB_PATH) go run $(PKG) migrate
+
 .PHONY: admin
 admin: ## Create/update the local dummy admin (override ADMIN_EMAIL / ADMIN_PASSWORD)
 	scripts/create-dummy-admin.sh create

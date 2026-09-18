@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -19,26 +21,37 @@ import (
 )
 
 func main() {
-	// Load .env before any config is read. Real env vars take precedence
-	// (non-override). A missing .env is not an error.
+	sub := ""
+	if len(os.Args) > 1 {
+		sub = os.Args[1]
+	}
+
+	switch sub {
+	case "", "serve":
+		cmdServe()
+	case "migrate":
+		cmdMigrate()
+	default:
+		fmt.Fprintf(os.Stderr, "Usage: %s [serve|migrate]\n", os.Args[0])
+		os.Exit(2)
+	}
+}
+
+// bootstrap loads the environment, opens the database, runs migrations and
+// seeds the base data. Both serve and migrate go through this so neither
+// can run against an unmigrated database.
+func bootstrap() (*sql.DB, wallClock) {
 	_ = godotenv.Load()
 
 	dsn := os.Getenv("DB_PATH")
 	if dsn == "" {
 		dsn = "petition.db"
 	}
-	addr := os.Getenv("ADDR")
-	if addr == "" {
-		addr = ":8080"
-	}
-
-	csrfKey := csrfKeyFromEnv()
 
 	db, err := store.Open(dsn)
 	if err != nil {
 		log.Fatalf("open db: %v", err)
 	}
-	defer db.Close()
 
 	if err := store.Migrate(db); err != nil {
 		log.Fatalf("migrate: %v", err)
@@ -48,6 +61,20 @@ func main() {
 	if err := store.Seed(db, clock); err != nil {
 		log.Fatalf("seed: %v", err)
 	}
+
+	return db, clock
+}
+
+func cmdServe() {
+	db, clock := bootstrap()
+	defer db.Close()
+
+	addr := os.Getenv("ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+
+	csrfKey := csrfKeyFromEnv()
 
 	if adminEmail := os.Getenv("ADMIN_EMAIL"); adminEmail != "" {
 		adminHash := os.Getenv("ADMIN_PASSWORD_HASH")
@@ -94,6 +121,11 @@ func main() {
 	if err := http.ListenAndServe(addr, handler); err != nil {
 		log.Fatalf("serve: %v", err)
 	}
+}
+
+func cmdMigrate() {
+	db, _ := bootstrap()
+	db.Close()
 }
 
 func csrfKeyFromEnv() []byte {

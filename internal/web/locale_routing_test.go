@@ -517,4 +517,3 @@ func TestLocaleRouting_languageSwitchLinksCorrectPath(t *testing.T) {
 		t.Errorf("missing /fr/news/%s link", slug)
 	}
 }
-
