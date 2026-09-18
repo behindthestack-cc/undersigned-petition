@@ -185,3 +185,99 @@ func signCmd() service.SignCommand {
 		Email: "alice@example.com",
 	}
 }
+
+func TestEmailWorker_deadLettersAfterMaxAttempts(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	if err := app.SigningService.Sign(signCmd()); err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+
+	maxAttempts := 8
+
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		app.Mailer.FailNext = true
+
+		// Needs a previous job claim (processingLease) to expire
+		if attempt > 0 {
+			app.Clock.Advance(35 * time.Minute)
+		}
+
+		if err := app.Worker.Step(context.Background()); err != nil {
+			t.Fatalf("Worker.Step (attempt %d): %v", attempt+1, err)
+		}
+	}
+
+	// After max attempts, the job should have failed_at set
+	var failedAtIsNull bool
+	err := app.DB.QueryRow(`SELECT failed_at IS NULL FROM email_jobs`).Scan(&failedAtIsNull)
+	if err != nil {
+		t.Fatalf("query failed_at: %v", err)
+	}
+	if failedAtIsNull {
+		t.Error("job should have failed_at set after max attempts, but it's still NULL")
+	}
+
+	var lastError string
+	err = app.DB.QueryRow(`SELECT COALESCE(last_error, '') FROM email_jobs`).Scan(&lastError)
+	if err != nil {
+		t.Fatalf("query last_error: %v", err)
+	}
+	if lastError == "" {
+		t.Error("last_error should be set after max attempts")
+	}
+
+	// No more calls should have succeeded
+	if len(app.Mailer.CallsTo("alice@example.com")) > 0 {
+		t.Error("no successful call should be recorded after failures")
+	}
+
+	// Subsequent Step should not claim the dead-lettered job
+	app.Clock.Advance(35 * time.Minute)
+	if err := app.Worker.Step(context.Background()); err != nil {
+		t.Fatalf("Worker.Step after dead-letter: %v", err)
+	}
+}
+
+func TestEmailWorker_deadLettersImmediatelyOnPermanentError(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	if err := app.SigningService.Sign(signCmd()); err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+
+	// First attempt fails with a permanent SMTP error (550 = mailbox does not exist)
+	app.Mailer.FailNextSMTPCode = 550
+	if err := app.Worker.Step(context.Background()); err != nil {
+		t.Fatalf("Worker.Step: %v", err)
+	}
+
+	// The job should now be dead-lettered (failed_at IS NOT NULL)
+	var failedAtIsNull bool
+	err := app.DB.QueryRow(`SELECT failed_at IS NULL FROM email_jobs`).Scan(&failedAtIsNull)
+	if err != nil {
+		t.Fatalf("query failed_at: %v", err)
+	}
+	if failedAtIsNull {
+		t.Error("job should have failed_at set after permanent error, but it's still NULL")
+	}
+
+	var lastError string
+	err = app.DB.QueryRow(`SELECT COALESCE(last_error, '') FROM email_jobs`).Scan(&lastError)
+	if err != nil {
+		t.Fatalf("query last_error: %v", err)
+	}
+	if lastError == "" {
+		t.Error("last_error should be set after permanent error")
+	}
+
+	// Subsequent Step should not claim the dead-lettered job
+	app.Clock.Advance(35 * time.Minute)
+	if err := app.Worker.Step(context.Background()); err != nil {
+		t.Fatalf("Worker.Step after dead-letter: %v", err)
+	}
+	// Should still have no successful mailer calls
+	if len(app.Mailer.CallsTo("alice@example.com")) > 0 {
+		t.Error("no successful call should be recorded after permanent error dead-letter")
+	}
+}

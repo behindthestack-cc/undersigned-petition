@@ -13,6 +13,7 @@ type petitionStore interface {
 	CreatePetitionVersion(body, actor string, now time.Time) (int64, error)
 	SetPetitionGoal(goal *int64, actor string, now time.Time) error
 	SetPetitionOpen(open bool, actor string, now time.Time) error
+	FailedEmailJobsCount() (int, error)
 }
 
 type PetitionService struct {
@@ -73,4 +74,9 @@ func (s *PetitionService) ClosePetition(actor string) error {
 // OpenPetition restores signing.
 func (s *PetitionService) OpenPetition(actor string) error {
 	return s.store.SetPetitionOpen(true, actor, s.clock.Now())
+}
+
+// FailedEmailJobsCount returns the number of dead-lettered email jobs.
+func (s *PetitionService) FailedEmailJobsCount() (int, error) {
+	return s.store.FailedEmailJobsCount()
 }

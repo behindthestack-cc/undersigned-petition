@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"net/textproto"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -135,9 +136,10 @@ func (c *FakeClock) Advance(d time.Duration) {
 
 // MailerSpy records every call made through the Mailer interface.
 type MailerSpy struct {
-	mu       sync.Mutex
-	Calls    []MailCall
-	FailNext bool // when true, the next send returns an error and resets to false
+	mu                sync.Mutex
+	Calls             []MailCall
+	FailNext          bool // when true, the next send returns an error and resets to false
+	FailNextSMTPCode  int  // when non-zero, the next send returns a textproto.Error with this code
 }
 
 type MailCall struct {
@@ -151,6 +153,11 @@ type MailCall struct {
 func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken, locale string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.FailNextSMTPCode > 0 {
+		code := m.FailNextSMTPCode
+		m.FailNextSMTPCode = 0
+		return &textproto.Error{Code: code, Msg: "simulated SMTP error"}
+	}
 	if m.FailNext {
 		m.FailNext = false
 		return errors.New("mailer spy: simulated send failure")
@@ -162,6 +169,15 @@ func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken, loc
 func (m *MailerSpy) SendAlreadySigned(address, locale string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.FailNextSMTPCode > 0 {
+		code := m.FailNextSMTPCode
+		m.FailNextSMTPCode = 0
+		return &textproto.Error{Code: code, Msg: "simulated SMTP error"}
+	}
+	if m.FailNext {
+		m.FailNext = false
+		return errors.New("mailer spy: simulated send failure")
+	}
 	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadySigned, Address: address, Locale: locale})
 	return nil
 }
@@ -169,6 +185,15 @@ func (m *MailerSpy) SendAlreadySigned(address, locale string) error {
 func (m *MailerSpy) SendAlreadyOnFile(address, locale string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.FailNextSMTPCode > 0 {
+		code := m.FailNextSMTPCode
+		m.FailNextSMTPCode = 0
+		return &textproto.Error{Code: code, Msg: "simulated SMTP error"}
+	}
+	if m.FailNext {
+		m.FailNext = false
+		return errors.New("mailer spy: simulated send failure")
+	}
 	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadyOnFile, Address: address, Locale: locale})
 	return nil
 }

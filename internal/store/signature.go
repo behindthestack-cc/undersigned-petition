@@ -9,6 +9,9 @@ import (
 	"petition/internal/domain"
 )
 
+// MaxEmailAttempts is the maximum number of attempts before a job is dead-lettered.
+const MaxEmailAttempts = 8
+
 // EmailJob is the store-level representation of a queued email send.
 type EmailJob struct {
 	ID          int64
@@ -18,6 +21,8 @@ type EmailJob struct {
 	Locale      string
 	Attempts    int
 	NextAttempt time.Time
+	FailedAt    *time.Time
+	LastError   string
 }
 
 // CreateSignatureInput bundles all data needed to atomically create a pending Signature,
@@ -228,7 +233,7 @@ func (s *PetitionStore) ClaimEmailJob(now time.Time) (*EmailJob, error) {
 	err = tx.QueryRow(`
 		SELECT id, kind, address, payload, locale, attempts, next_attempt
 		FROM email_jobs
-		WHERE done_at IS NULL AND next_attempt <= ?
+		WHERE done_at IS NULL AND failed_at IS NULL AND next_attempt <= ?
 		ORDER BY next_attempt
 		LIMIT 1`,
 		now,
@@ -268,6 +273,25 @@ func (s *PetitionStore) FailEmailJob(id int64, nextAttempt time.Time) error {
 		return fmt.Errorf("fail email job: %w", err)
 	}
 	return nil
+}
+
+// DeadLetterEmailJob marks an email job as permanently failed with a last_error.
+func (s *PetitionStore) DeadLetterEmailJob(id int64, lastError string, now time.Time) error {
+	_, err := s.db.Exec(`UPDATE email_jobs SET failed_at = ?, last_error = ? WHERE id = ?`, now, lastError, id)
+	if err != nil {
+		return fmt.Errorf("dead-letter email job: %w", err)
+	}
+	return nil
+}
+
+// FailedEmailJobsCount returns the count of dead-lettered email jobs.
+func (s *PetitionStore) FailedEmailJobsCount() (int, error) {
+	var count int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM email_jobs WHERE failed_at IS NOT NULL`).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("count failed email jobs: %w", err)
+	}
+	return count, nil
 }
 
 // TokenLookup is the result of looking up a confirmation token by hash.

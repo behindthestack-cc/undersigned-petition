@@ -59,6 +59,9 @@ func Migrate(db *sql.DB) error {
 	if err := migrateEmailJobsLocale(db); err != nil {
 		return fmt.Errorf("migrate email jobs locale: %w", err)
 	}
+	if err := migrateEmailJobsFailedAt(db); err != nil {
+		return fmt.Errorf("migrate email jobs failed_at: %w", err)
+	}
 	return nil
 }
 
@@ -92,6 +95,19 @@ func migrateArticlesStaging(db *sql.DB) error {
 // migrateEmailJobsLocale adds the locale column to email_jobs idempotently.
 func migrateEmailJobsLocale(db *sql.DB) error {
 	_, err := db.Exec(`ALTER TABLE email_jobs ADD COLUMN locale TEXT NOT NULL DEFAULT 'en'`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		return err
+	}
+	return nil
+}
+
+// migrateEmailJobsFailedAt adds the failed_at and last_error columns to email_jobs idempotently.
+func migrateEmailJobsFailedAt(db *sql.DB) error {
+	_, err := db.Exec(`ALTER TABLE email_jobs ADD COLUMN failed_at DATETIME`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		return err
+	}
+	_, err = db.Exec(`ALTER TABLE email_jobs ADD COLUMN last_error TEXT`)
 	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		return err
 	}
@@ -195,7 +211,9 @@ CREATE TABLE IF NOT EXISTS email_jobs (
     locale       TEXT    NOT NULL DEFAULT 'en',
     attempts     INTEGER NOT NULL DEFAULT 0,
     next_attempt DATETIME NOT NULL,
-    done_at      DATETIME
+    done_at      DATETIME,
+    failed_at    DATETIME,
+    last_error   TEXT
 );
 
 CREATE TABLE IF NOT EXISTS admin_users (
