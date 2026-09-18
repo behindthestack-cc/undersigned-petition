@@ -405,7 +405,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	resolvedEndonym := ""
+	var resolvedEndonym string
 	if loc, ok := i18n.Lookup(a.ResolvedLocale); ok {
 		resolvedEndonym = loc.Endonym
 	}
