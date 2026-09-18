@@ -572,3 +572,45 @@ func TestArticleLocale_notice_both(t *testing.T) {
 		t.Errorf("resolved locale should be 'de', got: %s", body)
 	}
 }
+
+func TestArticleLocale_newsIndex_languageLabels(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"Has German", "<p>Has German content</p>"},
+		"de": {"Hat Deutsch", "<p>Hat deutschen Inhalt</p>"},
+	})
+	setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"English Only", "<p>Only English content</p>"},
+	})
+	setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"English-French", "<p>English-French content</p>"},
+		"fr": {"Français seulement", "<p>Contenu français uniquement</p>"},
+	})
+
+	rr := adminGetPage(t, app, "/de/news", nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /de/news: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+
+	if !strings.Contains(body, "Hat deutschen Inhalt") {
+		t.Errorf("German-resolved article should appear on /de/news, got: %s", body)
+	}
+	if !strings.Contains(body, "Only English content") {
+		t.Errorf("English-only article should appear on /de/news, got: %s", body)
+	}
+	if !strings.Contains(body, "English-French content") {
+		t.Errorf("English-French article (falls back to en) should appear on /de/news, got: %s", body)
+	}
+
+	// Check for locale-label class: en-only and en-fr both resolved to en, so 2 labels
+	if !strings.Contains(body, "English") || !strings.Contains(body, "locale-label") {
+		t.Errorf("/de/news should show endonym 'English' with class locale-label for untranslated entries, got: %s", body)
+	}
+
+	// Articles that resolved to 'de' should not carry locale-label at all
+	if strings.Count(body, "locale-label") > 2 {
+		t.Errorf("expected at most 2 locale-labels on /de/news (en-only + en-fr falls back to en), got more\nbody: %s", body)
+	}
+}

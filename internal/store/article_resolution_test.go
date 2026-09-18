@@ -282,38 +282,60 @@ func titleContainsSuffix(title, suffix string) bool {
 	return strings.HasSuffix(title, "("+suffix+")")
 }
 
-func TestArticleResolution_ListPublishedArticles_resolves(t *testing.T) {
+func TestArticleResolution_ListPublishedArticles_mixedResolvedLocales(t *testing.T) {
 	s, clock := newResolutionTestStore(t)
 	now := clock.Now()
 
-	id1 := insertArticleDirectly(s, "article-one", "en", []string{"en", "fr"}, now)
-	insertArticleDirectly(s, "article-two", "en", []string{"en"}, now)
+	// Three articles: one with de doc, one with en+fr only, one with en only
+	insertArticleDirectly(s, "has-de", "en", []string{"en", "de"}, now)
+	insertArticleDirectly(s, "no-de-fr-only", "en", []string{"en", "fr"}, now)
+	insertArticleDirectly(s, "en-only", "en", []string{"en"}, now)
 
 	chain := []string{"en", "de", "fr"}
-	articles, total, err := s.ListPublishedArticles(1, 10, "fr", chain)
+	articles, total, err := s.ListPublishedArticles(1, 10, "de", chain)
 	if err != nil {
 		t.Fatalf("ListPublishedArticles: %v", err)
 	}
-	if total != 2 {
-		t.Errorf("total = %d, want 2", total)
+	if total != 3 {
+		t.Errorf("total = %d, want 3", total)
 	}
-	if len(articles) != 2 {
-		t.Fatalf("articles count = %d, want 2", len(articles))
+	if len(articles) != 3 {
+		t.Fatalf("articles count = %d, want 3", len(articles))
 	}
 
-	// Verify article-one (has fr) resolved to fr
-	var a1 *Article
-	for i := range articles {
-		if articles[i].ID == id1 {
-			a1 = &articles[i]
-			break
-		}
+	// Map results by slug
+	bySlug := make(map[string]Article)
+	for _, a := range articles {
+		bySlug[a.Slug] = a
 	}
-	if a1 == nil {
-		t.Fatal("article-one not found in results")
+
+	// has-de should resolve to de
+	if a, ok := bySlug["has-de"]; !ok {
+		t.Error("has-de not found in results")
+	} else if a.ResolvedLocale != "de" {
+		t.Errorf("has-de ResolvedLocale = %q, want 'de'", a.ResolvedLocale)
 	}
-	if !titleContainsSuffix(a1.Title, "fr") {
-		t.Errorf("article-one title = %q, should contain '(fr)'", a1.Title)
+
+	// no-de-fr-only: de absent, chain=[en,de,fr] → en (first with doc)
+	if a, ok := bySlug["no-de-fr-only"]; !ok {
+		t.Error("no-de-fr-only not found in results")
+	} else if a.ResolvedLocale != "en" {
+		t.Errorf("no-de-fr-only ResolvedLocale = %q, want 'en'", a.ResolvedLocale)
+	}
+
+	// en-only: de absent, chain=[en,de,fr] → en (first with doc)
+	if a, ok := bySlug["en-only"]; !ok {
+		t.Error("en-only not found in results")
+	} else if a.ResolvedLocale != "en" {
+		t.Errorf("en-only ResolvedLocale = %q, want 'en'", a.ResolvedLocale)
+	}
+
+	// Verify titles/excerpts match the resolved locale
+	if a, ok := bySlug["has-de"]; ok && !titleContainsSuffix(a.Title, "de") {
+		t.Errorf("has-de title = %q, should contain '(de)'", a.Title)
+	}
+	if a, ok := bySlug["no-de-fr-only"]; ok && !titleContainsSuffix(a.Title, "en") {
+		t.Errorf("no-de-fr-only title = %q, should contain '(en)'", a.Title)
 	}
 }
 

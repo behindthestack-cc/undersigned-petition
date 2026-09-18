@@ -452,6 +452,8 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int, requestedLocale
 			ar.Title, ar.Body = decodeArticleDocument(string(docJSON))
 			ar.PublishedTitle = ar.Title
 			ar.PublishedBody = ar.Body
+			ar.ResolvedLocale = rd.Locale
+			ar.Stale = rd.Stale
 		}
 		articles = append(articles, ar)
 	}
