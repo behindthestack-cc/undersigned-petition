@@ -73,9 +73,12 @@ type publicArticleData struct {
 	BypassActive    bool
 	ShowUpdatedDate bool
 	CanonicalPath   string
-	HrefLangLocales []i18n.Locale
+HrefLangLocales []i18n.Locale
 	CanonicalLocale string
 	XDefaultLocale  string
+	ResolvedLocale  string
+	ResolvedEndonym string
+	Stale           bool
 }
 
 func (h *Handler) registerArticleRoutes() {
@@ -408,8 +411,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-
-	availCodes, err := h.articles.AvailableLocales(a.ID)
+availCodes, err := h.articles.AvailableLocales(a.ID)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -434,6 +436,10 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var resolvedEndonym string
+	if loc, ok := i18n.Lookup(a.ResolvedLocale); ok {
+		resolvedEndonym = loc.Endonym
+	}
 	h.renderBoostedOrFull(w, r, "public_article.html", publicArticleData{
 		Loc:             h.loc(r),
 		ActiveNav:       "news",
@@ -443,9 +449,12 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		MetaDescription: truncateStr(blocks.PlainText(a.Body), 160),
 		ShowUpdatedDate: a.ShowUpdatedDate(),
 		CanonicalPath:   "/news/" + slug,
-		HrefLangLocales: hrefLangLocales,
+HrefLangLocales: hrefLangLocales,
 		CanonicalLocale: canonicalLocale,
 		XDefaultLocale:  xDefaultLocale,
+		ResolvedLocale:  a.ResolvedLocale,
+		ResolvedEndonym: resolvedEndonym,
+		Stale:           a.Stale,
 	})
 }
 

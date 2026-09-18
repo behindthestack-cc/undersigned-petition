@@ -92,6 +92,10 @@ news.empty: "No articles yet."
 
 article.updated_label: "Updated"
 
+content.fallback_notice: "This page isn't available in your language yet."
+content.stale_notice: "The original has changed since this was translated."
+content.stale_notice_link: "Read the original"
+
 date.format: "{{.day}} {{.month}} {{.year}}"
 date.month.1: "January"
 date.month.2: "February"

@@ -91,6 +91,10 @@ news.empty: "Noch keine Artikel."
 
 article.updated_label: "Aktualisiert"
 
+content.fallback_notice: "Diese Seite ist noch nicht in Ihrer Sprache verfügbar."
+content.stale_notice: "Das Original wurde geändert, seit diese Übersetzung erstellt wurde."
+content.stale_notice_link: "Original lesen"
+
 date.format: "{{.day}}. {{.month}} {{.year}}"
 date.month.1: "Januar"
 date.month.2: "Februar"

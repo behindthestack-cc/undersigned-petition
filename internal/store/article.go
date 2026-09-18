@@ -142,9 +142,10 @@ type Article struct {
 	PublishedImagePath string
 	LastPublishedAt    *time.Time
 
-	// ResolvedLocale is the locale that won resolution in GetArticleBySlug.
+// ResolvedLocale is the locale that won resolution in GetArticleBySlug.
 	// Empty for admin read paths.
 	ResolvedLocale string
+	Stale          bool
 }
 
 func (a *Article) HasUnpublishedChanges() bool {
@@ -388,6 +389,7 @@ func (s *PetitionStore) GetArticleBySlug(slug string, requestedLocale string, ch
 	a.PublishedTitle = a.Title
 	a.PublishedBody = a.Body
 	a.ResolvedLocale = rd.Locale
+	a.Stale = rd.Stale
 
 	return &a, nil
 }
