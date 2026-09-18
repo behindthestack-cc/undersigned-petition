@@ -4,10 +4,126 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"petition/internal/blocks"
 )
+
+// ResolvedDocument is the result of resolving an Article's document locale
+// against the requested locale and fallback chain.
+type ResolvedDocument struct {
+	Locale   string
+	Document *blocks.Document
+	Stale    bool
+}
+
+// resolveArticleDocument determines the best document for the given article
+// by walking the requested locale then the normalised fallback chain, and
+// computes staleness by comparing the winner's sidecar hashes against the
+// source locale's published document.
+// The source locale document is always fetched because it may be the winner
+// (making Stale false) or the comparison baseline.
+func (s *PetitionStore) resolveArticleDocument(id int64, slug string, requestedLocale string, chain []string, stage string) (*ResolvedDocument, error) {
+	// Build query args: chain locales for the IN clause
+	placeholders := make([]string, len(chain))
+	for i := range chain {
+		placeholders[i] = "?"
+	}
+
+	var whereClause, slugOrID string
+	if slug != "" {
+		whereClause = "a.slug = ? AND a.status = 'published'"
+		slugOrID = slug
+	} else {
+		whereClause = "a.id = ?"
+		slugOrID = fmt.Sprintf("%d", id)
+	}
+
+	placeholdersStr := strings.Join(placeholders, ",")
+	stageArgs := make([]interface{}, 0, len(chain)+3)
+	stageArgs = append(stageArgs, stage)
+	for _, loc := range chain {
+		stageArgs = append(stageArgs, loc)
+	}
+	stageArgs = append(stageArgs, slugOrID)
+
+	query := fmt.Sprintf(`
+		SELECT COALESCE(a.source_locale, 'en'), cd.locale, cd.document
+		FROM articles a
+		LEFT JOIN content_documents cd
+		  ON cd.entity_type = 'article' AND cd.entity_id = a.id AND cd.stage = ? AND cd.locale IN (%s)
+		WHERE %s`, placeholdersStr, whereClause)
+
+	rows, err := s.db.Query(query, stageArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("resolve article document: %w", err)
+	}
+	defer rows.Close()
+
+	var sourceLocale string
+	docsByLocale := make(map[string]*blocks.Document)
+	for rows.Next() {
+		var loc sql.NullString
+		var docJSON sql.NullString
+		if err := rows.Scan(&sourceLocale, &loc, &docJSON); err != nil {
+			return nil, fmt.Errorf("scan resolved doc: %w", err)
+		}
+		if docJSON.Valid && loc.Valid {
+			var doc blocks.Document
+			if err := json.Unmarshal([]byte(docJSON.String), &doc); err != nil {
+				return nil, fmt.Errorf("unmarshal resolved doc: %w", err)
+			}
+			docsByLocale[loc.String] = &doc
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate resolved docs: %w", err)
+	}
+
+	// Walk the order: requested locale first, then chain without requested
+	order := make([]string, 0, len(chain)+1)
+	order = append(order, requestedLocale)
+	for _, loc := range chain {
+		if loc != requestedLocale {
+			order = append(order, loc)
+		}
+	}
+
+	var winner *blocks.Document
+	var winnerLocale string
+	for _, loc := range order {
+		if doc, ok := docsByLocale[loc]; ok {
+			winner = doc
+			winnerLocale = loc
+			break
+		}
+	}
+	if winner == nil {
+		return nil, nil
+	}
+
+	// Compute staleness: compare sidecar hashes against source locale's document
+	stale := false
+	if winnerLocale != sourceLocale && len(winner.Translation) > 0 {
+		srcDoc := docsByLocale[sourceLocale]
+		if srcDoc != nil {
+			for path, entry := range winner.Translation {
+				srcHash := blocks.SourceHashForSlot(srcDoc, path)
+				if srcHash != "" && srcHash != entry.SourceHash {
+					stale = true
+					break
+				}
+			}
+		}
+	}
+
+	return &ResolvedDocument{
+		Locale:   winnerLocale,
+		Document: winner,
+		Stale:    stale,
+	}, nil
+}
 
 // Article is a blog-post-style content item tied to the petition.
 // Working Copy fields (Title, Body, ImagePath) are what the admin edits.
@@ -23,6 +139,7 @@ type Article struct {
 	Status      string
 	CreatedAt   time.Time
 	PublishedAt *time.Time
+	SourceLocale string
 
 	PublishedTitle     string
 	PublishedBody      string
@@ -233,16 +350,51 @@ func (s *PetitionStore) GetArticleByID(id int64) (*Article, error) {
 }
 
 // GetArticleBySlug returns a published Article by its frozen slug, or nil if not found.
-// The returned Article's Title, Body, and ImagePath contain the Published Copy
-// (what the public should see).
-func (s *PetitionStore) GetArticleBySlug(slug string) (*Article, error) {
-	return s.readArticle(0, slug, "published")
+// The document locale is resolved against the given requested locale and fallback chain.
+func (s *PetitionStore) GetArticleBySlug(slug string, requestedLocale string, chain []string) (*Article, error) {
+	// First get the article row (without document)
+	var a Article
+	var publishedAt sql.NullTime
+	err := s.db.QueryRow(
+		`SELECT id, COALESCE(slug,''), COALESCE(image_path,''), status, created_at, published_at,
+		        COALESCE(published_image_path,''), COALESCE(source_locale, 'en')
+		 FROM articles WHERE slug = ? AND status = 'published'`,
+		slug,
+	).Scan(&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
+		&a.PublishedImagePath, &a.SourceLocale)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get article by slug: %w", err)
+	}
+	a.PublishedAt = nullTimeToPointer(publishedAt)
+
+	// Resolve the document
+	rd, err := s.resolveArticleDocument(a.ID, slug, requestedLocale, chain, "published")
+	if err != nil {
+		return nil, fmt.Errorf("resolve article document: %w", err)
+	}
+	if rd == nil {
+		return nil, nil
+	}
+
+	// Decode document into Title/Body
+	docJSON, err := json.Marshal(rd.Document)
+	if err != nil {
+		return nil, fmt.Errorf("marshal resolved doc: %w", err)
+	}
+	a.Title, a.Body = decodeArticleDocument(string(docJSON))
+	a.PublishedTitle = a.Title
+	a.PublishedBody = a.Body
+
+	return &a, nil
 }
 
 // ListPublishedArticles returns a page of published Articles ordered by
-// first-published-at (published_at) DESC. The returned Articles' Title, Body,
-// and ImagePath contain the Published Copy.
-func (s *PetitionStore) ListPublishedArticles(page, perPage int) ([]Article, int, error) {
+// first-published-at (published_at) DESC. Each article's document is resolved
+// against the given requested locale and fallback chain.
+func (s *PetitionStore) ListPublishedArticles(page, perPage int, requestedLocale string, chain []string) ([]Article, int, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -253,12 +405,11 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int) ([]Article, int
 		return nil, 0, fmt.Errorf("count published articles: %w", err)
 	}
 
+	// Fetch articles and their articles.source_locale
 	rows, err := s.db.Query(
 		`SELECT a.id, COALESCE(a.slug,''), COALESCE(a.image_path,''), a.status, a.created_at, a.published_at,
-		        COALESCE(a.published_image_path,''), a.last_published_at,
-		        cd.document
+		        COALESCE(a.published_image_path,''), a.last_published_at, COALESCE(a.source_locale, 'en')
 		 FROM articles a
-		 LEFT JOIN content_documents cd ON cd.entity_type = 'article' AND cd.entity_id = a.id AND cd.stage = 'published' AND cd.locale = 'en'
 		 WHERE a.status = 'published' ORDER BY a.published_at DESC LIMIT ? OFFSET ?`,
 		perPage, offset,
 	)
@@ -267,25 +418,43 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int) ([]Article, int
 	}
 	defer rows.Close()
 
-	var articles []Article
+	type articleRow struct {
+		Article
+		docJSON sql.NullString
+	}
+	var articleRows []articleRow
 	for rows.Next() {
-		var a Article
+		var ar articleRow
 		var publishedAt, lastPublishedAt sql.NullTime
-		var docJSON sql.NullString
-		if err := rows.Scan(&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
-			&a.PublishedImagePath, &lastPublishedAt, &docJSON); err != nil {
+		if err := rows.Scan(&ar.ID, &ar.Slug, &ar.ImagePath, &ar.Status, &ar.CreatedAt, &publishedAt,
+			&ar.PublishedImagePath, &lastPublishedAt, &ar.SourceLocale); err != nil {
 			return nil, 0, fmt.Errorf("scan article: %w", err)
 		}
-		a.PublishedAt = nullTimeToPointer(publishedAt)
-		a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
+		ar.PublishedAt = nullTimeToPointer(publishedAt)
+		ar.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
+		articleRows = append(articleRows, ar)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate articles: %w", err)
+	}
 
-		if docJSON.Valid {
-			a.Title, a.Body = decodeArticleDocument(docJSON.String)
-			a.PublishedTitle = a.Title
-			a.PublishedBody = a.Body
+	// Resolve document for each article
+	articles := make([]Article, 0, len(articleRows))
+	for _, ar := range articleRows {
+		rd, err := s.resolveArticleDocument(ar.ID, "", requestedLocale, chain, "published")
+		if err != nil {
+			return nil, 0, fmt.Errorf("resolve article %d: %w", ar.ID, err)
 		}
-
-		articles = append(articles, a)
+		if rd != nil {
+			docJSON, err := json.Marshal(rd.Document)
+			if err != nil {
+				return nil, 0, fmt.Errorf("marshal resolved doc: %w", err)
+			}
+			ar.Title, ar.Body = decodeArticleDocument(string(docJSON))
+			ar.PublishedTitle = ar.Title
+			ar.PublishedBody = ar.Body
+		}
+		articles = append(articles, ar.Article)
 	}
 	return articles, total, rows.Err()
 }

@@ -70,6 +70,9 @@ func Migrate(db *sql.DB) error {
 	if err := migrateArticleContentDocuments(db); err != nil {
 		return fmt.Errorf("migrate article content documents: %w", err)
 	}
+	if err := migrateArticlesSourceLocale(db); err != nil {
+		return fmt.Errorf("migrate articles source locale: %w", err)
+	}
 	return nil
 }
 
@@ -335,6 +338,15 @@ func migrateArticleContentDocuments(db *sql.DB) error {
 		}
 	}
 
+	return nil
+}
+
+// migrateArticlesSourceLocale adds source_locale to articles idempotently.
+func migrateArticlesSourceLocale(db *sql.DB) error {
+	_, err := db.Exec(`ALTER TABLE articles ADD COLUMN source_locale TEXT NOT NULL DEFAULT 'en'`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		return fmt.Errorf("add articles.source_locale: %w", err)
+	}
 	return nil
 }
 

@@ -337,6 +337,16 @@ func (h *Handler) saveArticleImage(r *http.Request, id int64) error {
 	return h.articles.SetImagePath(id, imagePath)
 }
 
+// normalisedChain reads the fallback chain from settings, normalises it,
+// and returns the ordered list of locale codes. Never returns empty.
+func (h *Handler) normalisedChain() []string {
+	raw, err := h.settings.GetRawChain()
+	if err != nil {
+		return i18n.RegistryCodes()
+	}
+	return i18n.NormaliseFallbackChain(raw)
+}
+
 // --- Public handlers ---
 
 func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
@@ -345,7 +355,9 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 		page = p
 	}
 	const perPage = 10
-	articles, total, err := h.articles.ListPublic(page, perPage)
+	requestedLocale := i18n.FromContext(r.Context()).Code
+	chain := h.normalisedChain()
+	articles, total, err := h.articles.ListPublic(page, perPage, requestedLocale, chain)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -379,7 +391,9 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	a, err := h.articles.GetBySlug(slug)
+	requestedLocale := i18n.FromContext(r.Context()).Code
+	chain := h.normalisedChain()
+	a, err := h.articles.GetBySlug(slug, requestedLocale, chain)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

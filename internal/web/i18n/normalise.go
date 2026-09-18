@@ -40,6 +40,11 @@ func NormaliseFallbackChain(raw string) []string {
 	return result
 }
 
+// RegistryCodes returns the ordered list of all registered locale codes.
+func RegistryCodes() []string {
+	return registryCodes()
+}
+
 func registryCodes() []string {
 	codes := make([]string, len(Registry))
 	for i, l := range Registry {

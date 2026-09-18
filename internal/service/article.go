@@ -15,8 +15,8 @@ type articleStore interface {
 	PublishArticle(id int64, slug, actor string, now time.Time) error
 	DiscardArticleChanges(id int64, actor string, now time.Time) error
 	GetArticleByID(id int64) (*store.Article, error)
-	GetArticleBySlug(slug string) (*store.Article, error)
-	ListPublishedArticles(page, perPage int) ([]store.Article, int, error)
+	GetArticleBySlug(slug string, requestedLocale string, chain []string) (*store.Article, error)
+	ListPublishedArticles(page, perPage int, requestedLocale string, chain []string) ([]store.Article, int, error)
 	ListAllArticles() ([]store.Article, error)
 	SlugExists(slug string, excludeID int64) (bool, error)
 	UpdateImagePath(id int64, imagePath string) error
@@ -64,9 +64,10 @@ func (s *ArticleService) Publish(id int64, actor string) error {
 	return s.store.PublishArticle(id, slug, actor, s.clock.Now())
 }
 
-// GetBySlug returns a published Article by its frozen slug.
-func (s *ArticleService) GetBySlug(slug string) (*store.Article, error) {
-	return s.store.GetArticleBySlug(slug)
+// GetBySlug returns a published Article by its frozen slug,
+// resolved against the requested locale and fallback chain.
+func (s *ArticleService) GetBySlug(slug string, requestedLocale string, chain []string) (*store.Article, error) {
+	return s.store.GetArticleBySlug(slug, requestedLocale, chain)
 }
 
 // GetByID returns an Article by its ID (admin use).
@@ -74,9 +75,10 @@ func (s *ArticleService) GetByID(id int64) (*store.Article, error) {
 	return s.store.GetArticleByID(id)
 }
 
-// ListPublic returns a paginated slice of published Articles, newest first.
-func (s *ArticleService) ListPublic(page, perPage int) ([]store.Article, int, error) {
-	return s.store.ListPublishedArticles(page, perPage)
+// ListPublic returns a paginated slice of published Articles, newest first,
+// with each article's document resolved against the requested locale and chain.
+func (s *ArticleService) ListPublic(page, perPage int, requestedLocale string, chain []string) ([]store.Article, int, error) {
+	return s.store.ListPublishedArticles(page, perPage, requestedLocale, chain)
 }
 
 // ListAll returns all Articles (draft + published) for the admin list.

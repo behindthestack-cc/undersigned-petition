@@ -46,7 +46,8 @@ var sitemapPageRoutes = []pageRoute{
 }
 
 func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
-	articles, _, err := h.articles.ListPublic(1, 10000)
+	defaultLocale := i18n.DefaultLocale().Code
+	articles, _, err := h.articles.ListPublic(1, 10000, defaultLocale, i18n.RegistryCodes())
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

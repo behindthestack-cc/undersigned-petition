@@ -159,7 +159,7 @@ func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
 		t.Fatalf("EditArticle: %v", err)
 	}
 
-	bySlug, err := s.GetArticleBySlug("my-slug")
+	bySlug, err := s.GetArticleBySlug("my-slug", "en", []string{"en", "de", "fr"})
 	if err != nil {
 		t.Fatalf("GetArticleBySlug: %v", err)
 	}
@@ -173,7 +173,7 @@ func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
 		t.Errorf("public body = %q, want %q (published copy, not working copy)", bySlug.Body, "<p>Working body</p>")
 	}
 
-	articles, total, err := s.ListPublishedArticles(1, 10)
+	articles, total, err := s.ListPublishedArticles(1, 10, "en", []string{"en", "de", "fr"})
 	if err != nil {
 		t.Fatalf("ListPublishedArticles: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestArticleStaging_listPublishedOrderByFirstPublishedAt(t *testing.T) {
 		t.Fatalf("PublishArticle id1: %v", err)
 	}
 
-	articles, total, err := s.ListPublishedArticles(1, 10)
+	articles, total, err := s.ListPublishedArticles(1, 10, "en", []string{"en", "de", "fr"})
 	if err != nil {
 		t.Fatalf("ListPublishedArticles: %v", err)
 	}
@@ -256,7 +256,7 @@ func TestArticleStaging_rePublishDoesNotChangeNewsOrder(t *testing.T) {
 		t.Fatalf("re-publish article A: %v", err)
 	}
 
-	articles, _, _ := s.ListPublishedArticles(1, 10)
+	articles, _, _ := s.ListPublishedArticles(1, 10, "en", []string{"en", "de", "fr"})
 	if len(articles) < 2 {
 		t.Fatalf("expected 2 articles, got %d", len(articles))
 	}
@@ -291,7 +291,7 @@ func TestArticleStaging_getBySlugRequiresPublished(t *testing.T) {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
-	a, err := s.GetArticleBySlug("draft-slug")
+	a, err := s.GetArticleBySlug("draft-slug", "en", []string{"en", "de", "fr"})
 	if err != nil {
 		t.Fatalf("GetArticleBySlug: %v", err)
 	}
@@ -299,7 +299,7 @@ func TestArticleStaging_getBySlugRequiresPublished(t *testing.T) {
 		t.Fatal("GetArticleBySlug returned nil for published article")
 	}
 
-	a, err = s.GetArticleBySlug("nonexistent")
+	a, err = s.GetArticleBySlug("nonexistent", "en", []string{"en", "de", "fr"})
 	if err != nil {
 		t.Fatalf("GetArticleBySlug nonexistent: %v", err)
 	}
@@ -441,7 +441,7 @@ func TestArticleStaging_backfill(t *testing.T) {
 	}
 
 	// Public query returns published copy from backfill
-	bySlug, err := s.GetArticleBySlug("legacy-article")
+	bySlug, err := s.GetArticleBySlug("legacy-article", "en", []string{"en", "de", "fr"})
 	if err != nil {
 		t.Fatalf("GetArticleBySlug: %v", err)
 	}
