@@ -88,6 +88,19 @@ and **register drift to du/tu**, both of which produce output that looks perfect
 the emphasis on the wrong word, and no automatic check catches that. The approval gate is the
 control; that is what it is for.
 
+**The paragraph above this list is in tension with the first measurement, and is left standing.**
+Spike #169 found the opposite ordering: **zero** register drift in 1,112 calls across both
+languages and every candidate, **one** glossary miss in 228 applicable terms on the viable
+candidates, and the token check as the only check that discriminated between candidates at all. On
+that corpus the "cheap half" was the discriminating half. This is one corpus of formal source
+prose with an explicit register instruction in the prompt, which is far too little to overturn the
+reasoning here — but whoever builds `internal/translator` should know the prediction has been
+tested once and did not hold. All three checks stay. See `scripts/spike169/FINDINGS.md`.
+
+The one glossary miss is precisely the failure this section describes: `The Ostpark Residents'
+Initiative` → `Bürgerinitiative Ostpark`, idiomatic German carrying the wrong glossary term, with
+every structural check passing. That case is the argument for keeping check 2 deterministic.
+
 ## Consequences
 
 - **Failure is a repair retry naming the fault**, then a **partial write**: slots that passed get
@@ -95,8 +108,22 @@ control; that is what it is for.
   idempotent by construction — each attempt translates only the slots whose hash is missing or
   stale — and `done_at` is set only when every `machine` slot lands.
 - Nothing partial can reach the public: it lands in the Working Copy, and approval is Publish.
-- **Tokenize-everything is adopted without empirical evidence**, behind a named trigger: if a
-  fidelity spike shows it violating materially more often than the alternative shape, it is
+- **Tokenize-everything was adopted without empirical evidence**, behind a named trigger: if a
+  fidelity spike showed it violating materially more often than the alternative shape, it would be
   replaced. The choice is reversible inside `internal/blocks` — the port and the checks do not
-  change — so it fails the hard-to-reverse test that would have justified stalling on it.
+  change — so it failed the hard-to-reverse test that would have justified stalling on it.
+
+  **The trigger was tested and stays unpulled** (spike #169, `scripts/spike169/FINDINGS.md`).
+  Tokenize-everything against inline-only-plus-array, 50 Text Slots × de/fr, on both models that
+  passed the structured-output gate: **0 token violations out of 100 for each shape on each
+  model** — indistinguishable, not merely "not materially worse". Tokenize-everything stands and
+  `internal/blocks` can be specified against it.
+
+  Two further findings from that spike bind this ADR. **The default model is
+  `google/gemini-3.1-flash-lite` pinned `google-vertex/global`** (fallback
+  `anthropic/claude-haiku-4.5` pinned `anthropic`), both with zero violations on all three checks.
+  And **`require_parameters: true` earns its place**: `mistralai/mistral-small-3.2-24b-instruct`
+  at `deepinfra/fp8` advertises `structured_outputs` and does not honour it, returning `{` padded
+  to `max_tokens` in 87 of 100 calls. Advertised is not honoured, per endpoint, exactly as the
+  routing decision above assumes.
 - The campaign glossary becomes load-bearing, and its shape is a separate open decision.

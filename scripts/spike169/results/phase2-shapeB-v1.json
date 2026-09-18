@@ -1,0 +1,3450 @@
+[
+  {
+    "slot_id": "ar-01",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "What the rezoning decision actually says",
+    "sent": "What the rezoning decision actually says",
+    "output": "Was die Entscheidung zur Umwidmung tatsächlich besagt",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693242-Z1W6XVNSjZVzQDqAJzNj",
+      "content": "{\n  \"blocks\": [\n    \"Was die Entscheidung zur Umwidmung tatsächlich besagt\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 349,
+      "completion_tokens": 27,
+      "cost": 0.00012775,
+      "generation_time_ms": 701,
+      "tokens_per_second": 38.516405135520685,
+      "strict_honoured": true,
+      "wall_seconds": 0.885606917
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "rezoning"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-02",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe rezoning motion passed on 12 March by nine votes to seven. \u003cb\u003eTwo councillors who had pledged to oppose it did not attend.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "The rezoning motion passed on 12 March by nine votes to seven. {{1}}Two councillors who had pledged to oppose it did not attend.{{/1}}",
+    "output": "Der Antrag auf Umwidmung wurde am 12. März mit neun zu sieben Stimmen angenommen. {{1}}Zwei Ratsmitglieder, die zugesagt hatten, dagegen zu stimmen, nahmen nicht an der Ratssitzung teil.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693244-EYmFR5iBnuS9synYN3P5",
+      "content": "{\n  \"blocks\": [\n    \"Der Antrag auf Umwidmung wurde am 12. März mit neun zu sieben Stimmen angenommen. {{1}}Zwei Ratsmitglieder, die zugesagt hatten, dagegen zu stimmen, nahmen nicht an der Ratssitzung teil.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 377,
+      "completion_tokens": 71,
+      "cost": 0.00020075,
+      "generation_time_ms": 1333,
+      "tokens_per_second": 53.26331582895724,
+      "strict_honoured": true,
+      "wall_seconds": 1.393018292
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "rezoning"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-03",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe asked the planning office for the traffic study that the motion relies on. They told us it had not been commissioned.\u003c/div\u003e",
+    "sent": "We asked the planning office for the traffic study that the motion relies on. They told us it had not been commissioned.",
+    "output": "Wir haben das Bauamt um die Verkehrsstudie gebeten, auf die sich der Antrag stützt. Man teilte uns mit, dass diese nicht in Auftrag gegeben wurde.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693244-UzIxkz54EumQ3aeO6tXK",
+      "content": "{\n  \"blocks\": [\n    \"Wir haben das Bauamt um die Verkehrsstudie gebeten, auf die sich der Antrag stützt. Man teilte uns mit, dass diese nicht in Auftrag gegeben wurde.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 365,
+      "completion_tokens": 50,
+      "cost": 0.00016625,
+      "generation_time_ms": 573,
+      "tokens_per_second": 87.26003490401396,
+      "strict_honoured": true,
+      "wall_seconds": 0.64389425
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "planning office"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-04",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eHere is what the developer's own application concedes:\u003c/div\u003e\u003cul\u003e\u003cli\u003eThe site currently absorbs surface water for the whole northern slope\u003c/li\u003e\u003cli\u003eNo replacement drainage is proposed\u003c/li\u003e\u003cli\u003eConstruction traffic would use Lindenstraße for nineteen months\u003c/li\u003e\u003c/ul\u003e",
+    "sent": "Here is what the developer's own application concedes:\nThe site currently absorbs surface water for the whole northern slope\nNo replacement drainage is proposed\nConstruction traffic would use Lindenstraße for nineteen months",
+    "output": "Dies ist das, was der Antrag des Entwicklers selbst einräumt:\nDas Gelände nimmt derzeit Oberflächenwasser für den gesamten Nordhang auf\nEs wird keine Ersatzentwässerung vorgeschlagen\nDer Baustellenverkehr würde die Lindenstraße neunzehn Monate lang nutzen",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693245-DNMhCRETuY2Vzqi4Ioef",
+      "content": "{\n  \"blocks\": [\n    \"Dies ist das, was der Antrag des Entwicklers selbst einräumt:\",\n    \"Das Gelände nimmt derzeit Oberflächenwasser für den gesamten Nordhang auf\",\n    \"Es wird keine Ersatzentwässerung vorgeschlagen\",\n    \"Der Baustellenverkehr würde die Lindenstraße neunzehn Monate lang nutzen\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 381,
+      "completion_tokens": 80,
+      "cost": 0.00021525,
+      "generation_time_ms": 766,
+      "tokens_per_second": 104.43864229765013,
+      "strict_honoured": true,
+      "wall_seconds": 0.83418225
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-05",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe public transport case does not hold up either. The nearest tram stop is \u003cb\u003eeleven minutes' walk\u003c/b\u003e, not the four minutes claimed in the application.\u003c/div\u003e",
+    "sent": "The public transport case does not hold up either. The nearest tram stop is {{1}}eleven minutes' walk{{/1}}, not the four minutes claimed in the application.",
+    "output": "Auch das Argument zum Nahverkehr hält nicht stand. Die nächste Straßenbahnhaltestelle ist {{1}}elf Gehminuten{{/1}} entfernt, nicht die im Antrag behaupteten vier Minuten.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693245-KafUzAFuzS84hwymx9PQ",
+      "content": "{\n  \"blocks\": [\n    \"Auch das Argument zum Nahverkehr hält nicht stand. Die nächste Straßenbahnhaltestelle ist {{1}}elf Gehminuten{{/1}} entfernt, nicht die im Antrag behaupteten vier Minuten.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 377,
+      "completion_tokens": 56,
+      "cost": 0.00017825,
+      "generation_time_ms": 785,
+      "tokens_per_second": 71.3375796178344,
+      "strict_honoured": true,
+      "wall_seconds": 0.855102209
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "public transport"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-06",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "Three questions the council has not answered",
+    "sent": "Three questions the council has not answered",
+    "output": "Drei Fragen, die der Stadtrat nicht beantwortet hat",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-VjeFmFC4MpQGcPoygDOt",
+      "content": "{\n  \"blocks\": [\n    \"Drei Fragen, die der Stadtrat nicht beantwortet hat\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 349,
+      "completion_tokens": 28,
+      "cost": 0.00012925,
+      "generation_time_ms": 591,
+      "tokens_per_second": 47.377326565143825,
+      "strict_honoured": true,
+      "wall_seconds": 0.66148875
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-07",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eFirst: who commissioned the valuation, and why was it not published alongside the motion?\u003c/div\u003e",
+    "sent": "First: who commissioned the valuation, and why was it not published alongside the motion?",
+    "output": "Erstens: Wer hat das Gutachten in Auftrag gegeben und warum wurde es nicht zusammen mit dem Antrag veröffentlicht?",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-lPRpAHRGVX7tCLwHzODv",
+      "content": "{\n  \"blocks\": [\n    \"Erstens: Wer hat das Gutachten in Auftrag gegeben und warum wurde es nicht zusammen mit dem Antrag veröffentlicht?\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 359,
+      "completion_tokens": 37,
+      "cost": 0.00014525,
+      "generation_time_ms": 611,
+      "tokens_per_second": 60.55646481178396,
+      "strict_honoured": true,
+      "wall_seconds": 0.685507667
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-08",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eSecond: the air quality report was completed in January. \u003ci\u003eWhy was it withheld until after the vote?\u003c/i\u003e\u003c/div\u003e",
+    "sent": "Second: the air quality report was completed in January. {{1}}Why was it withheld until after the vote?{{/1}}",
+    "output": "Zweitens: Der Bericht zur Luftqualität wurde im Januar fertiggestellt. {{1}}Warum wurde er bis nach der Abstimmung zurückgehalten?{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-dQQy89KXMYoUIwwD09T7",
+      "content": "{\n  \"blocks\": [\n    \"Zweitens: Der Bericht zur Luftqualität wurde im Januar fertiggestellt. {{1}}Warum wurde er bis nach der Abstimmung zurückgehalten?{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 369,
+      "completion_tokens": 49,
+      "cost": 0.00016575,
+      "generation_time_ms": 641,
+      "tokens_per_second": 76.4430577223089,
+      "strict_honoured": true,
+      "wall_seconds": 0.717856
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "air quality"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-09",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThird: the council's own climate plan commits it to \u003cb\u003eno net loss of green space\u003c/b\u003e. How is eleven hectares compatible with that commitment?\u003c/div\u003e",
+    "sent": "Third: the council's own climate plan commits it to {{1}}no net loss of green space{{/1}}. How is eleven hectares compatible with that commitment?",
+    "output": "Drittens: Der eigene Klimaplan des Stadtrats verpflichtet diesen dazu, {{1}}keinen Nettoverlust an Grünfläche{{/1}} zuzulassen. Wie ist die Bebauung von elf Hektar mit dieser Verpflichtung vereinbar?",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693248-gKeC9lt5oKGpjUeQbI5F",
+      "content": "{\n  \"blocks\": [\n    \"Drittens: Der eigene Klimaplan des Stadtrats verpflichtet diesen dazu, {{1}}keinen Nettoverlust an Grünfläche{{/1}} zuzulassen. Wie ist die Bebauung von elf Hektar mit dieser Verpflichtung vereinbar?\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 376,
+      "completion_tokens": 70,
+      "cost": 0.000199,
+      "generation_time_ms": 712,
+      "tokens_per_second": 98.31460674157304,
+      "strict_honoured": true,
+      "wall_seconds": 0.779317208
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space",
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-10",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe put all three questions in writing on 2 April. You can read \u003ca href=\"https://example.org/letter\"\u003eour letter\u003c/a\u003e and the reply we received.\u003c/div\u003e",
+    "sent": "We put all three questions in writing on 2 April. You can read {{1}}our letter{{/1}} and the reply we received.",
+    "output": "Wir haben alle drei Fragen am 2. April schriftlich eingereicht. Sie können {{1}}unser Schreiben{{/1}} sowie die erhaltene Antwort nachlesen.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693248-AFIBKajNu34aoGQwvvDJ",
+      "content": "{\n  \"blocks\": [\n    \"Wir haben alle drei Fragen am 2. April schriftlich eingereicht. Sie können {{1}}unser Schreiben{{/1}} sowie die erhaltene Antwort nachlesen.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 371,
+      "completion_tokens": 51,
+      "cost": 0.00016925,
+      "generation_time_ms": 579,
+      "tokens_per_second": 88.08290155440415,
+      "strict_honoured": true,
+      "wall_seconds": 0.650635791
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-11",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "How to object before the deadline",
+    "sent": "How to object before the deadline",
+    "output": "Wie Sie vor Ablauf der Frist eine Einwendung einreichen",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693248-7TlV3k6rDiTKW4GBgpnB",
+      "content": "{\n  \"blocks\": [\n    \"Wie Sie vor Ablauf der Frist eine Einwendung einreichen\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 348,
+      "completion_tokens": 28,
+      "cost": 0.000129,
+      "generation_time_ms": 1037,
+      "tokens_per_second": 27.000964320154292,
+      "strict_honoured": true,
+      "wall_seconds": 1.102091875
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "deadline"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-12",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eObjections must reach the planning office in writing by \u003cb\u003e14 November\u003c/b\u003e. An email is sufficient; it does not need to be a formal letter.\u003c/div\u003e",
+    "sent": "Objections must reach the planning office in writing by {{1}}14 November{{/1}}. An email is sufficient; it does not need to be a formal letter.",
+    "output": "Einwendungen müssen das Bauamt schriftlich bis zum {{1}}14. November{{/1}} erreichen. Eine E-Mail ist ausreichend; es muss kein formeller Brief sein.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693256-ucCsGaKvII7wEUTHbCR8",
+      "content": "{\n  \"blocks\": [\n    \"Einwendungen müssen das Bauamt schriftlich bis zum {{1}}14. November{{/1}} erreichen. Eine E-Mail ist ausreichend; es muss kein formeller Brief sein.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 376,
+      "completion_tokens": 53,
+      "cost": 0.0001735,
+      "generation_time_ms": 734,
+      "tokens_per_second": 72.20708446866485,
+      "strict_honoured": true,
+      "wall_seconds": 0.800701041
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "planning office",
+        "objection"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-13",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eState your name, your address and one sentence on why the rezoning affects you. \u003ci\u003eThat is genuinely all that is required.\u003c/i\u003e\u003c/div\u003e",
+    "sent": "State your name, your address and one sentence on why the rezoning affects you. {{1}}That is genuinely all that is required.{{/1}}",
+    "output": "Geben Sie Ihren Namen, Ihre Anschrift und einen Satz dazu an, warum die Umwidmung Sie betrifft. {{1}}Das ist tatsächlich alles, was erforderlich ist.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-F820OQPrVmNJ8rWkfv7x",
+      "content": "{\n  \"blocks\": [\n    \"Geben Sie Ihren Namen, Ihre Anschrift und einen Satz dazu an, warum die Umwidmung Sie betrifft. {{1}}Das ist tatsächlich alles, was erforderlich ist.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 374,
+      "completion_tokens": 56,
+      "cost": 0.0001775,
+      "generation_time_ms": 634,
+      "tokens_per_second": 88.32807570977918,
+      "strict_honoured": true,
+      "wall_seconds": 0.700180791
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "rezoning"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-14",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eIf you would rather not write your own, we have a template you can adapt. \u003ca href=\"https://example.org/template\"\u003eDownload it here\u003c/a\u003e.\u003c/div\u003e",
+    "sent": "If you would rather not write your own, we have a template you can adapt. {{1}}Download it here{{/1}}.",
+    "output": "Falls Sie lieber nicht selbst schreiben möchten, haben wir eine Vorlage, die Sie anpassen können. {{1}}Laden Sie diese hier herunter{{/1}}.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-QX6H7dXPOpZgGVKKuIpb",
+      "content": "{\n  \"blocks\": [\n    \"Falls Sie lieber nicht selbst schreiben möchten, haben wir eine Vorlage, die Sie anpassen können. {{1}}Laden Sie diese hier herunter{{/1}}.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 369,
+      "completion_tokens": 49,
+      "cost": 0.00016575,
+      "generation_time_ms": 616,
+      "tokens_per_second": 79.54545454545455,
+      "strict_honoured": true,
+      "wall_seconds": 0.79644675
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-15",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eObjections are counted individually, so a household of four should send four. \u003cb\u003eA single joint letter counts once.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "Objections are counted individually, so a household of four should send four. {{1}}A single joint letter counts once.{{/1}}",
+    "output": "Einwendungen werden einzeln gezählt, daher sollte ein Haushalt mit vier Personen vier Einwendungen einreichen. {{1}}Ein gemeinsames Schreiben zählt nur einmal.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-s8vPfrkHIHS3CSvUF8KL",
+      "content": "{\n  \"blocks\": [\n    \"Einwendungen werden einzeln gezählt, daher sollte ein Haushalt mit vier Personen vier Einwendungen einreichen. {{1}}Ein gemeinsames Schreiben zählt nur einmal.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 371,
+      "completion_tokens": 52,
+      "cost": 0.00017075,
+      "generation_time_ms": 672,
+      "tokens_per_second": 77.38095238095238,
+      "strict_honoured": true,
+      "wall_seconds": 0.753806084
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "objection"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-16",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "What happened at the council meeting",
+    "sent": "What happened at the council meeting",
+    "output": "Was ist bei der Ratssitzung geschehen",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-NtOkoB8kC9zMhKgKOUJz",
+      "content": "{\n  \"blocks\": [\n    \"Was ist bei der Ratssitzung geschehen\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 348,
+      "completion_tokens": 26,
+      "cost": 0.000126,
+      "generation_time_ms": 659,
+      "tokens_per_second": 39.453717754172985,
+      "strict_honoured": true,
+      "wall_seconds": 0.738132083
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-17",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eAround two hundred residents came to the council meeting on Tuesday evening. The public gallery holds sixty.\u003c/div\u003e",
+    "sent": "Around two hundred residents came to the council meeting on Tuesday evening. The public gallery holds sixty.",
+    "output": "Etwa zweihundert Anwohner kamen am Dienstagabend zur Ratssitzung. Die Zuschauertribüne bietet Platz für sechzig Personen.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-We5lujwzJ9f8dHxRacvd",
+      "content": "{\n  \"blocks\": [\n    \"Etwa zweihundert Anwohner kamen am Dienstagabend zur Ratssitzung. Die Zuschauertribüne bietet Platz für sechzig Personen.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 360,
+      "completion_tokens": 45,
+      "cost": 0.0001575,
+      "generation_time_ms": 1329,
+      "tokens_per_second": 33.86004514672686,
+      "strict_honoured": true,
+      "wall_seconds": 1.401827333
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-18",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe mayor agreed to receive the petition but declined to commit to a pause. \u003cb\u003eShe did, however, confirm that the air quality report would be published in full.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "The mayor agreed to receive the petition but declined to commit to a pause. {{1}}She did, however, confirm that the air quality report would be published in full.{{/1}}",
+    "output": "Der Bürgermeister stimmte zu, die Petition entgegenzunehmen, lehnte es jedoch ab, sich zu einer Pause zu verpflichten. {{1}}Sie bestätigte jedoch, dass der Bericht zur Luftqualität in vollem Umfang veröffentlicht wird.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693256-33qYilVclgAHoa5GJrBy",
+      "content": "{\n  \"blocks\": [\n    \"Der Bürgermeister stimmte zu, die Petition entgegenzunehmen, lehnte es jedoch ab, sich zu einer Pause zu verpflichten. {{1}}Sie bestätigte jedoch, dass der Bericht zur Luftqualität in vollem Umfang veröffentlicht wird.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 381,
+      "completion_tokens": 67,
+      "cost": 0.00019575,
+      "generation_time_ms": 714,
+      "tokens_per_second": 93.83753501400561,
+      "strict_honoured": true,
+      "wall_seconds": 0.779984667
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "air quality",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-19",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThat is a real concession, and it is a direct result of the signatures collected so far.\u003cbr\u003eIt is not the freeze we asked for.\u003c/div\u003e",
+    "sent": "That is a real concession, and it is a direct result of the signatures collected so far.{{1}}It is not the freeze we asked for.",
+    "output": "Dies ist ein echtes Zugeständnis und ein direktes Ergebnis der bisher gesammelten Unterschriften.{{1}}Es ist nicht der Stopp, den wir gefordert haben.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693256-xVXg4KzcXCZQuYb8jHx2",
+      "content": "{\n  \"blocks\": [\n    \"Dies ist ein echtes Zugeständnis und ein direktes Ergebnis der bisher gesammelten Unterschriften.{{1}}Es ist nicht der Stopp, den wir gefordert haben.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 372,
+      "completion_tokens": 55,
+      "cost": 0.0001755,
+      "generation_time_ms": 844,
+      "tokens_per_second": 65.16587677725119,
+      "strict_honoured": true,
+      "wall_seconds": 0.915770708
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-20",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe next council meeting is on 3 December. We will be there, and we would like you to be there too.\u003c/div\u003e",
+    "sent": "The next council meeting is on 3 December. We will be there, and we would like you to be there too.",
+    "output": "Die nächste Ratssitzung findet am 3. Dezember statt. Wir werden dort sein und würden uns freuen, wenn Sie ebenfalls teilnehmen.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693253-cIuRpnQnYpp6MwvwnK3V",
+      "content": "{\n  \"blocks\": [\n    \"Die nächste Ratssitzung findet am 3. Dezember statt. Wir werden dort sein und würden uns freuen, wenn Sie ebenfalls teilnehmen.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 366,
+      "completion_tokens": 44,
+      "cost": 0.0001575,
+      "generation_time_ms": 787,
+      "tokens_per_second": 55.908513341804316,
+      "strict_honoured": true,
+      "wall_seconds": 0.852931292
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-21",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "Why green space is a health question, not a taste question",
+    "sent": "Why green space is a health question, not a taste question",
+    "output": "Warum die Grünfläche eine Gesundheitsfrage und keine Geschmacksfrage ist",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693253-VFpoPVfusoq4VVhi05Jq",
+      "content": "{\n  \"blocks\": [\n    \"Warum die Grünfläche eine Gesundheitsfrage und keine Geschmacksfrage ist\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 354,
+      "completion_tokens": 30,
+      "cost": 0.0001335,
+      "generation_time_ms": 688,
+      "tokens_per_second": 43.6046511627907,
+      "strict_honoured": true,
+      "wall_seconds": 0.756733292
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-22",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eResidents of this district live, on average, \u003cb\u003etwo and a half years less\u003c/b\u003e than residents of the districts across the river.\u003c/div\u003e",
+    "sent": "Residents of this district live, on average, {{1}}two and a half years less{{/1}} than residents of the districts across the river.",
+    "output": "Anwohner dieses Bezirks leben im Durchschnitt {{1}}zweieinhalb Jahre weniger{{/1}} als die Anwohner der Bezirke auf der anderen Seite des Flusses.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693253-V4DEiNujFDRQRmdMiTna",
+      "content": "{\n  \"blocks\": [\n    \"Anwohner dieses Bezirks leben im Durchschnitt {{1}}zweieinhalb Jahre weniger{{/1}} als die Anwohner der Bezirke auf der anderen Seite des Flusses.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 372,
+      "completion_tokens": 51,
+      "cost": 0.0001695,
+      "generation_time_ms": 749,
+      "tokens_per_second": 68.09078771695594,
+      "strict_honoured": true,
+      "wall_seconds": 0.826594709
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-23",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eAir quality is not the whole of that gap. It is a measurable part of it.\u003c/div\u003e",
+    "sent": "Air quality is not the whole of that gap. It is a measurable part of it.",
+    "output": "Die Luftqualität macht nicht die gesamte Lücke aus. Sie ist jedoch ein messbarer Teil davon.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693256-CoZZsCUH8hIfbEQpMUES",
+      "content": "{\n  \"blocks\": [\n    \"Die Luftqualität macht nicht die gesamte Lücke aus. Sie ist jedoch ein messbarer Teil davon.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 359,
+      "completion_tokens": 35,
+      "cost": 0.00014225,
+      "generation_time_ms": 706,
+      "tokens_per_second": 49.57507082152975,
+      "strict_honoured": true,
+      "wall_seconds": 0.785263792
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "air quality"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-24",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe city's own public health report puts it plainly: \u003ci\u003e\"Access to green space within 300 metres is the single strongest predictor of respiratory outcomes in the northern districts.\"\u003c/i\u003e\u003c/div\u003e",
+    "sent": "The city's own public health report puts it plainly: {{1}}\"Access to green space within 300 metres is the single strongest predictor of respiratory outcomes in the northern districts.\"{{/1}}",
+    "output": "Der städtische Gesundheitsbericht bringt es auf den Punkt: {{1}}\"Der Zugang zu einer Grünfläche im Umkreis von 300 Metern ist der stärkste einzelne Indikator für die Atemwegsgesundheit in den nördlichen Stadtteilen.\"{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693253-2ZU1tE4jt66pOTAcy9kw",
+      "content": "{\n  \"blocks\": [\n    \"Der städtische Gesundheitsbericht bringt es auf den Punkt: {{1}}\\\"Der Zugang zu einer Grünfläche im Umkreis von 300 Metern ist der stärkste einzelne Indikator für die Atemwegsgesundheit in den nördlichen Stadtteilen.\\\"{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 385,
+      "completion_tokens": 74,
+      "cost": 0.00020725,
+      "generation_time_ms": 738,
+      "tokens_per_second": 100.2710027100271,
+      "strict_honoured": true,
+      "wall_seconds": 0.812302208
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-25",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eOstpark is the only green space within 300 metres of the Nordstadt estate. There is no second one.\u003c/div\u003e",
+    "sent": "Ostpark is the only green space within 300 metres of the Nordstadt estate. There is no second one.",
+    "output": "Der Ostpark ist die einzige Grünfläche im Umkreis von 300 Metern der Siedlung Nordstadt. Es gibt keine zweite.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693254-NLAMsjzo5l19CNVsBFDX",
+      "content": "{\n  \"blocks\": [\n    \"Der Ostpark ist die einzige Grünfläche im Umkreis von 300 Metern der Siedlung Nordstadt. Es gibt keine zweite.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 366,
+      "completion_tokens": 43,
+      "cost": 0.000156,
+      "generation_time_ms": 689,
+      "tokens_per_second": 62.40928882438317,
+      "strict_honoured": true,
+      "wall_seconds": 0.753178792
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-26",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "Who we are",
+    "sent": "Who we are",
+    "output": "Wer wir sind",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693248-sX2YGOOWpyIGEhrSAZsr",
+      "content": "{\n  \"blocks\": [\n    \"Wer wir sind\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 345,
+      "completion_tokens": 19,
+      "cost": 0.00011475,
+      "generation_time_ms": 538,
+      "tokens_per_second": 35.31598513011152,
+      "strict_honoured": true,
+      "wall_seconds": 0.612973125
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-27",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe Ostpark Residents' Initiative is eleven people who live within a kilometre of the park. We have no party affiliation and no funding.\u003c/div\u003e",
+    "sent": "The Ostpark Residents' Initiative is eleven people who live within a kilometre of the park. We have no party affiliation and no funding.",
+    "output": "Die Anwohnerinitiative Ostpark besteht aus elf Personen, die im Umkreis von einem Kilometer um den Park wohnen. Wir sind parteilos und verfügen über keine Finanzierung.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693248-C6TimttoWAJYMvbsspsz",
+      "content": "{\n  \"blocks\": [\n    \"Die Anwohnerinitiative Ostpark besteht aus elf Personen, die im Umkreis von einem Kilometer um den Park wohnen. Wir sind parteilos und verfügen über keine Finanzierung.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 368,
+      "completion_tokens": 50,
+      "cost": 0.000167,
+      "generation_time_ms": 745,
+      "tokens_per_second": 67.11409395973155,
+      "strict_honoured": true,
+      "wall_seconds": 0.817760125
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-28",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eOur costs so far are \u003cb\u003eprinting and one website\u003c/b\u003e, paid for by the people whose names are on this page.\u003c/div\u003e",
+    "sent": "Our costs so far are {{1}}printing and one website{{/1}}, paid for by the people whose names are on this page.",
+    "output": "Unsere bisherigen Kosten belaufen sich auf {{1}}Druck und eine Website{{/1}}, bezahlt von den Personen, deren Namen auf dieser Seite stehen.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693249-Zkbt8fRz6ye93jvVGbaa",
+      "content": "{\n  \"blocks\": [\n    \"Unsere bisherigen Kosten belaufen sich auf {{1}}Druck und eine Website{{/1}}, bezahlt von den Personen, deren Namen auf dieser Seite stehen.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 369,
+      "completion_tokens": 48,
+      "cost": 0.00016425,
+      "generation_time_ms": 707,
+      "tokens_per_second": 67.89250353606789,
+      "strict_honoured": true,
+      "wall_seconds": 0.77733625
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-29",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eIf you would like to help, we need people who can knock on doors, not money. \u003ca href=\"https://example.org/help\"\u003eTell us when you are free\u003c/a\u003e.\u003c/div\u003e",
+    "sent": "If you would like to help, we need people who can knock on doors, not money. {{1}}Tell us when you are free{{/1}}.",
+    "output": "Wenn Sie helfen möchten, benötigen wir Menschen, die von Tür zu Tür gehen, kein Geld. {{1}}Teilen Sie uns mit, wann Sie Zeit haben{{/1}}.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693249-2NDQTh6CdOvIFb6kBxH5",
+      "content": "{\n  \"blocks\": [\n    \"Wenn Sie helfen möchten, benötigen wir Menschen, die von Tür zu Tür gehen, kein Geld. {{1}}Teilen Sie uns mit, wann Sie Zeit haben{{/1}}.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 374,
+      "completion_tokens": 52,
+      "cost": 0.0001715,
+      "generation_time_ms": 994,
+      "tokens_per_second": 52.313883299798796,
+      "strict_honoured": true,
+      "wall_seconds": 1.058618083
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-30",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe meet on the first Monday of every month at the community centre on Lindenstraße. Everyone who lives here is welcome.\u003c/div\u003e",
+    "sent": "We meet on the first Monday of every month at the community centre on Lindenstraße. Everyone who lives here is welcome.",
+    "output": "Wir treffen uns am ersten Montag jedes Monats im Gemeindezentrum in der Lindenstraße. Jeder Anwohner ist herzlich willkommen.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693249-EbZBZTxmBviHHRL2c3xp",
+      "content": "{\n  \"blocks\": [\n    \"Wir treffen uns am ersten Montag jedes Monats im Gemeindezentrum in der Lindenstraße. Jeder Anwohner ist herzlich willkommen.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 365,
+      "completion_tokens": 40,
+      "cost": 0.00015125,
+      "generation_time_ms": 1371,
+      "tokens_per_second": 29.175784099197667,
+      "strict_honoured": true,
+      "wall_seconds": 1.432643541
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-31",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eA correction: an earlier version of this article said the vote was \u003cb\u003eten to six\u003c/b\u003e. It was nine to seven. We have corrected it above.\u003c/div\u003e",
+    "sent": "A correction: an earlier version of this article said the vote was {{1}}ten to six{{/1}}. It was nine to seven. We have corrected it above.",
+    "output": "Eine Korrektur: Eine frühere Version dieses Artikels besagte, dass die Abstimmung {{1}}zehn zu sechs{{/1}} ausging. Es waren neun zu sieben. Wir haben dies oben korrigiert.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693249-Vo5s37PxdaTCtNtWsqkg",
+      "content": "{\n  \"blocks\": [\n    \"Eine Korrektur: Eine frühere Version dieses Artikels besagte, dass die Abstimmung {{1}}zehn zu sechs{{/1}} ausging. Es waren neun zu sieben. Wir haben dies oben korrigiert.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 376,
+      "completion_tokens": 63,
+      "cost": 0.0001885,
+      "generation_time_ms": 785,
+      "tokens_per_second": 80.2547770700637,
+      "strict_honoured": true,
+      "wall_seconds": 0.854560458
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-32",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe were asked whether signing this petition commits you to anything. \u003ci\u003eIt does not.\u003c/i\u003e Your signature is recorded once and you will hear from us only if you ask to.\u003c/div\u003e",
+    "sent": "We were asked whether signing this petition commits you to anything. {{1}}It does not.{{/1}} Your signature is recorded once and you will hear from us only if you ask to.",
+    "output": "Wir wurden gefragt, ob Sie sich durch das Unterzeichnen dieser Petition zu irgendetwas verpflichten. {{1}}Das ist nicht der Fall.{{/1}} Ihre Unterschrift wird einmalig erfasst und Sie werden nur dann von uns hören, wenn Sie dies wünschen.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693249-yef5kwZXqglfgBOBZXAz",
+      "content": "{\n  \"blocks\": [\n    \"Wir wurden gefragt, ob Sie sich durch das Unterzeichnen dieser Petition zu irgendetwas verpflichten. {{1}}Das ist nicht der Fall.{{/1}} Ihre Unterschrift wird einmalig erfasst und Sie werden nur dann von uns hören, wenn Sie dies wünschen.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 381,
+      "completion_tokens": 70,
+      "cost": 0.00020025,
+      "generation_time_ms": 1384,
+      "tokens_per_second": 50.578034682080926,
+      "strict_honoured": true,
+      "wall_seconds": 1.451542875
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-33",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eSeveral supporters have asked about the tram extension. It is a separate proposal, on a separate timetable, and this petition takes no position on it.\u003c/div\u003e",
+    "sent": "Several supporters have asked about the tram extension. It is a separate proposal, on a separate timetable, and this petition takes no position on it.",
+    "output": "Mehrere Unterstützer haben sich nach der Erweiterung des Nahverkehr erkundigt. Es handelt sich um einen separaten Vorschlag mit einem eigenen Zeitplan, und diese Petition bezieht dazu keine Stellung.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693249-UgQh6C6b3Xn129peJbzk",
+      "content": "{\n  \"blocks\": [\n    \"Mehrere Unterstützer haben sich nach der Erweiterung des Nahverkehr erkundigt. Es handelt sich um einen separaten Vorschlag mit einem eigenen Zeitplan, und diese Petition bezieht dazu keine Stellung.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 370,
+      "completion_tokens": 55,
+      "cost": 0.000175,
+      "generation_time_ms": 763,
+      "tokens_per_second": 72.08387942332897,
+      "strict_honoured": true,
+      "wall_seconds": 0.835340417
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-34",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe developer has now responded to our questions. \u003ca href=\"https://example.org/response\"\u003eTheir full statement is here\u003c/a\u003e, and we have reproduced it without editing.\u003c/div\u003e",
+    "sent": "The developer has now responded to our questions. {{1}}Their full statement is here{{/1}}, and we have reproduced it without editing.",
+    "output": "Der Bauträger hat nun auf unsere Fragen geantwortet. {{1}}Die vollständige Stellungnahme finden Sie hier{{/1}}, und wir haben sie ungekürzt wiedergegeben.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693250-XIzqm3GvFpFIeoVeFVlo",
+      "content": "{\n  \"blocks\": [\n    \"Der Bauträger hat nun auf unsere Fragen geantwortet. {{1}}Die vollständige Stellungnahme finden Sie hier{{/1}}, und wir haben sie ungekürzt wiedergegeben.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 370,
+      "completion_tokens": 53,
+      "cost": 0.000172,
+      "generation_time_ms": 758,
+      "tokens_per_second": 69.92084432717678,
+      "strict_honoured": true,
+      "wall_seconds": 0.836545958
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-35",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWhere we agree with the developer: this district does need housing, and it needs housing that people on local wages can afford.\u003c/div\u003e",
+    "sent": "Where we agree with the developer: this district does need housing, and it needs housing that people on local wages can afford.",
+    "output": "Wir stimmen dem Entwickler in folgendem Punkt zu: Dieser Stadtteil benötigt Wohnraum, und zwar Wohnraum, den sich Anwohner mit lokalem Einkommen leisten können.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-VWP0q3xs3sGkCNY9TPX5",
+      "content": "{\n  \"blocks\": [\n    \"Wir stimmen dem Entwickler in folgendem Punkt zu: Dieser Stadtteil benötigt Wohnraum, und zwar Wohnraum, den sich Anwohner mit lokalem Einkommen leisten können.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 366,
+      "completion_tokens": 51,
+      "cost": 0.000168,
+      "generation_time_ms": 715,
+      "tokens_per_second": 71.32867132867133,
+      "strict_honoured": true,
+      "wall_seconds": 0.785917458
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-36",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWhere we disagree: \u003cb\u003ethe application designates \u003ci\u003enone\u003c/i\u003e of the units as affordable\u003c/b\u003e, and the site is the wrong site regardless.\u003c/div\u003e",
+    "sent": "Where we disagree: {{1}}the application designates {{2}}none{{/2}} of the units as affordable{{/1}}, and the site is the wrong site regardless.",
+    "output": "Wo wir anderer Meinung sind: {{1}}der Antrag weist {{2}}keine{{/2}} der Einheiten als bezahlbar aus{{/1}}, und der Standort ist ohnehin der falsche Standort.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-jJJZiKd1JBXsrIAbYu42",
+      "content": "{\n  \"blocks\": [\n    \"Wo wir anderer Meinung sind: {{1}}der Antrag weist {{2}}keine{{/2}} der Einheiten als bezahlbar aus{{/1}}, und der Standort ist ohnehin der falsche Standort.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 377,
+      "completion_tokens": 60,
+      "cost": 0.00018425,
+      "generation_time_ms": 596,
+      "tokens_per_second": 100.67114093959732,
+      "strict_honoured": true,
+      "wall_seconds": 1.3257786249999999
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-37",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThree alternative sites were assessed by the council in 2023. All three remain undeveloped. None is a park.\u003c/div\u003e",
+    "sent": "Three alternative sites were assessed by the council in 2023. All three remain undeveloped. None is a park.",
+    "output": "Drei alternative Standorte wurden im Jahr 2023 vom Stadtrat geprüft. Alle drei sind weiterhin unbebaut. Keiner davon ist eine Grünfläche.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-dSpHdf7HSS3BoSDmhKYU",
+      "content": "{\n  \"blocks\": [\n    \"Drei alternative Standorte wurden im Jahr 2023 vom Stadtrat geprüft. Alle drei sind weiterhin unbebaut. Keiner davon ist eine Grünfläche.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 366,
+      "completion_tokens": 49,
+      "cost": 0.000165,
+      "generation_time_ms": 850,
+      "tokens_per_second": 57.64705882352941,
+      "strict_honoured": true,
+      "wall_seconds": 1.534404459
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-38",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eIf the council will not pause the rezoning, our next step is a formal complaint to the regional planning authority.\u003cbr\u003eWe would rather not need one.\u003c/div\u003e",
+    "sent": "If the council will not pause the rezoning, our next step is a formal complaint to the regional planning authority.{{1}}We would rather not need one.",
+    "output": "Wenn der Stadtrat die Umwidmung nicht aussetzt, ist unser nächster Schritt eine formelle Beschwerde bei der regionalen Planungsbehörde.{{1}}Wir würden eine solche lieber nicht benötigen.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693256-dWCd5gkBg2jR4fjA31IC",
+      "content": "{\n  \"blocks\": [\n    \"Wenn der Stadtrat die Umwidmung nicht aussetzt, ist unser nächster Schritt eine formelle Beschwerde bei der regionalen Planungsbehörde.{{1}}Wir würden eine solche lieber nicht benötigen.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 374,
+      "completion_tokens": 60,
+      "cost": 0.0001835,
+      "generation_time_ms": 651,
+      "tokens_per_second": 92.16589861751152,
+      "strict_honoured": true,
+      "wall_seconds": 0.725952792
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council",
+        "rezoning"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-01",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "We the undersigned residents call upon the city council to protect the Ostpark green space from the proposed development.",
+    "sent": "We the undersigned residents call upon the city council to protect the Ostpark green space from the proposed development.",
+    "output": "Wir, die unterzeichnenden Anwohner, fordern den Stadtrat dazu auf, die Grünfläche Ostpark vor der geplanten Bebauung zu schützen.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693242-Q8CVbMuH7bUKHC7RvlBT",
+      "content": "{\n  \"blocks\": [\n    \"Wir, die unterzeichnenden Anwohner, fordern den Stadtrat dazu auf, die Grünfläche Ostpark vor der geplanten Bebauung zu schützen.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 362,
+      "completion_tokens": 48,
+      "cost": 0.0001625,
+      "generation_time_ms": 790,
+      "tokens_per_second": 60.75949367088607,
+      "strict_honoured": true,
+      "wall_seconds": 0.985404791
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council",
+        "green space",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-02",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe council voted in March to rezone eleven hectares of public parkland. \u003cb\u003eThat decision was taken without a single public consultation.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "The council voted in March to rezone eleven hectares of public parkland. {{1}}That decision was taken without a single public consultation.{{/1}}",
+    "output": "Der Stadtrat hat im März für die Umwidmung von elf Hektar öffentlicher Parkfläche gestimmt. {{1}}Diese Entscheidung wurde ohne eine einzige öffentliche Anhörung getroffen.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693243-1goR3txaT1EX3A93rGuy",
+      "content": "{\n  \"blocks\": [\n    \"Der Stadtrat hat im März für die Umwidmung von elf Hektar öffentlicher Parkfläche gestimmt. {{1}}Diese Entscheidung wurde ohne eine einzige öffentliche Anhörung getroffen.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 374,
+      "completion_tokens": 58,
+      "cost": 0.0001805,
+      "generation_time_ms": 674,
+      "tokens_per_second": 86.053412462908,
+      "strict_honoured": true,
+      "wall_seconds": 0.74312975
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-03",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThis petition asks for three things, and no more than three:\u003c/div\u003e\u003cul\u003e\u003cli\u003eAn immediate freeze on the rezoning\u003c/li\u003e\u003cli\u003eA published air quality assessment\u003c/li\u003e\u003cli\u003eOne open council meeting before any further vote\u003c/li\u003e\u003c/ul\u003e",
+    "sent": "This petition asks for three things, and no more than three:\nAn immediate freeze on the rezoning\nA published air quality assessment\nOne open council meeting before any further vote",
+    "output": "Diese Petition fordert drei Dinge, und nicht mehr als drei:\nEin sofortiger Stopp der Umwidmung\nEine veröffentlichte Bewertung der Luftqualität\nEine öffentliche Ratssitzung vor jeder weiteren Abstimmung",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693257-vgkGGblyrskophXjaoNr",
+      "content": "{\n  \"blocks\": [\n    \"Diese Petition fordert drei Dinge, und nicht mehr als drei:\",\n    \"Ein sofortiger Stopp der Umwidmung\",\n    \"Eine veröffentlichte Bewertung der Luftqualität\",\n    \"Eine öffentliche Ratssitzung vor jeder weiteren Abstimmung\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 378,
+      "completion_tokens": 68,
+      "cost": 0.0001965,
+      "generation_time_ms": 743,
+      "tokens_per_second": 91.52086137281292,
+      "strict_honoured": true,
+      "wall_seconds": 0.81674525
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting",
+        "air quality",
+        "rezoning",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-04",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eEvery signature on this petition is a resident of this district. \u003ci\u003eWe are not an outside campaign.\u003c/i\u003e\u003c/div\u003e",
+    "sent": "Every signature on this petition is a resident of this district. {{1}}We are not an outside campaign.{{/1}}",
+    "output": "Jede Unterschrift auf dieser Petition stammt von einem Anwohner dieses Bezirks. {{1}}Wir sind keine externe Kampagne.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-BA7RC8i2r6nSls3CpruE",
+      "content": "{\n  \"blocks\": [\n    \"Jede Unterschrift auf dieser Petition stammt von einem Anwohner dieses Bezirks. {{1}}Wir sind keine externe Kampagne.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 368,
+      "completion_tokens": 45,
+      "cost": 0.0001595,
+      "generation_time_ms": 1194,
+      "tokens_per_second": 37.688442211055275,
+      "strict_honoured": true,
+      "wall_seconds": 1.263083958
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature",
+        "petition",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-05",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "The deadline for objections is 14 November. After that date the rezoning becomes final and no further challenge is possible.",
+    "sent": "The deadline for objections is 14 November. After that date the rezoning becomes final and no further challenge is possible.",
+    "output": "Die Frist für Einwendungen endet am 14. November. Nach diesem Datum wird die Umwidmung rechtskräftig und eine weitere Anfechtung ist nicht mehr möglich.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693243-tsU1ljjcdVudrjr0xXa6",
+      "content": "{\n  \"blocks\": [\n    \"Die Frist für Einwendungen endet am 14. November. Nach diesem Datum wird die Umwidmung rechtskräftig und eine weitere Anfechtung ist nicht mehr möglich.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 366,
+      "completion_tokens": 53,
+      "cost": 0.000171,
+      "generation_time_ms": 899,
+      "tokens_per_second": 58.954393770856505,
+      "strict_honoured": true,
+      "wall_seconds": 0.967572791
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "objection",
+        "rezoning",
+        "deadline"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-06",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe green space in question is the last unbuilt land within walking distance of the Nordstadt estate, home to \u003cb\u003efour thousand residents\u003c/b\u003e with no garden of their own.\u003c/div\u003e",
+    "sent": "The green space in question is the last unbuilt land within walking distance of the Nordstadt estate, home to {{1}}four thousand residents{{/1}} with no garden of their own.",
+    "output": "Die betreffende Grünfläche ist das letzte unbebaute Land in fußläufiger Entfernung zur Siedlung Nordstadt, in der {{1}}viertausend Anwohner{{/1}} ohne eigenen Garten leben.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693243-oMPfXkhKkZ8VzVpF0b8J",
+      "content": "{\n  \"blocks\": [\n    \"Die betreffende Grünfläche ist das letzte unbebaute Land in fußläufiger Entfernung zur Siedlung Nordstadt, in der {{1}}viertausend Anwohner{{/1}} ohne eigenen Garten leben.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 380,
+      "completion_tokens": 60,
+      "cost": 0.000185,
+      "generation_time_ms": 1361,
+      "tokens_per_second": 44.0852314474651,
+      "strict_honoured": true,
+      "wall_seconds": 1.431112417
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-07",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eRead the council's own \u003ca href=\"https://example.org/report\"\u003eair quality report\u003c/a\u003e — it records levels above the legal limit on six days last year.\u003c/div\u003e",
+    "sent": "Read the council's own {{1}}air quality report{{/1}} — it records levels above the legal limit on six days last year.",
+    "output": "Lesen Sie den eigenen {{1}}Luftqualitätsbericht{{/1}} des Stadtrats – er verzeichnet an sechs Tagen im letzten Jahr Werte über dem gesetzlichen Grenzwert.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693242-yRLDcMu36xilKc8P3lZf",
+      "content": "{\n  \"blocks\": [\n    \"Lesen Sie den eigenen {{1}}Luftqualitätsbericht{{/1}} des Stadtrats – er verzeichnet an sechs Tagen im letzten Jahr Werte über dem gesetzlichen Grenzwert.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 371,
+      "completion_tokens": 55,
+      "cost": 0.00017525,
+      "generation_time_ms": 643,
+      "tokens_per_second": 85.53654743390358,
+      "strict_honoured": true,
+      "wall_seconds": 0.835034542
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council",
+        "air quality"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-08",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe are not opposed to housing.\u003cbr\u003eWe are opposed to housing built on the only green space this district has left.\u003c/div\u003e",
+    "sent": "We are not opposed to housing.{{1}}We are opposed to housing built on the only green space this district has left.",
+    "output": "Wir sind nicht gegen Wohnungsbau.{{1}}Wir sind gegen Wohnungsbau auf der einzigen Grünfläche, die diesem Bezirk noch geblieben ist.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693243-FiyOejJt4Hl19QauiQHn",
+      "content": "{\n  \"blocks\": [\n    \"Wir sind nicht gegen Wohnungsbau.{{1}}Wir sind gegen Wohnungsbau auf der einzigen Grünfläche, die diesem Bezirk noch geblieben ist.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 367,
+      "completion_tokens": 46,
+      "cost": 0.00016075,
+      "generation_time_ms": 1346,
+      "tokens_per_second": 34.17533432392273,
+      "strict_honoured": true,
+      "wall_seconds": 1.410018291
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-09",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eIf you live, work or study in this district, your signature carries weight at the council meeting. \u003cb\u003ePlease add it before \u003ci\u003e14 November\u003c/i\u003e.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "If you live, work or study in this district, your signature carries weight at the council meeting. {{1}}Please add it before {{2}}14 November{{/2}}.{{/1}}",
+    "output": "Wenn Sie in diesem Bezirk wohnen, arbeiten oder studieren, hat Ihre Unterschrift bei der Ratssitzung Gewicht. {{1}}Bitte fügen Sie diese vor dem {{2}}14. November{{/2}} hinzu.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693243-E9AzFtLpdshThWVLMOvg",
+      "content": "{\n  \"blocks\": [\n    \"Wenn Sie in diesem Bezirk wohnen, arbeiten oder studieren, hat Ihre Unterschrift bei der Ratssitzung Gewicht. {{1}}Bitte fügen Sie diese vor dem {{2}}14. November{{/2}} hinzu.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 383,
+      "completion_tokens": 67,
+      "cost": 0.00019625,
+      "generation_time_ms": 702,
+      "tokens_per_second": 95.44159544159545,
+      "strict_honoured": true,
+      "wall_seconds": 0.775221833
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting",
+        "signature"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-10",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThank you for standing with your neighbours.\u003c/div\u003e\u003cdiv\u003e\u003cbr\u003e\u003c/div\u003e\u003cdiv\u003e\u003cb\u003eThe Ostpark Residents' Initiative\u003c/b\u003e\u003c/div\u003e",
+    "sent": "Thank you for standing with your neighbours.\n{{1}}\n{{1}}The Ostpark Residents' Initiative{{/1}}",
+    "output": "Vielen Dank, dass Sie an der Seite Ihrer Nachbarn stehen.\n{{1}}\n{{1}}Die Anwohnerinitiative Ostpark{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693243-Eaxb21Y8VKmh33V1Gu7Q",
+      "content": "{\n  \"blocks\": [\n    \"Vielen Dank, dass Sie an der Seite Ihrer Nachbarn stehen.\",\n    \"{{1}}Die Anwohnerinitiative Ostpark{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 364,
+      "completion_tokens": 45,
+      "cost": 0.0001585,
+      "generation_time_ms": 698,
+      "tokens_per_second": 64.46991404011462,
+      "strict_honoured": true,
+      "wall_seconds": 0.77096875
+    },
+    "token_check": {
+      "ok": false,
+      "reasons": [
+        "balance: 1 token(s) left unclosed"
+      ]
+    },
+    "glossary_check": {
+      "applicable": [
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-11",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "This petition will be handed to the mayor's office once it reaches five thousand signatures.",
+    "sent": "This petition will be handed to the mayor's office once it reaches five thousand signatures.",
+    "output": "Diese Petition wird dem Büro des Bürgermeisters übergeben, sobald sie fünftausend Unterschriften erreicht hat.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693245-32dab2vcZM8ugnkoNNri",
+      "content": "{\n  \"blocks\": [\n    \"Diese Petition wird dem Büro des Bürgermeisters übergeben, sobald sie fünftausend Unterschriften erreicht hat.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 359,
+      "completion_tokens": 40,
+      "cost": 0.00014975,
+      "generation_time_ms": 583,
+      "tokens_per_second": 68.6106346483705,
+      "strict_honoured": true,
+      "wall_seconds": 0.654759583
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-12",
+    "lang": "de",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eYour name and postcode will be shown to the council. \u003ci\u003eYour email address will not be published, and we will never pass it to a third party.\u003c/i\u003e\u003c/div\u003e",
+    "sent": "Your name and postcode will be shown to the council. {{1}}Your email address will not be published, and we will never pass it to a third party.{{/1}}",
+    "output": "Ihr Name und Ihre Postleitzahl werden dem Stadtrat angezeigt. {{1}}Ihre E-Mail-Adresse wird nicht veröffentlicht und wir werden sie niemals an Dritte weitergeben.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693253-hwFHlFUybTx3eW8aOwMD",
+      "content": "{\n  \"blocks\": [\n    \"Ihr Name und Ihre Postleitzahl werden dem Stadtrat angezeigt. {{1}}Ihre E-Mail-Adresse wird nicht veröffentlicht und wir werden sie niemals an Dritte weitergeben.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 379,
+      "completion_tokens": 57,
+      "cost": 0.00018025,
+      "generation_time_ms": 593,
+      "tokens_per_second": 96.12141652613829,
+      "strict_honoured": true,
+      "wall_seconds": 0.672371583
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-01",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "What the rezoning decision actually says",
+    "sent": "What the rezoning decision actually says",
+    "output": "Ce que dit réellement la décision de requalification",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693249-7PE1ZKeSIpZY0sisM791",
+      "content": "{\n  \"blocks\": [\n    \"Ce que dit réellement la décision de requalification\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 355,
+      "completion_tokens": 26,
+      "cost": 0.00012775,
+      "generation_time_ms": 644,
+      "tokens_per_second": 40.37267080745342,
+      "strict_honoured": true,
+      "wall_seconds": 0.711041709
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "rezoning"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-02",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe rezoning motion passed on 12 March by nine votes to seven. \u003cb\u003eTwo councillors who had pledged to oppose it did not attend.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "The rezoning motion passed on 12 March by nine votes to seven. {{1}}Two councillors who had pledged to oppose it did not attend.{{/1}}",
+    "output": "La motion de requalification a été adoptée le 12 mars par neuf voix contre sept. {{1}}Deux conseillers qui s'étaient engagés à s'y opposer n'ont pas assisté à la séance du conseil.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-LV8Oc7XbKFTxfd5TRZIT",
+      "content": "{\n  \"blocks\": [\n    \"La motion de requalification a été adoptée le 12 mars par neuf voix contre sept. {{1}}Deux conseillers qui s'étaient engagés à s'y opposer n'ont pas assisté à la séance du conseil.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 383,
+      "completion_tokens": 70,
+      "cost": 0.00020075,
+      "generation_time_ms": 728,
+      "tokens_per_second": 96.15384615384616,
+      "strict_honoured": true,
+      "wall_seconds": 0.794423625
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "rezoning"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-03",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe asked the planning office for the traffic study that the motion relies on. They told us it had not been commissioned.\u003c/div\u003e",
+    "sent": "We asked the planning office for the traffic study that the motion relies on. They told us it had not been commissioned.",
+    "output": "Nous avons demandé au service d'urbanisme l'étude de circulation sur laquelle repose la motion. Ils nous ont informés qu'elle n'avait pas été commandée.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-ohqS2UrhORYCw0evpWW3",
+      "content": "{\n  \"blocks\": [\n    \"Nous avons demandé au service d'urbanisme l'étude de circulation sur laquelle repose la motion. Ils nous ont informés qu'elle n'avait pas été commandée.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 371,
+      "completion_tokens": 51,
+      "cost": 0.00016925,
+      "generation_time_ms": 646,
+      "tokens_per_second": 78.94736842105263,
+      "strict_honoured": true,
+      "wall_seconds": 0.715757208
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "planning office"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-04",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eHere is what the developer's own application concedes:\u003c/div\u003e\u003cul\u003e\u003cli\u003eThe site currently absorbs surface water for the whole northern slope\u003c/li\u003e\u003cli\u003eNo replacement drainage is proposed\u003c/li\u003e\u003cli\u003eConstruction traffic would use Lindenstraße for nineteen months\u003c/li\u003e\u003c/ul\u003e",
+    "sent": "Here is what the developer's own application concedes:\nThe site currently absorbs surface water for the whole northern slope\nNo replacement drainage is proposed\nConstruction traffic would use Lindenstraße for nineteen months",
+    "output": "Voici ce que la propre demande du promoteur concède :\nLe site absorbe actuellement les eaux de surface pour tout le versant nord\nAucun système de drainage de remplacement n'est proposé\nLe trafic lié à la construction utiliserait la Lindenstraße pendant dix-neuf mois",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-07WQYKRhys0nBCZUMkZz",
+      "content": "{\n  \"blocks\": [\n    \"Voici ce que la propre demande du promoteur concède :\",\n    \"Le site absorbe actuellement les eaux de surface pour tout le versant nord\",\n    \"Aucun système de drainage de remplacement n'est proposé\",\n    \"Le trafic lié à la construction utiliserait la Lindenstraße pendant dix-neuf mois\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 387,
+      "completion_tokens": 83,
+      "cost": 0.00022125,
+      "generation_time_ms": 827,
+      "tokens_per_second": 100.36275695284161,
+      "strict_honoured": true,
+      "wall_seconds": 0.900502292
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-05",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe public transport case does not hold up either. The nearest tram stop is \u003cb\u003eeleven minutes' walk\u003c/b\u003e, not the four minutes claimed in the application.\u003c/div\u003e",
+    "sent": "The public transport case does not hold up either. The nearest tram stop is {{1}}eleven minutes' walk{{/1}}, not the four minutes claimed in the application.",
+    "output": "L'argument concernant les transports publics ne tient pas non plus. L'arrêt de tramway le plus proche se situe à {{1}}onze minutes de marche{{/1}}, et non à quatre minutes comme le prétend la demande.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-up4qyhWrKXXTdsDxXqxn",
+      "content": "{\n  \"blocks\": [\n    \"L'argument concernant les transports publics ne tient pas non plus. L'arrêt de tramway le plus proche se situe à {{1}}onze minutes de marche{{/1}}, et non à quatre minutes comme le prétend la demande.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 383,
+      "completion_tokens": 64,
+      "cost": 0.00019175,
+      "generation_time_ms": 801,
+      "tokens_per_second": 79.90012484394506,
+      "strict_honoured": true,
+      "wall_seconds": 1.114834042
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "public transport"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-06",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "Three questions the council has not answered",
+    "sent": "Three questions the council has not answered",
+    "output": "Trois questions auxquelles le conseil municipal n'a pas répondu",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-91y2I1bCT7dl14Mkc56e",
+      "content": "{\n  \"blocks\": [\n    \"Trois questions auxquelles le conseil municipal n'a pas répondu\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 355,
+      "completion_tokens": 29,
+      "cost": 0.00013225,
+      "generation_time_ms": 527,
+      "tokens_per_second": 55.02846299810246,
+      "strict_honoured": true,
+      "wall_seconds": 0.807390792
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-07",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eFirst: who commissioned the valuation, and why was it not published alongside the motion?\u003c/div\u003e",
+    "sent": "First: who commissioned the valuation, and why was it not published alongside the motion?",
+    "output": "Premièrement : qui a commandé l'évaluation, et pourquoi n'a-t-elle pas été publiée avec la motion ?",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693251-1mNS3BNzKbSHt8nQk3iu",
+      "content": "{\n  \"blocks\": [\n    \"Premièrement : qui a commandé l'évaluation, et pourquoi n'a-t-elle pas été publiée avec la motion ?\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 365,
+      "completion_tokens": 42,
+      "cost": 0.00015425,
+      "generation_time_ms": 934,
+      "tokens_per_second": 44.9678800856531,
+      "strict_honoured": true,
+      "wall_seconds": 1.101030583
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-08",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eSecond: the air quality report was completed in January. \u003ci\u003eWhy was it withheld until after the vote?\u003c/i\u003e\u003c/div\u003e",
+    "sent": "Second: the air quality report was completed in January. {{1}}Why was it withheld until after the vote?{{/1}}",
+    "output": "Deuxièmement : le rapport sur la qualité de l'air a été finalisé en janvier. {{1}}Pourquoi a-t-il été retenu jusqu'après le vote ?{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693250-mxkbvNBoZolUMxf8czYb",
+      "content": "{\n  \"blocks\": [\n    \"Deuxièmement : le rapport sur la qualité de l'air a été finalisé en janvier. {{1}}Pourquoi a-t-il été retenu jusqu'après le vote ?{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 375,
+      "completion_tokens": 58,
+      "cost": 0.00018075,
+      "generation_time_ms": 646,
+      "tokens_per_second": 89.78328173374612,
+      "strict_honoured": true,
+      "wall_seconds": 0.714453625
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "air quality"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-09",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThird: the council's own climate plan commits it to \u003cb\u003eno net loss of green space\u003c/b\u003e. How is eleven hectares compatible with that commitment?\u003c/div\u003e",
+    "sent": "Third: the council's own climate plan commits it to {{1}}no net loss of green space{{/1}}. How is eleven hectares compatible with that commitment?",
+    "output": "Troisièmement : le plan climat du conseil municipal lui-même s'engage à {{1}}aucune perte nette d'espace vert{{/1}}. Comment onze hectares sont-ils compatibles avec cet engagement ?",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693250-b6O3vAoHZlqYNNUIRY5o",
+      "content": "{\n  \"blocks\": [\n    \"Troisièmement : le plan climat du conseil municipal lui-même s'engage à {{1}}aucune perte nette d'espace vert{{/1}}. Comment onze hectares sont-ils compatibles avec cet engagement ?\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 382,
+      "completion_tokens": 58,
+      "cost": 0.0001825,
+      "generation_time_ms": 856,
+      "tokens_per_second": 67.75700934579439,
+      "strict_honoured": true,
+      "wall_seconds": 0.923677709
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space",
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-10",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe put all three questions in writing on 2 April. You can read \u003ca href=\"https://example.org/letter\"\u003eour letter\u003c/a\u003e and the reply we received.\u003c/div\u003e",
+    "sent": "We put all three questions in writing on 2 April. You can read {{1}}our letter{{/1}} and the reply we received.",
+    "output": "Nous avons formulé nos trois questions par écrit le 2 avril. Vous pouvez lire {{1}}notre lettre{{/1}} ainsi que la réponse que nous avons reçue.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693250-egW5BNYm1U2mzcnKFMmT",
+      "content": "{\n  \"blocks\": [\n    \"Nous avons formulé nos trois questions par écrit le 2 avril. Vous pouvez lire {{1}}notre lettre{{/1}} ainsi que la réponse que nous avons reçue.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 377,
+      "completion_tokens": 52,
+      "cost": 0.00017225,
+      "generation_time_ms": 686,
+      "tokens_per_second": 75.80174927113703,
+      "strict_honoured": true,
+      "wall_seconds": 0.752217416
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-11",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "How to object before the deadline",
+    "sent": "How to object before the deadline",
+    "output": "Comment formuler une objection avant l'échéance",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693250-R5znUg9jbpUsnewKwwuc",
+      "content": "{\n  \"blocks\": [\n    \"Comment formuler une objection avant l'échéance\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 354,
+      "completion_tokens": 27,
+      "cost": 0.000129,
+      "generation_time_ms": 455,
+      "tokens_per_second": 59.340659340659336,
+      "strict_honoured": true,
+      "wall_seconds": 0.524608875
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "deadline"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-12",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eObjections must reach the planning office in writing by \u003cb\u003e14 November\u003c/b\u003e. An email is sufficient; it does not need to be a formal letter.\u003c/div\u003e",
+    "sent": "Objections must reach the planning office in writing by {{1}}14 November{{/1}}. An email is sufficient; it does not need to be a formal letter.",
+    "output": "Les objections doivent parvenir au service d'urbanisme par écrit avant le {{1}}14 novembre{{/1}}. Un courriel suffit; il n'est pas nécessaire qu'il s'agisse d'une lettre formelle.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693252-BtGLl9eT6ub21sOH7CGB",
+      "content": "{\n  \"blocks\": [\n    \"Les objections doivent parvenir au service d'urbanisme par écrit avant le {{1}}14 novembre{{/1}}. Un courriel suffit; il n'est pas nécessaire qu'il s'agisse d'une lettre formelle.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 382,
+      "completion_tokens": 64,
+      "cost": 0.0001915,
+      "generation_time_ms": 862,
+      "tokens_per_second": 74.24593967517401,
+      "strict_honoured": true,
+      "wall_seconds": 0.93018475
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "planning office",
+        "objection"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-13",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eState your name, your address and one sentence on why the rezoning affects you. \u003ci\u003eThat is genuinely all that is required.\u003c/i\u003e\u003c/div\u003e",
+    "sent": "State your name, your address and one sentence on why the rezoning affects you. {{1}}That is genuinely all that is required.{{/1}}",
+    "output": "Indiquez votre nom, votre adresse et une phrase expliquant pourquoi la requalification vous concerne. {{1}}C'est vraiment tout ce qui est requis.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693252-EJLhF9E6FaSl59ucog0J",
+      "content": "{\n  \"blocks\": [\n    \"Indiquez votre nom, votre adresse et une phrase expliquant pourquoi la requalification vous concerne. {{1}}C'est vraiment tout ce qui est requis.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 380,
+      "completion_tokens": 53,
+      "cost": 0.0001745,
+      "generation_time_ms": 828,
+      "tokens_per_second": 64.0096618357488,
+      "strict_honoured": true,
+      "wall_seconds": 0.901131959
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "rezoning"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-14",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eIf you would rather not write your own, we have a template you can adapt. \u003ca href=\"https://example.org/template\"\u003eDownload it here\u003c/a\u003e.\u003c/div\u003e",
+    "sent": "If you would rather not write your own, we have a template you can adapt. {{1}}Download it here{{/1}}.",
+    "output": "Si vous préférez ne pas rédiger votre propre texte, nous mettons à votre disposition un modèle que vous pouvez adapter. {{1}}Téléchargez-le ici{{/1}}.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693252-UI1LIEqBWZ0y2BNyWfnY",
+      "content": "{\n  \"blocks\": [\n    \"Si vous préférez ne pas rédiger votre propre texte, nous mettons à votre disposition un modèle que vous pouvez adapter. {{1}}Téléchargez-le ici{{/1}}.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 375,
+      "completion_tokens": 54,
+      "cost": 0.00017475,
+      "generation_time_ms": 786,
+      "tokens_per_second": 68.70229007633587,
+      "strict_honoured": true,
+      "wall_seconds": 0.852877333
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-15",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eObjections are counted individually, so a household of four should send four. \u003cb\u003eA single joint letter counts once.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "Objections are counted individually, so a household of four should send four. {{1}}A single joint letter counts once.{{/1}}",
+    "output": "Les objections sont comptabilisées individuellement, par conséquent un foyer de quatre personnes doit en envoyer quatre. {{1}}Une seule lettre commune ne compte que pour une seule signature.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693252-WO2sdqV4up8hbFnoBBc0",
+      "content": "{\n  \"blocks\": [\n    \"Les objections sont comptabilisées individuellement, par conséquent un foyer de quatre personnes doit en envoyer quatre. {{1}}Une seule lettre commune ne compte que pour une seule signature.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 377,
+      "completion_tokens": 55,
+      "cost": 0.00017675,
+      "generation_time_ms": 792,
+      "tokens_per_second": 69.44444444444444,
+      "strict_honoured": true,
+      "wall_seconds": 0.858180959
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "objection"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-16",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "What happened at the council meeting",
+    "sent": "What happened at the council meeting",
+    "output": "Que s'est-il passé lors de la séance du conseil",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693246-CkC5bOCguYr5xTVLcVvb",
+      "content": "{\n  \"blocks\": [\n    \"Que s'est-il passé lors de la séance du conseil\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 354,
+      "completion_tokens": 29,
+      "cost": 0.000132,
+      "generation_time_ms": 614,
+      "tokens_per_second": 47.23127035830619,
+      "strict_honoured": true,
+      "wall_seconds": 0.685939792
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-17",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eAround two hundred residents came to the council meeting on Tuesday evening. The public gallery holds sixty.\u003c/div\u003e",
+    "sent": "Around two hundred residents came to the council meeting on Tuesday evening. The public gallery holds sixty.",
+    "output": "Environ deux cents riverains sont venus à la séance du conseil mardi soir. La tribune du public en contient soixante.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693244-Kl6uc9s505QmE8MM3zYZ",
+      "content": "{\n  \"blocks\": [\n    \"Environ deux cents riverains sont venus à la séance du conseil mardi soir. La tribune du public en contient soixante.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 366,
+      "completion_tokens": 40,
+      "cost": 0.0001515,
+      "generation_time_ms": 1329,
+      "tokens_per_second": 30.097817908201655,
+      "strict_honoured": true,
+      "wall_seconds": 1.398550708
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-18",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe mayor agreed to receive the petition but declined to commit to a pause. \u003cb\u003eShe did, however, confirm that the air quality report would be published in full.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "The mayor agreed to receive the petition but declined to commit to a pause. {{1}}She did, however, confirm that the air quality report would be published in full.{{/1}}",
+    "output": "Le maire a accepté de recevoir la pétition mais a refusé de s'engager à une pause. {{1}}Elle a toutefois confirmé que le rapport sur la qualité de l'air serait publié dans son intégralité.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693244-sPLhVkOpHaTPtZX5CVuf",
+      "content": "{\n  \"blocks\": [\n    \"Le maire a accepté de recevoir la pétition mais a refusé de s'engager à une pause. {{1}}Elle a toutefois confirmé que le rapport sur la qualité de l'air serait publié dans son intégralité.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 387,
+      "completion_tokens": 65,
+      "cost": 0.00019425,
+      "generation_time_ms": 1238,
+      "tokens_per_second": 52.50403877221325,
+      "strict_honoured": true,
+      "wall_seconds": 1.301832125
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "air quality",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-19",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThat is a real concession, and it is a direct result of the signatures collected so far.\u003cbr\u003eIt is not the freeze we asked for.\u003c/div\u003e",
+    "sent": "That is a real concession, and it is a direct result of the signatures collected so far.{{1}}It is not the freeze we asked for.",
+    "output": "Il s'agit d'une véritable concession, et c'est le résultat direct des signatures recueillies jusqu'à présent.{{1}}Ce n'est pas le gel que nous avons demandé.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693244-fm76ymXYbAAFNFfAz1E5",
+      "content": "{\n  \"blocks\": [\n    \"Il s'agit d'une véritable concession, et c'est le résultat direct des signatures recueillies jusqu'à présent.{{1}}Ce n'est pas le gel que nous avons demandé.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 378,
+      "completion_tokens": 56,
+      "cost": 0.0001785,
+      "generation_time_ms": 759,
+      "tokens_per_second": 73.78129117259552,
+      "strict_honoured": true,
+      "wall_seconds": 0.832816125
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-20",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe next council meeting is on 3 December. We will be there, and we would like you to be there too.\u003c/div\u003e",
+    "sent": "The next council meeting is on 3 December. We will be there, and we would like you to be there too.",
+    "output": "La prochaine séance du conseil aura lieu le 3 décembre. Nous y serons, et nous souhaiterions que vous y soyez également.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693244-3QXqXs6yI3uQuXUCMxTT",
+      "content": "{\n  \"blocks\": [\n    \"La prochaine séance du conseil aura lieu le 3 décembre. Nous y serons, et nous souhaiterions que vous y soyez également.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 372,
+      "completion_tokens": 43,
+      "cost": 0.0001575,
+      "generation_time_ms": 1347,
+      "tokens_per_second": 31.92279138827023,
+      "strict_honoured": true,
+      "wall_seconds": 1.420345833
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-21",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "Why green space is a health question, not a taste question",
+    "sent": "Why green space is a health question, not a taste question",
+    "output": "Pourquoi l'espace vert est une question de santé, et non une question de goût",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693245-uUiZwbDQOdxI2xa7UsH2",
+      "content": "{\n  \"blocks\": [\n    \"Pourquoi l'espace vert est une question de santé, et non une question de goût\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 360,
+      "completion_tokens": 33,
+      "cost": 0.0001395,
+      "generation_time_ms": 593,
+      "tokens_per_second": 55.64924114671164,
+      "strict_honoured": true,
+      "wall_seconds": 0.660473375
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-22",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eResidents of this district live, on average, \u003cb\u003etwo and a half years less\u003c/b\u003e than residents of the districts across the river.\u003c/div\u003e",
+    "sent": "Residents of this district live, on average, {{1}}two and a half years less{{/1}} than residents of the districts across the river.",
+    "output": "Les riverains de ce quartier vivent, en moyenne, {{1}}deux ans et demi de moins{{/1}} que les riverains des quartiers situés de l'autre côté de la rivière.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693245-btj29ivqFs2K7UxHEcaz",
+      "content": "{\n  \"blocks\": [\n    \"Les riverains de ce quartier vivent, en moyenne, {{1}}deux ans et demi de moins{{/1}} que les riverains des quartiers situés de l'autre côté de la rivière.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 378,
+      "completion_tokens": 55,
+      "cost": 0.000177,
+      "generation_time_ms": 702,
+      "tokens_per_second": 78.34757834757835,
+      "strict_honoured": true,
+      "wall_seconds": 0.773429916
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-23",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eAir quality is not the whole of that gap. It is a measurable part of it.\u003c/div\u003e",
+    "sent": "Air quality is not the whole of that gap. It is a measurable part of it.",
+    "output": "La qualité de l'air ne représente pas la totalité de cet écart. Il s'agit d'une partie mesurable de celui-ci.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693246-z3vCnWTE3ackd6j2vaAc",
+      "content": "{\n  \"blocks\": [\n    \"La qualité de l'air ne représente pas la totalité de cet écart. Il s'agit d'une partie mesurable de celui-ci.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 365,
+      "completion_tokens": 45,
+      "cost": 0.00015875,
+      "generation_time_ms": 822,
+      "tokens_per_second": 54.74452554744526,
+      "strict_honoured": true,
+      "wall_seconds": 0.891957791
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "air quality"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-24",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe city's own public health report puts it plainly: \u003ci\u003e\"Access to green space within 300 metres is the single strongest predictor of respiratory outcomes in the northern districts.\"\u003c/i\u003e\u003c/div\u003e",
+    "sent": "The city's own public health report puts it plainly: {{1}}\"Access to green space within 300 metres is the single strongest predictor of respiratory outcomes in the northern districts.\"{{/1}}",
+    "output": "Le rapport de santé publique de la ville l'indique clairement : {{1}}\"L'accès à un espace vert dans un rayon de 300 mètres est le facteur prédictif le plus important des résultats respiratoires dans les quartiers nord.\"{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693246-yYzsmt2gmp20AJINPPBN",
+      "content": "{\n  \"blocks\": [\n    \"Le rapport de santé publique de la ville l'indique clairement : {{1}}\\\"L'accès à un espace vert dans un rayon de 300 mètres est le facteur prédictif le plus important des résultats respiratoires dans les quartiers nord.\\\"{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 391,
+      "completion_tokens": 70,
+      "cost": 0.00020275,
+      "generation_time_ms": 949,
+      "tokens_per_second": 73.76185458377239,
+      "strict_honoured": true,
+      "wall_seconds": 1.025138917
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-25",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eOstpark is the only green space within 300 metres of the Nordstadt estate. There is no second one.\u003c/div\u003e",
+    "sent": "Ostpark is the only green space within 300 metres of the Nordstadt estate. There is no second one.",
+    "output": "L'Ostpark est le seul espace vert dans un rayon de 300 mètres du domaine de Nordstadt. Il n'en existe aucun autre.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693246-Kf1nYFPloOBTO5CdPdJC",
+      "content": "{\n  \"blocks\": [\n    \"L'Ostpark est le seul espace vert dans un rayon de 300 mètres du domaine de Nordstadt. Il n'en existe aucun autre.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 372,
+      "completion_tokens": 47,
+      "cost": 0.0001635,
+      "generation_time_ms": 1272,
+      "tokens_per_second": 36.9496855345912,
+      "strict_honoured": true,
+      "wall_seconds": 1.337512792
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-26",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "Who we are",
+    "sent": "Who we are",
+    "output": "Qui nous sommes",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693246-D82DpFrC1NWYTrafcG64",
+      "content": "{\n  \"blocks\": [\n    \"Qui nous sommes\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 351,
+      "completion_tokens": 19,
+      "cost": 0.00011625,
+      "generation_time_ms": 597,
+      "tokens_per_second": 31.825795644891123,
+      "strict_honoured": true,
+      "wall_seconds": 0.665394625
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-27",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe Ostpark Residents' Initiative is eleven people who live within a kilometre of the park. We have no party affiliation and no funding.\u003c/div\u003e",
+    "sent": "The Ostpark Residents' Initiative is eleven people who live within a kilometre of the park. We have no party affiliation and no funding.",
+    "output": "L'initiative des riverains de l'Ostpark se compose de onze personnes habitant à moins d'un kilomètre de l'espace vert. Nous n'avons aucune affiliation politique et aucun financement.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-NoPdELvjuzkN1Nue2Bat",
+      "content": "{\n  \"blocks\": [\n    \"L'initiative des riverains de l'Ostpark se compose de onze personnes habitant à moins d'un kilomètre de l'espace vert. Nous n'avons aucune affiliation politique et aucun financement.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 374,
+      "completion_tokens": 57,
+      "cost": 0.000179,
+      "generation_time_ms": 776,
+      "tokens_per_second": 73.45360824742268,
+      "strict_honoured": true,
+      "wall_seconds": 0.857279083
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-28",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eOur costs so far are \u003cb\u003eprinting and one website\u003c/b\u003e, paid for by the people whose names are on this page.\u003c/div\u003e",
+    "sent": "Our costs so far are {{1}}printing and one website{{/1}}, paid for by the people whose names are on this page.",
+    "output": "Nos coûts jusqu'à présent sont {{1}}l'impression et un site web{{/1}}, payés par les personnes dont les noms figurent sur cette page.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-Pv876D4Um8ygARwirT4r",
+      "content": "{\n  \"blocks\": [\n    \"Nos coûts jusqu'à présent sont {{1}}l'impression et un site web{{/1}}, payés par les personnes dont les noms figurent sur cette page.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 375,
+      "completion_tokens": 50,
+      "cost": 0.00016875,
+      "generation_time_ms": 619,
+      "tokens_per_second": 80.77544426494346,
+      "strict_honoured": true,
+      "wall_seconds": 0.691856167
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-29",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eIf you would like to help, we need people who can knock on doors, not money. \u003ca href=\"https://example.org/help\"\u003eTell us when you are free\u003c/a\u003e.\u003c/div\u003e",
+    "sent": "If you would like to help, we need people who can knock on doors, not money. {{1}}Tell us when you are free{{/1}}.",
+    "output": "Si vous souhaitez apporter votre aide, nous avons besoin de personnes capables de faire du porte-à-porte, et non d'argent. {{1}}Indiquez-nous vos disponibilités{{/1}}.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693256-bdH2uSgnGCp1ckFXmLDL",
+      "content": "{\n  \"blocks\": [\n    \"Si vous souhaitez apporter votre aide, nous avons besoin de personnes capables de faire du porte-à-porte, et non d'argent. {{1}}Indiquez-nous vos disponibilités{{/1}}.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 380,
+      "completion_tokens": 58,
+      "cost": 0.000182,
+      "generation_time_ms": 1000,
+      "tokens_per_second": 58,
+      "strict_honoured": true,
+      "wall_seconds": 1.067247
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-30",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe meet on the first Monday of every month at the community centre on Lindenstraße. Everyone who lives here is welcome.\u003c/div\u003e",
+    "sent": "We meet on the first Monday of every month at the community centre on Lindenstraße. Everyone who lives here is welcome.",
+    "output": "Nous nous réunissons le premier lundi de chaque mois au centre communautaire de Lindenstraße. Chaque riverain est le bienvenu.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693254-aiJW3byH1otzYUEP3o8q",
+      "content": "{\n  \"blocks\": [\n    \"Nous nous réunissons le premier lundi de chaque mois au centre communautaire de Lindenstraße. Chaque riverain est le bienvenu.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 371,
+      "completion_tokens": 41,
+      "cost": 0.00015425,
+      "generation_time_ms": 603,
+      "tokens_per_second": 67.99336650082918,
+      "strict_honoured": true,
+      "wall_seconds": 0.671415
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-31",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eA correction: an earlier version of this article said the vote was \u003cb\u003eten to six\u003c/b\u003e. It was nine to seven. We have corrected it above.\u003c/div\u003e",
+    "sent": "A correction: an earlier version of this article said the vote was {{1}}ten to six{{/1}}. It was nine to seven. We have corrected it above.",
+    "output": "Une correction : une version précédente de cet article indiquait que le vote était de {{1}}dix contre six{{/1}}. Il était de neuf contre sept. Nous avons effectué la correction ci-dessus.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693254-SnYbRm9vCfy4g76GS2Pd",
+      "content": "{\n  \"blocks\": [\n    \"Une correction : une version précédente de cet article indiquait que le vote était de {{1}}dix contre six{{/1}}. Il était de neuf contre sept. Nous avons effectué la correction ci-dessus.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 382,
+      "completion_tokens": 58,
+      "cost": 0.0001825,
+      "generation_time_ms": 1311,
+      "tokens_per_second": 44.24103737604882,
+      "strict_honoured": true,
+      "wall_seconds": 1.381737833
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-32",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe were asked whether signing this petition commits you to anything. \u003ci\u003eIt does not.\u003c/i\u003e Your signature is recorded once and you will hear from us only if you ask to.\u003c/div\u003e",
+    "sent": "We were asked whether signing this petition commits you to anything. {{1}}It does not.{{/1}} Your signature is recorded once and you will hear from us only if you ask to.",
+    "output": "On nous a demandé si le fait de signer cette pétition vous engageait à quoi que ce soit. {{1}}Ce n'est pas le cas.{{/1}} Votre signature est enregistrée une seule fois et vous n'aurez de nos nouvelles que si vous en faites la demande.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-AdItr6iurowmtp7Ztpzc",
+      "content": "{\n  \"blocks\": [\n    \"On nous a demandé si le fait de signer cette pétition vous engageait à quoi que ce soit. {{1}}Ce n'est pas le cas.{{/1}} Votre signature est enregistrée une seule fois et vous n'aurez de nos nouvelles que si vous en faites la demande.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 387,
+      "completion_tokens": 76,
+      "cost": 0.00021075,
+      "generation_time_ms": 745,
+      "tokens_per_second": 102.01342281879195,
+      "strict_honoured": true,
+      "wall_seconds": 0.816279125
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-33",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eSeveral supporters have asked about the tram extension. It is a separate proposal, on a separate timetable, and this petition takes no position on it.\u003c/div\u003e",
+    "sent": "Several supporters have asked about the tram extension. It is a separate proposal, on a separate timetable, and this petition takes no position on it.",
+    "output": "Plusieurs partisans ont posé des questions concernant l'extension du tramway. Il s'agit d'une proposition distincte, suivant un calendrier différent, et cette pétition ne prend aucune position à ce sujet.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693254-RweHq3DljVKYXVcS3RcL",
+      "content": "{\n  \"blocks\": [\n    \"Plusieurs partisans ont posé des questions concernant l'extension du tramway. Il s'agit d'une proposition distincte, suivant un calendrier différent, et cette pétition ne prend aucune position à ce sujet.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 376,
+      "completion_tokens": 59,
+      "cost": 0.0001825,
+      "generation_time_ms": 674,
+      "tokens_per_second": 87.53709198813056,
+      "strict_honoured": true,
+      "wall_seconds": 0.738583792
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-34",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe developer has now responded to our questions. \u003ca href=\"https://example.org/response\"\u003eTheir full statement is here\u003c/a\u003e, and we have reproduced it without editing.\u003c/div\u003e",
+    "sent": "The developer has now responded to our questions. {{1}}Their full statement is here{{/1}}, and we have reproduced it without editing.",
+    "output": "Le promoteur a maintenant répondu à nos questions. {{1}}Sa déclaration complète se trouve ici{{/1}}, et nous l'avons reproduite sans modification.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-F12G6oex1WAapUYQ3I7D",
+      "content": "{\n  \"blocks\": [\n    \"Le promoteur a maintenant répondu à nos questions. {{1}}Sa déclaration complète se trouve ici{{/1}}, et nous l'avons reproduite sans modification.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 376,
+      "completion_tokens": 49,
+      "cost": 0.0001675,
+      "generation_time_ms": 546,
+      "tokens_per_second": 89.74358974358974,
+      "strict_honoured": true,
+      "wall_seconds": 0.613278292
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-35",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWhere we agree with the developer: this district does need housing, and it needs housing that people on local wages can afford.\u003c/div\u003e",
+    "sent": "Where we agree with the developer: this district does need housing, and it needs housing that people on local wages can afford.",
+    "output": "Sur un point, nous sommes d'accord avec le promoteur : ce quartier a besoin de logements, et il a besoin de logements abordables pour les personnes percevant des salaires locaux.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-D72DoUJJ26XpkmQlg5fS",
+      "content": "{\n  \"blocks\": [\n    \"Sur un point, nous sommes d'accord avec le promoteur : ce quartier a besoin de logements, et il a besoin de logements abordables pour les personnes percevant des salaires locaux.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 372,
+      "completion_tokens": 54,
+      "cost": 0.000174,
+      "generation_time_ms": 610,
+      "tokens_per_second": 88.52459016393443,
+      "strict_honoured": true,
+      "wall_seconds": 0.682718625
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-36",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWhere we disagree: \u003cb\u003ethe application designates \u003ci\u003enone\u003c/i\u003e of the units as affordable\u003c/b\u003e, and the site is the wrong site regardless.\u003c/div\u003e",
+    "sent": "Where we disagree: {{1}}the application designates {{2}}none{{/2}} of the units as affordable{{/1}}, and the site is the wrong site regardless.",
+    "output": "Voici nos points de désaccord : {{1}}la demande ne désigne {{2}}aucune{{/2}} unité comme abordable{{/1}}, et le site est inapproprié, indépendamment de cela.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-DUcAXvfacUlY3kD4VK1A",
+      "content": "{\n  \"blocks\": [\n    \"Voici nos points de désaccord : {{1}}la demande ne désigne {{2}}aucune{{/2}} unité comme abordable{{/1}}, et le site est inapproprié, indépendamment de cela.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 383,
+      "completion_tokens": 57,
+      "cost": 0.00018125,
+      "generation_time_ms": 634,
+      "tokens_per_second": 89.90536277602524,
+      "strict_honoured": true,
+      "wall_seconds": 0.711522458
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {},
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-37",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThree alternative sites were assessed by the council in 2023. All three remain undeveloped. None is a park.\u003c/div\u003e",
+    "sent": "Three alternative sites were assessed by the council in 2023. All three remain undeveloped. None is a park.",
+    "output": "Trois sites alternatifs ont été évalués par le conseil municipal en 2023. Tous trois demeurent non aménagés. Aucun n'est un espace vert.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693255-6JoNX6Sq9oEkjLdxjcyb",
+      "content": "{\n  \"blocks\": [\n    \"Trois sites alternatifs ont été évalués par le conseil municipal en 2023. Tous trois demeurent non aménagés. Aucun n'est un espace vert.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 372,
+      "completion_tokens": 51,
+      "cost": 0.0001695,
+      "generation_time_ms": 649,
+      "tokens_per_second": 78.5824345146379,
+      "strict_honoured": true,
+      "wall_seconds": 0.714655792
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "ar-38",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eIf the council will not pause the rezoning, our next step is a formal complaint to the regional planning authority.\u003cbr\u003eWe would rather not need one.\u003c/div\u003e",
+    "sent": "If the council will not pause the rezoning, our next step is a formal complaint to the regional planning authority.{{1}}We would rather not need one.",
+    "output": "Si le conseil municipal ne suspend pas la requalification, notre prochaine étape sera de déposer une plainte formelle auprès de l'autorité régionale d'urbanisme.{{1}}Nous préférerions ne pas avoir à le faire.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693242-EAVwdBKS2EdpwFojEAro",
+      "content": "{\n  \"blocks\": [\n    \"Si le conseil municipal ne suspend pas la requalification, notre prochaine étape sera de déposer une plainte formelle auprès de l'autorité régionale d'urbanisme.{{1}}Nous préférerions ne pas avoir à le faire.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 380,
+      "completion_tokens": 63,
+      "cost": 0.0001895,
+      "generation_time_ms": 687,
+      "tokens_per_second": 91.70305676855895,
+      "strict_honoured": true,
+      "wall_seconds": 0.854993042
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council",
+        "rezoning"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-01",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "We the undersigned residents call upon the city council to protect the Ostpark green space from the proposed development.",
+    "sent": "We the undersigned residents call upon the city council to protect the Ostpark green space from the proposed development.",
+    "output": "Nous, riverains soussignés, demandons au conseil municipal de protéger l'espace vert Ostpark du projet de développement proposé.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693252-1095UxgQKMBxuqFsETy6",
+      "content": "{\n  \"blocks\": [\n    \"Nous, riverains soussignés, demandons au conseil municipal de protéger l'espace vert Ostpark du projet de développement proposé.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 368,
+      "completion_tokens": 42,
+      "cost": 0.000155,
+      "generation_time_ms": 734,
+      "tokens_per_second": 57.22070844686649,
+      "strict_honoured": true,
+      "wall_seconds": 0.803804708
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council",
+        "green space",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-02",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe council voted in March to rezone eleven hectares of public parkland. \u003cb\u003eThat decision was taken without a single public consultation.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "The council voted in March to rezone eleven hectares of public parkland. {{1}}That decision was taken without a single public consultation.{{/1}}",
+    "output": "Le conseil municipal a voté en mars la requalification de onze hectares d'espace vert public. {{1}}Cette décision a été prise sans une seule consultation publique.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693253-rDYRq7BcwckaSrFpZfNa",
+      "content": "{\n  \"blocks\": [\n    \"Le conseil municipal a voté en mars la requalification de onze hectares d'espace vert public. {{1}}Cette décision a été prise sans une seule consultation publique.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 380,
+      "completion_tokens": 54,
+      "cost": 0.000176,
+      "generation_time_ms": 814,
+      "tokens_per_second": 66.33906633906635,
+      "strict_honoured": true,
+      "wall_seconds": 0.8791505
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-03",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThis petition asks for three things, and no more than three:\u003c/div\u003e\u003cul\u003e\u003cli\u003eAn immediate freeze on the rezoning\u003c/li\u003e\u003cli\u003eA published air quality assessment\u003c/li\u003e\u003cli\u003eOne open council meeting before any further vote\u003c/li\u003e\u003c/ul\u003e",
+    "sent": "This petition asks for three things, and no more than three:\nAn immediate freeze on the rezoning\nA published air quality assessment\nOne open council meeting before any further vote",
+    "output": "Cette pétition demande trois choses, et pas plus de trois :\nUn gel immédiat de la requalification\nUne évaluation publiée de la qualité de l'air\nUne séance du conseil ouverte avant tout vote ultérieur",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693252-ceOosRyJBW8ZTRb6c1HO",
+      "content": "{\n  \"blocks\": [\n    \"Cette pétition demande trois choses, et pas plus de trois :\",\n    \"Un gel immédiat de la requalification\",\n    \"Une évaluation publiée de la qualité de l'air\",\n    \"Une séance du conseil ouverte avant tout vote ultérieur\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 384,
+      "completion_tokens": 70,
+      "cost": 0.000201,
+      "generation_time_ms": 799,
+      "tokens_per_second": 87.60951188986232,
+      "strict_honoured": true,
+      "wall_seconds": 0.882280416
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting",
+        "air quality",
+        "rezoning",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-04",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eEvery signature on this petition is a resident of this district. \u003ci\u003eWe are not an outside campaign.\u003c/i\u003e\u003c/div\u003e",
+    "sent": "Every signature on this petition is a resident of this district. {{1}}We are not an outside campaign.{{/1}}",
+    "output": "Chaque signature sur cette pétition provient d'un riverain de ce quartier. {{1}}Nous ne sommes pas une campagne extérieure.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693254-BKBoQmebp6cLXN0l0ttr",
+      "content": "{\n  \"blocks\": [\n    \"Chaque signature sur cette pétition provient d'un riverain de ce quartier. {{1}}Nous ne sommes pas une campagne extérieure.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 374,
+      "completion_tokens": 47,
+      "cost": 0.000164,
+      "generation_time_ms": 575,
+      "tokens_per_second": 81.73913043478261,
+      "strict_honoured": true,
+      "wall_seconds": 0.645400584
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature",
+        "petition",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-05",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "The deadline for objections is 14 November. After that date the rezoning becomes final and no further challenge is possible.",
+    "sent": "The deadline for objections is 14 November. After that date the rezoning becomes final and no further challenge is possible.",
+    "output": "L'échéance pour les objections est fixée au 14 novembre. Après cette date, la requalification devient définitive et aucune contestation supplémentaire n'est possible.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693253-sSqtd0nNcQ6E3gmFeYBh",
+      "content": "{\n  \"blocks\": [\n    \"L'échéance pour les objections est fixée au 14 novembre. Après cette date, la requalification devient définitive et aucune contestation supplémentaire n'est possible.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 372,
+      "completion_tokens": 52,
+      "cost": 0.000171,
+      "generation_time_ms": 1327,
+      "tokens_per_second": 39.18613413715147,
+      "strict_honoured": true,
+      "wall_seconds": 1.391780333
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "objection",
+        "rezoning",
+        "deadline"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-06",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThe green space in question is the last unbuilt land within walking distance of the Nordstadt estate, home to \u003cb\u003efour thousand residents\u003c/b\u003e with no garden of their own.\u003c/div\u003e",
+    "sent": "The green space in question is the last unbuilt land within walking distance of the Nordstadt estate, home to {{1}}four thousand residents{{/1}} with no garden of their own.",
+    "output": "L'espace vert en question est le dernier terrain non bâti accessible à pied depuis le domaine de Nordstadt, qui abrite {{1}}quatre mille riverains{{/1}} ne disposant pas de leur propre jardin.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693242-S2hacRYUThHGymgIgtbv",
+      "content": "{\n  \"blocks\": [\n    \"L'espace vert en question est le dernier terrain non bâti accessible à pied depuis le domaine de Nordstadt, qui abrite {{1}}quatre mille riverains{{/1}} ne disposant pas de leur propre jardin.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 386,
+      "completion_tokens": 61,
+      "cost": 0.000188,
+      "generation_time_ms": 928,
+      "tokens_per_second": 65.73275862068965,
+      "strict_honoured": true,
+      "wall_seconds": 1.134128
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-07",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eRead the council's own \u003ca href=\"https://example.org/report\"\u003eair quality report\u003c/a\u003e — it records levels above the legal limit on six days last year.\u003c/div\u003e",
+    "sent": "Read the council's own {{1}}air quality report{{/1}} — it records levels above the legal limit on six days last year.",
+    "output": "Lisez le {{1}}rapport sur la qualité de l'air{{/1}} du conseil municipal lui-même — il enregistre des niveaux supérieurs à la limite légale pendant six jours l'année dernière.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693242-YSezlDQML7tNiuipKfma",
+      "content": "{\n  \"blocks\": [\n    \"Lisez le {{1}}rapport sur la qualité de l'air{{/1}} du conseil municipal lui-même — il enregistre des niveaux supérieurs à la limite légale pendant six jours l'année dernière.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 377,
+      "completion_tokens": 59,
+      "cost": 0.00018275,
+      "generation_time_ms": 746,
+      "tokens_per_second": 79.08847184986595,
+      "strict_honoured": true,
+      "wall_seconds": 0.940263959
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council",
+        "air quality"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-08",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eWe are not opposed to housing.\u003cbr\u003eWe are opposed to housing built on the only green space this district has left.\u003c/div\u003e",
+    "sent": "We are not opposed to housing.{{1}}We are opposed to housing built on the only green space this district has left.",
+    "output": "Nous ne sommes pas opposés au logement.{{1}}Nous sommes opposés au logement construit sur le seul espace vert qu'il reste à ce quartier.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693246-kLGRMVQRR9NBMngDRDFi",
+      "content": "{\n  \"blocks\": [\n    \"Nous ne sommes pas opposés au logement.{{1}}Nous sommes opposés au logement construit sur le seul espace vert qu'il reste à ce quartier.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 373,
+      "completion_tokens": 47,
+      "cost": 0.00016375,
+      "generation_time_ms": 1397,
+      "tokens_per_second": 33.64352183249821,
+      "strict_honoured": true,
+      "wall_seconds": 1.464578125
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-09",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eIf you live, work or study in this district, your signature carries weight at the council meeting. \u003cb\u003ePlease add it before \u003ci\u003e14 November\u003c/i\u003e.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "If you live, work or study in this district, your signature carries weight at the council meeting. {{1}}Please add it before {{2}}14 November{{/2}}.{{/1}}",
+    "output": "Si vous habitez, travaillez ou étudiez dans ce quartier, votre signature a du poids lors de la séance du conseil. {{1}}Veuillez l'ajouter avant le {{2}}14 novembre{{/2}}.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-mqJlP9sVF3umxBEwIhHM",
+      "content": "{\n  \"blocks\": [\n    \"Si vous habitez, travaillez ou étudiez dans ce quartier, votre signature a du poids lors de la séance du conseil. {{1}}Veuillez l'ajouter avant le {{2}}14 novembre{{/2}}.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 389,
+      "completion_tokens": 67,
+      "cost": 0.00019775,
+      "generation_time_ms": 818,
+      "tokens_per_second": 81.90709046454768,
+      "strict_honoured": true,
+      "wall_seconds": 0.881559542
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting",
+        "signature"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-10",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eThank you for standing with your neighbours.\u003c/div\u003e\u003cdiv\u003e\u003cbr\u003e\u003c/div\u003e\u003cdiv\u003e\u003cb\u003eThe Ostpark Residents' Initiative\u003c/b\u003e\u003c/div\u003e",
+    "sent": "Thank you for standing with your neighbours.\n{{1}}\n{{1}}The Ostpark Residents' Initiative{{/1}}",
+    "output": "Nous vous remercions de votre soutien envers vos voisins.\n{{1}}\n{{1}}L'initiative des riverains de l'Ostpark{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-8BBkkH8HctgEYFCZfaig",
+      "content": "{\n  \"blocks\": [\n    \"Nous vous remercions de votre soutien envers vos voisins.\",\n    \"{{1}}L'initiative des riverains de l'Ostpark{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 370,
+      "completion_tokens": 47,
+      "cost": 0.000163,
+      "generation_time_ms": 556,
+      "tokens_per_second": 84.53237410071942,
+      "strict_honoured": true,
+      "wall_seconds": 0.626774042
+    },
+    "token_check": {
+      "ok": false,
+      "reasons": [
+        "balance: 1 token(s) left unclosed"
+      ]
+    },
+    "glossary_check": {
+      "applicable": [
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-11",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "This petition will be handed to the mayor's office once it reaches five thousand signatures.",
+    "sent": "This petition will be handed to the mayor's office once it reaches five thousand signatures.",
+    "output": "Cette pétition sera remise au bureau du maire une fois qu'elle aura atteint cinq mille signatures.",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-hHlmGaY8M3J08FAPHGPe",
+      "content": "{\n  \"blocks\": [\n    \"Cette pétition sera remise au bureau du maire une fois qu'elle aura atteint cinq mille signatures.\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 365,
+      "completion_tokens": 35,
+      "cost": 0.00014375,
+      "generation_time_ms": 573,
+      "tokens_per_second": 61.08202443280978,
+      "strict_honoured": true,
+      "wall_seconds": 0.643264958
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-12",
+    "lang": "fr",
+    "shape": "B",
+    "model": "google/gemini-3.1-flash-lite",
+    "pin": "google-vertex/global",
+    "source_html": "\u003cdiv\u003eYour name and postcode will be shown to the council. \u003ci\u003eYour email address will not be published, and we will never pass it to a third party.\u003c/i\u003e\u003c/div\u003e",
+    "sent": "Your name and postcode will be shown to the council. {{1}}Your email address will not be published, and we will never pass it to a third party.{{/1}}",
+    "output": "Votre nom et votre code postal seront communiqués au conseil municipal. {{1}}Votre adresse électronique ne sera pas publiée et nous ne la transmettrons jamais à un tiers.{{/1}}",
+    "call": {
+      "model": "google/gemini-3.1-flash-lite",
+      "pin": "google-vertex/global",
+      "served_by": "Google",
+      "served_model": "google/gemini-3.1-flash-lite-20260507",
+      "generation_id": "gen-1789693247-vaabQVAbdJBtBHJLz10b",
+      "content": "{\n  \"blocks\": [\n    \"Votre nom et votre code postal seront communiqués au conseil municipal. {{1}}Votre adresse électronique ne sera pas publiée et nous ne la transmettrons jamais à un tiers.{{/1}}\"\n  ]\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 385,
+      "completion_tokens": 55,
+      "cost": 0.00017875,
+      "generation_time_ms": 948,
+      "tokens_per_second": 58.016877637130804,
+      "strict_honoured": true,
+      "wall_seconds": 1.016752
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  }
+]

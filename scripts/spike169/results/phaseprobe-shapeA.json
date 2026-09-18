@@ -1,0 +1,466 @@
+[
+  {
+    "slot_id": "pb-01",
+    "lang": "de",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "We the undersigned residents call upon the city council to protect the Ostpark green space from the proposed development.",
+    "sent": "We the undersigned residents call upon the city council to protect the Ostpark green space from the proposed development.",
+    "output": "Wir, die hier unterzeichnenden Anwohner, rufen den Stadtrat auf, die Grünfläche Ostpark vor der geplanten Bebauung zu schützen.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692510-MZpQouPzpwK27xN9RsdQ",
+      "content": "{\"translation\":\"Wir, die hier unterzeichnenden Anwohner, rufen den Stadtrat auf, die Grünfläche Ostpark vor der geplanten Bebauung zu schützen.\"}",
+      "finish_reason": "stop",
+      "prompt_tokens": 285,
+      "completion_tokens": 47,
+      "cost": 0.000034955,
+      "generation_time_ms": 1249,
+      "tokens_per_second": 37.63010408326661,
+      "strict_honoured": true,
+      "wall_seconds": 1.291620583
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council",
+        "green space",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-02",
+    "lang": "de",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "\u003cdiv\u003eThe council voted in March to rezone eleven hectares of public parkland. \u003cb\u003eThat decision was taken without a single public consultation.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "{{1}}The council voted in March to rezone eleven hectares of public parkland. {{2}}That decision was taken without a single public consultation.{{/2}}{{/1}}",
+    "output": "Der Stadtrat hat im März für eine Umwidmung von elf Hektar an öffentlichen Parkflächen gestimmt.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692511-la3ilY6ECzKn3LMGWPkn",
+      "content": "{\t\t\"translation\": \"Der Stadtrat hat im März für eine Umwidmung von elf Hektar an öffentlichen Parkflächen gestimmt.\"\t}",
+      "finish_reason": "stop",
+      "prompt_tokens": 301,
+      "completion_tokens": 46,
+      "cost": 0.000035844,
+      "generation_time_ms": 898,
+      "tokens_per_second": 51.224944320712694,
+      "strict_honoured": true,
+      "wall_seconds": 0.942926666
+    },
+    "token_check": {
+      "ok": false,
+      "reasons": [
+        "set-identity: missing {{/1}} x1,{{/2}} x1,{{1}} x1,{{2}} x1"
+      ]
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-03",
+    "lang": "de",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "\u003cdiv\u003eThis petition asks for three things, and no more than three:\u003c/div\u003e\u003cul\u003e\u003cli\u003eAn immediate freeze on the rezoning\u003c/li\u003e\u003cli\u003eA published air quality assessment\u003c/li\u003e\u003cli\u003eOne open council meeting before any further vote\u003c/li\u003e\u003c/ul\u003e",
+    "sent": "{{1}}This petition asks for three things, and no more than three:{{/1}}{{2}}{{3}}An immediate freeze on the rezoning{{/3}}{{4}}A published air quality assessment{{/4}}{{5}}One open council meeting before any further vote{{/5}}{{/2}}",
+    "output": "Diese {{1}}Petition{{/1}} fordert insgesamt drei Dinge und nicht mehr:{{/1}}{{2}}{{3}}eine umgehende Einstellung der {{3}}Umwidmung{{/3}}{{4}}eine veröffentlichte Bewertung der {{3}}Luftqualität{{/3}}{{5}}eine offene {{3}}Ratssitzung{{/3}}vor jeder weiteren Abstimmung{{/5}}{{/2}",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692510-3ajmng4sxEumTgRQfOYx",
+      "content": "{\t\t\"translation\": \"Diese {{1}}Petition{{/1}} fordert insgesamt drei Dinge und nicht mehr:{{/1}}{{2}}{{3}}eine umgehende Einstellung der {{3}}Umwidmung{{/3}}{{4}}eine veröffentlichte Bewertung der {{3}}Luftqualität{{/3}}{{5}}eine offene {{3}}Ratssitzung{{/3}}vor jeder weiteren Abstimmung{{/5}}{{/2}\"}",
+      "finish_reason": "stop",
+      "prompt_tokens": 326,
+      "completion_tokens": 117,
+      "cost": 0.000058639,
+      "generation_time_ms": 1573,
+      "tokens_per_second": 74.3801652892562,
+      "strict_honoured": true,
+      "wall_seconds": 1.6125524169999998
+    },
+    "token_check": {
+      "ok": false,
+      "reasons": [
+        "set-identity: missing {{/2}} x1,{{/4}} x1; extra {{/1}} x1,{{/3}} x2,{{3}} x3",
+        "nesting: {{/1}} closes nothing",
+        "balance: 3 token(s) left unclosed"
+      ]
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting",
+        "air quality",
+        "rezoning",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-04",
+    "lang": "de",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "\u003cdiv\u003eEvery signature on this petition is a resident of this district. \u003ci\u003eWe are not an outside campaign.\u003c/i\u003e\u003c/div\u003e",
+    "sent": "{{1}}Every signature on this petition is a resident of this district. {{2}}We are not an outside campaign.{{/2}}{{/1}}",
+    "output": "Jede {{3}}Unterschrift{{/3}} auf dieser {{4}}Petition{{/4}} stammt von einem {{5}}Anwohner{{/5}} dieses Stadtteils.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692516-iSq0XgJ0axBAH59yjq9Z",
+      "content": "{\t\t\"translation\": \"Jede {{3}}Unterschrift{{/3}} auf dieser {{4}}Petition{{/4}} stammt von einem {{5}}Anwohner{{/5}} dieses Stadtteils.\" }",
+      "finish_reason": "stop",
+      "prompt_tokens": 295,
+      "completion_tokens": 56,
+      "cost": 0.00003835,
+      "generation_time_ms": 1567,
+      "tokens_per_second": 35.737077217613276,
+      "strict_honoured": true,
+      "wall_seconds": 1.609634875
+    },
+    "token_check": {
+      "ok": false,
+      "reasons": [
+        "set-identity: missing {{/1}} x1,{{/2}} x1,{{1}} x1,{{2}} x1; extra {{/3}} x1,{{/4}} x1,{{/5}} x1,{{3}} x1,{{4}} x1,{{5}} x1"
+      ]
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature",
+        "petition",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-05",
+    "lang": "de",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "The deadline for objections is 14 November. After that date the rezoning becomes final and no further challenge is possible.",
+    "sent": "The deadline for objections is 14 November. After that date the rezoning becomes final and no further challenge is possible.",
+    "output": "Die Frist für Einwände ist der 14. November. Nach diesem Datum wird die Umwidmung endgültig und es ist keine weitere Gegenwehr mehr möglich.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692516-ZfLGpWF8ro4vv0NtrDzP",
+      "content": "{\n  \"translation\": \"Die Frist für Einwände ist der 14. November. Nach diesem Datum wird die Umwidmung endgültig und es ist keine weitere Gegenwehr mehr möglich.\"\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 288,
+      "completion_tokens": 48,
+      "cost": 0.000035472,
+      "generation_time_ms": 1537,
+      "tokens_per_second": 31.229668184775537,
+      "strict_honoured": true,
+      "wall_seconds": 1.57283
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "objection",
+        "rezoning",
+        "deadline"
+      ],
+      "violations": [
+        "objection→Einwendung"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-06",
+    "lang": "de",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "\u003cdiv\u003eThe green space in question is the last unbuilt land within walking distance of the Nordstadt estate, home to \u003cb\u003efour thousand residents\u003c/b\u003e with no garden of their own.\u003c/div\u003e",
+    "sent": "{{1}}The green space in question is the last unbuilt land within walking distance of the Nordstadt estate, home to {{2}}four thousand residents{{/2}} with no garden of their own.{{/1}}",
+    "output": "Die betreffende Grünfläche stellt das letzte unbebaute Grundstück in unmittelbarer Gehdistanz zur Nordstadt-Siedlung dar, in der {{2}}viertausend Anwohner{{/2}} ohne eigenen Garten wohnen.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692504-cdeHJQAu1XbOqWbDZkjP",
+      "content": "{\t\t\"translation\": \"Die betreffende Grünfläche stellt das letzte unbebaute Grundstück in unmittelbarer Gehdistanz zur Nordstadt-Siedlung dar, in der {{2}}viertausend Anwohner{{/2}} ohne eigenen Garten wohnen.\"\t}",
+      "finish_reason": "stop",
+      "prompt_tokens": 309,
+      "completion_tokens": 72,
+      "cost": 0.000044106,
+      "generation_time_ms": 1649,
+      "tokens_per_second": 43.66282595512432,
+      "strict_honoured": true,
+      "wall_seconds": 1.699010333
+    },
+    "token_check": {
+      "ok": false,
+      "reasons": [
+        "set-identity: missing {{/1}} x1,{{1}} x1"
+      ]
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-01",
+    "lang": "fr",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "We the undersigned residents call upon the city council to protect the Ostpark green space from the proposed development.",
+    "sent": "We the undersigned residents call upon the city council to protect the Ostpark green space from the proposed development.",
+    "output": "Nous, les riverains ci-dessous signataires, demandons instamment au conseil municipal de protéger l’espace vert d’Ostpark contre le projet de développement envisagé.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692504-bJjoEX87A6Zt7AhZnrrh",
+      "content": "{\n  \"translation\": \"Nous, les riverains ci-dessous signataires, demandons instamment au conseil municipal de protéger l’espace vert d’Ostpark contre le projet de développement envisagé.\"\n}",
+      "finish_reason": "stop",
+      "prompt_tokens": 287,
+      "completion_tokens": 49,
+      "cost": 0.000035693,
+      "generation_time_ms": 1535,
+      "tokens_per_second": 31.921824104234528,
+      "strict_honoured": true,
+      "wall_seconds": 1.591059958
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council",
+        "green space",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-02",
+    "lang": "fr",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "\u003cdiv\u003eThe council voted in March to rezone eleven hectares of public parkland. \u003cb\u003eThat decision was taken without a single public consultation.\u003c/b\u003e\u003c/div\u003e",
+    "sent": "{{1}}The council voted in March to rezone eleven hectares of public parkland. {{2}}That decision was taken without a single public consultation.{{/2}}{{/1}}",
+    "output": "{{1}}Le conseil municipal a voté en mars en faveur d’une requalification de onze hectares d’espaces verts publics.{{2}}Cette décision a été prise sans la moindre consultation du public.{}/2}{/1}",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692523-UtYkCE1KizH5seZBg2ut",
+      "content": "{\"translation\":\"{{1}}Le conseil municipal a voté en mars en faveur d’une requalification de onze hectares d’espaces verts publics.{{2}}Cette décision a été prise sans la moindre consultation du public.{}/2}{/1}\"}",
+      "finish_reason": "stop",
+      "prompt_tokens": 303,
+      "completion_tokens": 59,
+      "cost": 0.000039827,
+      "generation_time_ms": 1236,
+      "tokens_per_second": 47.73462783171521,
+      "strict_honoured": true,
+      "wall_seconds": 1.301381417
+    },
+    "token_check": {
+      "ok": false,
+      "reasons": [
+        "set-identity: missing {{/1}} x1,{{/2}} x1",
+        "balance: 2 token(s) left unclosed"
+      ]
+    },
+    "glossary_check": {
+      "applicable": [
+        "city council"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-03",
+    "lang": "fr",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "\u003cdiv\u003eThis petition asks for three things, and no more than three:\u003c/div\u003e\u003cul\u003e\u003cli\u003eAn immediate freeze on the rezoning\u003c/li\u003e\u003cli\u003eA published air quality assessment\u003c/li\u003e\u003cli\u003eOne open council meeting before any further vote\u003c/li\u003e\u003c/ul\u003e",
+    "sent": "{{1}}This petition asks for three things, and no more than three:{{/1}}{{2}}{{3}}An immediate freeze on the rezoning{{/3}}{{4}}A published air quality assessment{{/4}}{{5}}One open council meeting before any further vote{{/5}}{{/2}}",
+    "output": "{{1}}Cette pétition demande trois choses, et pas plus :{{/1}}{{2}}{{3}}un gel immédiat de la requalification{{/3}}{{4}}une évaluation de la qualité de l'air rendue publique{{/4}}{{5}}une séance du conseil ouverte avant tout vote ultérieur{{/5}}{{/2}}",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692517-fC6S6811Gr2tZ7Qsa93a",
+      "content": "{\t\t\"translation\":\"{{1}}Cette pétition demande trois choses, et pas plus :{{/1}}{{2}}{{3}}un gel immédiat de la requalification{{/3}}{{4}}une évaluation de la qualité de l'air rendue publique{{/4}}{{5}}une séance du conseil ouverte avant tout vote ultérieur{{/5}}{{/2}}\"\t}",
+      "finish_reason": "stop",
+      "prompt_tokens": 328,
+      "completion_tokens": 91,
+      "cost": 0.000051117,
+      "generation_time_ms": 1202,
+      "tokens_per_second": 75.7071547420965,
+      "strict_honoured": true,
+      "wall_seconds": 1.243967917
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "council meeting",
+        "air quality",
+        "rezoning",
+        "petition"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-04",
+    "lang": "fr",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "\u003cdiv\u003eEvery signature on this petition is a resident of this district. \u003ci\u003eWe are not an outside campaign.\u003c/i\u003e\u003c/div\u003e",
+    "sent": "{{1}}Every signature on this petition is a resident of this district. {{2}}We are not an outside campaign.{{/2}}{{/1}}",
+    "output": "Chaque {3}signature} sur cette {4}pétition} correspond à un {5}riverain} de ce quartier.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692523-uAL8iriHQQ1gfAkt2wkw",
+      "content": "{\t\t\"translation\": \"Chaque {3}signature} sur cette {4}pétition} correspond à un {5}riverain} de ce quartier.\" }",
+      "finish_reason": "stop",
+      "prompt_tokens": 297,
+      "completion_tokens": 42,
+      "cost": 0.000034368,
+      "generation_time_ms": 1019,
+      "tokens_per_second": 41.21687929342493,
+      "strict_honoured": true,
+      "wall_seconds": 1.064929042
+    },
+    "token_check": {
+      "ok": false,
+      "reasons": [
+        "set-identity: missing {{/1}} x1,{{/2}} x1,{{1}} x1,{{2}} x1"
+      ]
+    },
+    "glossary_check": {
+      "applicable": [
+        "signature",
+        "petition",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-05",
+    "lang": "fr",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "The deadline for objections is 14 November. After that date the rezoning becomes final and no further challenge is possible.",
+    "sent": "The deadline for objections is 14 November. After that date the rezoning becomes final and no further challenge is possible.",
+    "output": "L’échéance pour déposer des objections est fixée au 14 novembre. Après cette date, la requalification devient définitive et il n’est plus possible de formuler de nouvelles objections.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692523-Zou0v5UxYt5LAsEoX8bf",
+      "content": "{\"translation\":\"L’échéance pour déposer des objections est fixée au 14 novembre. Après cette date, la requalification devient définitive et il n’est plus possible de formuler de nouvelles objections.\"}",
+      "finish_reason": "stop",
+      "prompt_tokens": 290,
+      "completion_tokens": 49,
+      "cost": 0.000035915,
+      "generation_time_ms": 1523,
+      "tokens_per_second": 32.173342087984246,
+      "strict_honoured": true,
+      "wall_seconds": 1.575037875
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "objection",
+        "rezoning",
+        "deadline"
+      ]
+    },
+    "register_check": {}
+  },
+  {
+    "slot_id": "pb-06",
+    "lang": "fr",
+    "shape": "A",
+    "model": "tencent/hy-mt2-7b",
+    "pin": "tencent/fp8",
+    "source_html": "\u003cdiv\u003eThe green space in question is the last unbuilt land within walking distance of the Nordstadt estate, home to \u003cb\u003efour thousand residents\u003c/b\u003e with no garden of their own.\u003c/div\u003e",
+    "sent": "{{1}}The green space in question is the last unbuilt land within walking distance of the Nordstadt estate, home to {{2}}four thousand residents{{/2}} with no garden of their own.{{/1}}",
+    "output": "{{1}}Cet espace vert en question constitue le dernier terrain non construit se trouvant à une distance marchable de la zone résidentielle de Nordstadt, qui abrite {{2}}quatre mille riverains{{/2}} ne disposant pas de leur propre jardin{{/1}}.",
+    "call": {
+      "model": "tencent/hy-mt2-7b",
+      "pin": "tencent/fp8",
+      "served_by": "Tencent",
+      "served_model": "tencent/hy-mt2-7b-20260521",
+      "generation_id": "gen-1789692504-qjaninGiTS05iOCWqna5",
+      "content": "{\"translation\":\"{{1}}Cet espace vert en question constitue le dernier terrain non construit se trouvant à une distance marchable de la zone résidentielle de Nordstadt, qui abrite {{2}}quatre mille riverains{{/2}} ne disposant pas de leur propre jardin{{/1}}.\"}",
+      "finish_reason": "stop",
+      "prompt_tokens": 311,
+      "completion_tokens": 71,
+      "cost": 0.000043959,
+      "generation_time_ms": 1821,
+      "tokens_per_second": 38.98956617243273,
+      "strict_honoured": true,
+      "wall_seconds": 1.863568458
+    },
+    "token_check": {
+      "ok": true
+    },
+    "glossary_check": {
+      "applicable": [
+        "green space",
+        "resident"
+      ]
+    },
+    "register_check": {}
+  }
+]

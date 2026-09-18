@@ -1,0 +1,77 @@
+{
+  "note": "Throwaway hand-written term list for spike #169 ONLY. The real glossary shape is #168's problem. Terms were chosen because they actually occur in corpus.json. match_source/match are lowercased, accent-stripped substrings; the checker uses longest-source-match-first with span masking so overlapping terms (council / council meeting) do not double-fire. German match stems are deliberately short to accept compounds and plurals (Grünflächen, Ratssitzungen).",
+  "terms": [
+    {
+      "term": "green space",
+      "match_source": ["green spaces", "green space"],
+      "de": {"target": "Grünfläche", "match": ["grunflach"]},
+      "fr": {"target": "espace vert", "match": ["espace vert", "espaces verts"]}
+    },
+    {
+      "term": "council meeting",
+      "match_source": ["council meetings", "council meeting"],
+      "de": {"target": "Ratssitzung", "match": ["ratssitzung"]},
+      "fr": {"target": "séance du conseil", "match": ["seance du conseil", "seances du conseil"]}
+    },
+    {
+      "term": "city council",
+      "match_source": ["city council", "the council", "council"],
+      "de": {"target": "Stadtrat", "match": ["stadtrat"]},
+      "fr": {"target": "conseil municipal", "match": ["conseil municipal", "conseil"]}
+    },
+    {
+      "term": "rezoning",
+      "match_source": ["rezoning"],
+      "de": {"target": "Umwidmung", "match": ["umwidmung"]},
+      "fr": {"target": "requalification", "match": ["requalification"]}
+    },
+    {
+      "term": "air quality",
+      "match_source": ["air quality"],
+      "de": {"target": "Luftqualität", "match": ["luftqualitat"]},
+      "fr": {"target": "qualité de l'air", "match": ["qualite de l'air", "qualite de l air"]}
+    },
+    {
+      "term": "petition",
+      "match_source": ["petitions", "petition"],
+      "de": {"target": "Petition", "match": ["petition"]},
+      "fr": {"target": "pétition", "match": ["petition"]}
+    },
+    {
+      "term": "signature",
+      "match_source": ["signatures", "signature"],
+      "de": {"target": "Unterschrift", "match": ["unterschrift"]},
+      "fr": {"target": "signature", "match": ["signature"]}
+    },
+    {
+      "term": "resident",
+      "match_source": ["residents", "resident"],
+      "de": {"target": "Anwohner", "match": ["anwohner"]},
+      "fr": {"target": "riverain", "match": ["riverain"]}
+    },
+    {
+      "term": "objection",
+      "match_source": ["objections", "objection"],
+      "de": {"target": "Einwendung", "match": ["einwendung"]},
+      "fr": {"target": "objection", "match": ["objection"]}
+    },
+    {
+      "term": "deadline",
+      "match_source": ["deadline"],
+      "de": {"target": "Frist", "match": ["frist"]},
+      "fr": {"target": "échéance", "match": ["echeance"]}
+    },
+    {
+      "term": "planning office",
+      "match_source": ["planning office"],
+      "de": {"target": "Bauamt", "match": ["bauamt"]},
+      "fr": {"target": "service d'urbanisme", "match": ["service d'urbanisme", "service d urbanisme"]}
+    },
+    {
+      "term": "public transport",
+      "match_source": ["public transport"],
+      "de": {"target": "Nahverkehr", "match": ["nahverkehr"]},
+      "fr": {"target": "transports publics", "match": ["transports publics", "transport public"]}
+    }
+  ]
+}
