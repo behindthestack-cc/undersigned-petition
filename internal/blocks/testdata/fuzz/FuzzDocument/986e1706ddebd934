@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"\x840\":0,\"blocks\":[{\"id\":\"0\",\"tYpe\":\"rich_text\",\"0000\":\"\"}]}")
