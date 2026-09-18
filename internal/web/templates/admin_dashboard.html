@@ -19,5 +19,14 @@
       </form>
     {{end}}
   </section>
+
+  <section class="border-2 border-black p-4 bg-white shadow-card max-w-[480px] mt-5">
+    <h2 class="section-heading">{{$.T "admin.dashboard.failed_email_heading"}}</h2>
+    {{if .FailedEmailCount}}
+      <p>{{$.T "admin.dashboard.failed_email_count" "Count" .FailedEmailCount}}</p>
+    {{else}}
+      <p>{{$.T "admin.dashboard.failed_email_none"}}</p>
+    {{end}}
+  </section>
 </div>
 {{end}}

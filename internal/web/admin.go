@@ -46,10 +46,11 @@ type adminLoginData struct {
 
 type adminDashboardData struct {
 	i18n.Loc
-	AdminEmail     string
-	CSRFToken      string
-	BypassActive   bool
-	ActiveAdminNav string
+	AdminEmail       string
+	CSRFToken        string
+	BypassActive     bool
+	ActiveAdminNav   string
+	FailedEmailCount int
 }
 
 func (h *Handler) registerAdminRoutes() {
@@ -146,12 +147,19 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	loc := h.adminLoc(r)
 	csrfToken := h.ensureCSRFCookie(w, r)
+
+	failedCount := 0
+	if c, err := h.svc.FailedEmailJobsCount(); err == nil {
+		failedCount = c
+	}
+
 	h.renderTemplate(w, "admin_dashboard.html", adminDashboardData{
-		Loc:            loc,
-		AdminEmail:     adminEmail,
-		CSRFToken:      csrfToken,
-		BypassActive:   h.bypassActive(),
-		ActiveAdminNav: "",
+		Loc:              loc,
+		AdminEmail:       adminEmail,
+		CSRFToken:        csrfToken,
+		BypassActive:     h.bypassActive(),
+		ActiveAdminNav:   "",
+		FailedEmailCount: failedCount,
 	})
 }
 

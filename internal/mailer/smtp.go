@@ -3,15 +3,27 @@ package mailer
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"net/smtp"
+	"net/textproto"
 	"os"
 	"strconv"
 	"strings"
 
 	"petition/internal/domain"
 )
+
+// IsPermanentError reports whether an SMTP error is a permanent (5xx) failure.
+// Non-SMTP errors (connection refused, timeout) are treated as transient.
+func IsPermanentError(err error) bool {
+	var textErr *textproto.Error
+	if errors.As(err, &textErr) {
+		return textErr.Code >= 500
+	}
+	return false
+}
 
 // EmailRenderer looks up a localized email string by locale and key, optionally
 // interpolating template data passed as key/value pairs (like go-i18n's Loc.T).
