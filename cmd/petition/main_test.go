@@ -7,16 +7,21 @@ import (
 	"testing"
 )
 
+func buildBinary(t *testing.T, dir, binary string) {
+	t.Helper()
+	build := exec.Command("go", "build", "-o", binary, ".")
+	build.Dir = dir
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+}
+
 func TestMigrateSubcommand(t *testing.T) {
 	tmpDir := t.TempDir()
 	dbPath := filepath.Join(tmpDir, "test.db")
 	binary := filepath.Join(tmpDir, "petition")
 
-	build := exec.Command("go", "build", "-o", binary, ".")
-	build.Dir = "."
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
-	}
+	buildBinary(t, ".", binary)
 
 	cmd := exec.Command(binary, "migrate")
 	cmd.Env = append(os.Environ(), "DB_PATH="+dbPath)
@@ -33,11 +38,7 @@ func TestUnknownSubcommandExitsNonZero(t *testing.T) {
 	tmpDir := t.TempDir()
 	binary := filepath.Join(tmpDir, "petition")
 
-	build := exec.Command("go", "build", "-o", binary, ".")
-	build.Dir = "."
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
-	}
+	buildBinary(t, ".", binary)
 
 	cmd := exec.Command(binary, "unknown")
 	out, _ := cmd.CombinedOutput()
