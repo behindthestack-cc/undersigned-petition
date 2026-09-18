@@ -767,16 +767,16 @@ func TestArticles_publishRejectsEmptyBody(t *testing.T) {
 	var docJSON string
 	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
 	var storedBody string
-var doc struct {
-				Blocks []struct {
-					Type string `json:"type"`
-					HTML string `json:"html"`
-				} `json:"blocks"`
-			}
-			if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-				for _, b := range doc.Blocks {
-					if b.Type == "rich_text" {
-						storedBody = b.HTML
+	var doc struct {
+		Blocks []struct {
+			Type string `json:"type"`
+			HTML string `json:"html"`
+		} `json:"blocks"`
+	}
+	if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
+		for _, b := range doc.Blocks {
+			if b.Type == "rich_text" {
+				storedBody = b.HTML
 			}
 		}
 	}
@@ -825,16 +825,16 @@ func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
 	var docJSON string
 	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
 	var storedBody string
-var doc struct {
-				Blocks []struct {
-					Type string `json:"type"`
-					HTML string `json:"html"`
-				} `json:"blocks"`
-			}
-			if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-				for _, b := range doc.Blocks {
-					if b.Type == "rich_text" {
-						storedBody = b.HTML
+	var doc struct {
+		Blocks []struct {
+			Type string `json:"type"`
+			HTML string `json:"html"`
+		} `json:"blocks"`
+	}
+	if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
+		for _, b := range doc.Blocks {
+			if b.Type == "rich_text" {
+				storedBody = b.HTML
 			}
 		}
 	}
@@ -880,16 +880,16 @@ func TestArticles_createWithImage(t *testing.T) {
 	var docJSON string
 	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
 	var storedBody string
-var doc struct {
-				Blocks []struct {
-					Type string `json:"type"`
-					HTML string `json:"html"`
-				} `json:"blocks"`
-			}
-			if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-				for _, b := range doc.Blocks {
-					if b.Type == "rich_text" {
-						storedBody = b.HTML
+	var doc struct {
+		Blocks []struct {
+			Type string `json:"type"`
+			HTML string `json:"html"`
+		} `json:"blocks"`
+	}
+	if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
+		for _, b := range doc.Blocks {
+			if b.Type == "rich_text" {
+				storedBody = b.HTML
 			}
 		}
 	}
@@ -949,16 +949,16 @@ func TestArticles_createWithoutImage(t *testing.T) {
 	var docJSON string
 	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
 	var storedBody string
-var doc struct {
-				Blocks []struct {
-					Type string `json:"type"`
-					HTML string `json:"html"`
-				} `json:"blocks"`
-			}
-			if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-				for _, b := range doc.Blocks {
-					if b.Type == "rich_text" {
-						storedBody = b.HTML
+	var doc struct {
+		Blocks []struct {
+			Type string `json:"type"`
+			HTML string `json:"html"`
+		} `json:"blocks"`
+	}
+	if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
+		for _, b := range doc.Blocks {
+			if b.Type == "rich_text" {
+				storedBody = b.HTML
 			}
 		}
 	}
