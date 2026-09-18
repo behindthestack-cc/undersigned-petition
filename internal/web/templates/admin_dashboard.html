@@ -3,6 +3,21 @@
 <div class="admin-main">
   <h1 class="admin-page-title">{{$.T "admin.dashboard.heading"}}</h1>
 
+  {{if .VerifyResult}}
+  <section class="border-2 border-black p-4 bg-white shadow-card max-w-[480px] mt-5">
+    <h2 class="section-heading">{{$.T "admin.dashboard.confirmed_count_heading"}}</h2>
+    <p>
+      {{$.T "admin.dashboard.confirmed_count_cached"}}: {{.VerifyResult.Cached}} |
+      {{$.T "admin.dashboard.confirmed_count_actual"}}: {{.VerifyResult.Actual}} |
+      {{if .VerifyResult.Synced}}
+        <span class="text-green-700 font-bold">{{$.T "admin.dashboard.confirmed_count_synced"}}</span>
+      {{else}}
+        <span class="text-red-700 font-bold">{{$.T "admin.dashboard.confirmed_count_drifted"}} (delta={{.VerifyResult.Delta}})</span>
+      {{end}}
+    </p>
+  </section>
+  {{end}}
+
   <section class="border-2 border-black p-4 bg-white shadow-card max-w-[480px] mt-5">
     <h2 class="section-heading">{{$.T "admin.dashboard.bypass_heading"}}</h2>
     {{if .BypassActive}}

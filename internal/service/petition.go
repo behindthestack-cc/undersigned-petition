@@ -13,6 +13,7 @@ type petitionStore interface {
 	CreatePetitionVersion(body, actor string, now time.Time) (int64, error)
 	SetPetitionGoal(goal *int64, actor string, now time.Time) error
 	SetPetitionOpen(open bool, actor string, now time.Time) error
+	VerifyConfirmedCount() ([]store.ConfirmedCountResult, error)
 }
 
 type PetitionService struct {
@@ -73,4 +74,9 @@ func (s *PetitionService) ClosePetition(actor string) error {
 // OpenPetition restores signing.
 func (s *PetitionService) OpenPetition(actor string) error {
 	return s.store.SetPetitionOpen(true, actor, s.clock.Now())
+}
+
+// VerifyConfirmedCount returns the cached vs actual confirmed count per petition.
+func (s *PetitionService) VerifyConfirmedCount() ([]store.ConfirmedCountResult, error) {
+	return s.store.VerifyConfirmedCount()
 }

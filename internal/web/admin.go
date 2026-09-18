@@ -50,6 +50,14 @@ type adminDashboardData struct {
 	CSRFToken      string
 	BypassActive   bool
 	ActiveAdminNav string
+	VerifyResult   *verifyReadout
+}
+
+type verifyReadout struct {
+	Cached int
+	Actual int
+	Delta  int
+	Synced bool
 }
 
 func (h *Handler) registerAdminRoutes() {
@@ -146,12 +154,25 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	loc := h.adminLoc(r)
 	csrfToken := h.ensureCSRFCookie(w, r)
+
+	var vr *verifyReadout
+	if results, err := h.svc.VerifyConfirmedCount(); err == nil && len(results) > 0 {
+		r := results[0]
+		vr = &verifyReadout{
+			Cached: r.Cached,
+			Actual: r.Actual,
+			Delta:  r.Delta,
+			Synced: r.Delta == 0,
+		}
+	}
+
 	h.renderTemplate(w, "admin_dashboard.html", adminDashboardData{
 		Loc:            loc,
 		AdminEmail:     adminEmail,
 		CSRFToken:      csrfToken,
 		BypassActive:   h.bypassActive(),
 		ActiveAdminNav: "",
+		VerifyResult:   vr,
 	})
 }
 
