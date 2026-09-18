@@ -18,35 +18,31 @@ type ResolvedDocument struct {
 	Stale    bool
 }
 
-// resolveArticleDocument determines the best document for the given article
-// by walking the requested locale then the normalised fallback chain, and
-// computes staleness by comparing the winner's sidecar hashes against the
-// source locale's published document.
-// The source locale document is always fetched because it may be the winner
-// (making Stale false) or the comparison baseline.
+// resolveArticleDocument resolves the best document for the given article
+// by walking requested locale then the fallback chain. Staleness is computed
+// by comparing the winner's sidecar hashes against the source locale document.
 func (s *PetitionStore) resolveArticleDocument(id int64, slug string, requestedLocale string, chain []string, stage string) (*ResolvedDocument, error) {
-	// Build query args: chain locales for the IN clause
 	placeholders := make([]string, len(chain))
 	for i := range chain {
 		placeholders[i] = "?"
 	}
 
-	var whereClause, slugOrID string
+	var whereClause string
+	var slugArg interface{}
 	if slug != "" {
 		whereClause = "a.slug = ? AND a.status = 'published'"
-		slugOrID = slug
+		slugArg = slug
 	} else {
 		whereClause = "a.id = ?"
-		slugOrID = fmt.Sprintf("%d", id)
+		slugArg = id
 	}
 
 	placeholdersStr := strings.Join(placeholders, ",")
-	stageArgs := make([]interface{}, 0, len(chain)+3)
-	stageArgs = append(stageArgs, stage)
+	stageArgs := []interface{}{stage}
 	for _, loc := range chain {
 		stageArgs = append(stageArgs, loc)
 	}
-	stageArgs = append(stageArgs, slugOrID)
+	stageArgs = append(stageArgs, slugArg)
 
 	query := fmt.Sprintf(`
 		SELECT COALESCE(a.source_locale, 'en'), cd.locale, cd.document
@@ -418,13 +414,9 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int, requestedLocale
 	}
 	defer rows.Close()
 
-	type articleRow struct {
-		Article
-		docJSON sql.NullString
-	}
-	var articleRows []articleRow
+	var articleRows []Article
 	for rows.Next() {
-		var ar articleRow
+		var ar Article
 		var publishedAt, lastPublishedAt sql.NullTime
 		if err := rows.Scan(&ar.ID, &ar.Slug, &ar.ImagePath, &ar.Status, &ar.CreatedAt, &publishedAt,
 			&ar.PublishedImagePath, &lastPublishedAt, &ar.SourceLocale); err != nil {
@@ -454,7 +446,7 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int, requestedLocale
 			ar.PublishedTitle = ar.Title
 			ar.PublishedBody = ar.Body
 		}
-		articles = append(articles, ar.Article)
+		articles = append(articles, ar)
 	}
 	return articles, total, rows.Err()
 }

@@ -49,21 +49,6 @@ func insertArticleDirectly(s *PetitionStore, slug, sourceLocale string, publishe
 	return id
 }
 
-// insertArticleDirectlyLimited creates an article with published documents only for the locales listed in chain.
-func insertArticleDirectlyLimited(s *PetitionStore, slug, sourceLocale string, chain []string, now time.Time) int64 {
-	s.db.Exec(`INSERT INTO articles (title, slug, status, created_at, published_at, source_locale) VALUES (?, ?, 'published', ?, ?, ?)`,
-		slug+" Title", slug, now, now, sourceLocale)
-	var id int64
-	s.db.QueryRow(`SELECT id FROM articles WHERE slug = ?`, slug).Scan(&id)
-	for _, loc := range chain {
-		doc := blocks.ArticleBodyToDocument(slug+" ("+loc+")", "<p>"+slug+" body in "+loc+"</p>")
-		docJSON, _ := json.Marshal(doc)
-		s.db.Exec(`INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at) VALUES (?, ?, 'published', ?, ?, 1, ?)`,
-			"article", id, loc, string(docJSON), now)
-	}
-	return id
-}
-
 func TestArticleResolution_requestedLocaleWins(t *testing.T) {
 	s, clock := newResolutionTestStore(t)
 	now := clock.Now()
@@ -253,7 +238,7 @@ func TestArticleResolution_orderingComprehensive(t *testing.T) {
 			var articleSlug string
 			if len(tt.chain) < 3 {
 				articleSlug = fmt.Sprintf("ordering-%s", tt.name)
-				insertArticleDirectlyLimited(s, articleSlug, "en", tt.chain, now)
+				insertArticleDirectly(s, articleSlug, "en", tt.chain, now)
 			} else {
 				articleSlug = "all-three"
 			}
@@ -314,11 +299,6 @@ func TestArticleResolution_ListPublishedArticles_resolves(t *testing.T) {
 	}
 	if len(articles) != 2 {
 		t.Fatalf("articles count = %d, want 2", len(articles))
-	}
-
-	// article-one has fr doc — request fr, should get fr
-	if titleContainsSuffix(articles[0].Title, "fr") || titleContainsSuffix(articles[0].Title, "en") {
-		// both articles are returned, IDs may vary by insertion order
 	}
 
 	// Verify article-one (has fr) resolved to fr
