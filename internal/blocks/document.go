@@ -57,6 +57,52 @@ func bodyToHTML(body string) string {
 	return strings.Join(htmlParts, "\n")
 }
 
+// ArticleBodyToDocument converts article title + HTML body into a Document.
+// The title is placed in the envelope. The body is written verbatim (not
+// sanitized — the canonicalizer runs on decode) as a single rich_text block.
+// A title is always present from the articles table, so the envelope always
+// carries it. Block ids are freshly generated per call.
+func ArticleBodyToDocument(title, body string) *Document {
+	block := Block{
+		ID:       NewBlockID(),
+		Type:     BlockTypeRichText,
+		RichText: &RichTextFields{HTML: body},
+	}
+	return &Document{
+		Schema: 1,
+		Title:  &title,
+		Blocks: []Block{block},
+	}
+}
+
+// DocumentTitle extracts the title from a Document envelope, or returns "".
+func DocumentTitle(doc *Document) string {
+	if doc != nil && doc.Title != nil {
+		return *doc.Title
+	}
+	return ""
+}
+
+// PlainText strips HTML tags from s and decodes HTML entities.
+func PlainText(s string) string {
+	var buf strings.Builder
+	inTag := false
+	for _, r := range s {
+		if r == '<' {
+			inTag = true
+			continue
+		}
+		if r == '>' {
+			inTag = false
+			continue
+		}
+		if !inTag {
+			buf.WriteRune(r)
+		}
+	}
+	return html.UnescapeString(buf.String())
+}
+
 // DocumentHTML extracts the rendered HTML from a petition-style document
 // (single rich_text block). Returns empty string for empty documents.
 func DocumentHTML(doc *Document) string {

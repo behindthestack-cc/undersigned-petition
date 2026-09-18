@@ -2,14 +2,18 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
+
+	"petition/internal/blocks"
 )
 
 // Article is a blog-post-style content item tied to the petition.
 // Working Copy fields (Title, Body, ImagePath) are what the admin edits.
 // Published Copy fields (PublishedTitle, PublishedBody, PublishedImagePath)
 // are snapshots promoted on Publish. Public queries return the Published Copy.
+// Title and Body are decoded from content_documents at read time.
 type Article struct {
 	ID          int64
 	Title       string
@@ -34,12 +38,56 @@ func (a *Article) ShowUpdatedDate() bool {
 	return a.LastPublishedAt != nil && a.PublishedAt != nil && !a.LastPublishedAt.Equal(*a.PublishedAt)
 }
 
+// decodeArticleDocument decodes a document JSON string into Title and Body.
+func decodeArticleDocument(docJSON string) (title, body string) {
+	var doc blocks.Document
+	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
+		return "", ""
+	}
+	return blocks.DocumentTitle(&doc), blocks.DocumentHTML(&doc)
+}
+
+// scanArticlePopulatesDocument reads the document column for a given entity/stage
+// and populates Title and Body on the Article.
+func (s *PetitionStore) scanArticleDocument(id int64, stage string, title, body *string) error {
+	var docJSON sql.NullString
+	err := s.db.QueryRow(
+		`SELECT document FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = ? AND locale = 'en'`,
+		id, stage,
+	).Scan(&docJSON)
+	if err != nil && err != sql.ErrNoRows {
+		return fmt.Errorf("scan %s doc for article %d: %w", stage, id, err)
+	}
+	if docJSON.Valid {
+		*title, *body = decodeArticleDocument(docJSON.String)
+	}
+	return nil
+}
+
+// readArticleRow is a helper used by GetArticleByID, GetArticleBySlug, etc.
+// It reads the articles table columns only (no body/title from legacy columns).
+func scanArticleBase(row interface{ Scan(...interface{}) error }) (a Article, publishedAt, lastPublishedAt sql.NullTime, err error) {
+	err = row.Scan(
+		&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
+		&a.PublishedImagePath, &lastPublishedAt,
+	)
+	if err == sql.ErrNoRows {
+		return a, publishedAt, lastPublishedAt, err
+	}
+	if err != nil {
+		return a, publishedAt, lastPublishedAt, fmt.Errorf("scan article base: %w", err)
+	}
+	a.PublishedAt = nullTimeToPointer(publishedAt)
+	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
+	return a, publishedAt, lastPublishedAt, nil
+}
+
 // CreateArticle inserts a new draft Article and writes an audit entry.
 func (s *PetitionStore) CreateArticle(title, body, actor string, now time.Time) (id int64, err error) {
 	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		res, err := tx.Exec(
-			`INSERT INTO articles (title, body, status, created_at) VALUES (?, ?, 'draft', ?)`,
-			title, body, now,
+			`INSERT INTO articles (title, status, created_at) VALUES (?, 'draft', ?)`,
+			title, now,
 		)
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("create article: %w", err)
@@ -48,6 +96,20 @@ func (s *PetitionStore) CreateArticle(title, body, actor string, now time.Time) 
 		if err != nil {
 			return AuditEntry{}, err
 		}
+
+		doc := blocks.ArticleBodyToDocument(title, body)
+		docJSON, err := json.Marshal(doc)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)
+		}
+		if _, err := tx.Exec(`
+			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+			VALUES (?, ?, ?, 'en', ?, 1, ?)`,
+			"article", id, "working", string(docJSON), now,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("insert content_document: %w", err)
+		}
+
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_saved", TargetID: &id}, nil
 	})
 	return id, err
@@ -57,8 +119,8 @@ func (s *PetitionStore) CreateArticle(title, body, actor string, now time.Time) 
 func (s *PetitionStore) EditArticle(id int64, title, body, actor string, now time.Time) error {
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		res, err := tx.Exec(
-			`UPDATE articles SET title = ?, body = ? WHERE id = ?`,
-			title, body, id,
+			`UPDATE articles SET title = ? WHERE id = ?`,
+			title, id,
 		)
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("edit article: %w", err)
@@ -66,6 +128,24 @@ func (s *PetitionStore) EditArticle(id int64, title, body, actor string, now tim
 		if n, _ := res.RowsAffected(); n == 0 {
 			return AuditEntry{}, ErrArticleNotFound
 		}
+
+		doc := blocks.ArticleBodyToDocument(title, body)
+		docJSON, err := json.Marshal(doc)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)
+		}
+		if _, err := tx.Exec(`
+			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+			VALUES (?, ?, ?, 'en', ?, 1, ?)
+			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
+				document = excluded.document,
+				rev = rev + 1,
+				updated_at = excluded.updated_at`,
+			"article", id, "working", string(docJSON), now,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("upsert content_document: %w", err)
+		}
+
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_saved", TargetID: &id}, nil
 	})
 }
@@ -80,15 +160,11 @@ func (s *PetitionStore) PublishArticle(id int64, slug, actor string, now time.Ti
 		return fmt.Errorf("publish article: slug is required")
 	}
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		// Use CASE expressions that evaluate against the row's pre-update values
-		// so slug and published_at are only set on first publish.
 		_, err := tx.Exec(`
 			UPDATE articles SET
 				status = CASE WHEN slug IS NULL OR slug = '' THEN 'published' ELSE status END,
 				slug  = CASE WHEN slug IS NULL OR slug = '' THEN ? ELSE slug END,
 				published_at = CASE WHEN slug IS NULL OR slug = '' THEN ? ELSE published_at END,
-				published_title = title,
-				published_body = body,
 				published_image_path = image_path,
 				last_published_at = ?
 			WHERE id = ?`,
@@ -97,53 +173,105 @@ func (s *PetitionStore) PublishArticle(id int64, slug, actor string, now time.Ti
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("publish article: %w", err)
 		}
+
+		// Copy working document to published stage for one locale (en)
+		if _, err := tx.Exec(`
+			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+			SELECT entity_type, entity_id, 'published', locale, document, rev, ?
+			FROM content_documents
+			WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'
+			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
+				document = excluded.document,
+				rev = excluded.rev + 1,
+				updated_at = excluded.updated_at`,
+			now, id,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("publish content_document: %w", err)
+		}
+
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_published", TargetID: &id}, nil
 	})
+}
+
+// readArticleWithDoc reads an Article row and its document for the given stage.
+// If stage is "working", Title comes from the articles table (for admin list view).
+func (s *PetitionStore) readArticle(id int64, slug string, stage string) (*Article, error) {
+	var a Article
+	var publishedAt, lastPublishedAt sql.NullTime
+	var query string
+	var args []interface{}
+
+	if slug != "" {
+		query = `SELECT a.id, COALESCE(a.slug,''), COALESCE(a.image_path,''), a.status, a.created_at, a.published_at,
+		        COALESCE(a.published_image_path,''), a.last_published_at,
+		        cd.document
+		 FROM articles a
+		 LEFT JOIN content_documents cd ON cd.entity_type = 'article' AND cd.entity_id = a.id AND cd.stage = ? AND cd.locale = 'en'
+		 WHERE a.slug = ? AND a.status = 'published'`
+		args = []interface{}{stage, slug}
+	} else {
+		query = `SELECT a.id, COALESCE(a.slug,''), COALESCE(a.image_path,''), a.status, a.created_at, a.published_at,
+		        COALESCE(a.published_image_path,''), a.last_published_at,
+		        cd.document
+		 FROM articles a
+		 LEFT JOIN content_documents cd ON cd.entity_type = 'article' AND cd.entity_id = a.id AND cd.stage = ? AND cd.locale = 'en'
+		 WHERE a.id = ?`
+		args = []interface{}{stage, id}
+	}
+
+	var docJSON sql.NullString
+	err := s.db.QueryRow(query, args...).Scan(
+		&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
+		&a.PublishedImagePath, &lastPublishedAt, &docJSON,
+	)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read article: %w", err)
+	}
+	a.PublishedAt = nullTimeToPointer(publishedAt)
+	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
+
+	if docJSON.Valid {
+		a.Title, a.Body = decodeArticleDocument(docJSON.String)
+	}
+
+	return &a, nil
 }
 
 // GetArticleByID returns the Article with the given ID, or nil if not found.
 // Returns both Working Copy and Published Copy fields (for admin use).
 func (s *PetitionStore) GetArticleByID(id int64) (*Article, error) {
-	var a Article
-	var publishedAt, lastPublishedAt sql.NullTime
-	err := s.db.QueryRow(
-		`SELECT id, title, COALESCE(slug,''), body, COALESCE(image_path,''), status, created_at, published_at,
-		        COALESCE(published_title,''), COALESCE(published_body,''), COALESCE(published_image_path,''), last_published_at
-		 FROM articles WHERE id = ?`, id,
-	).Scan(&a.ID, &a.Title, &a.Slug, &a.Body, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
-		&a.PublishedTitle, &a.PublishedBody, &a.PublishedImagePath, &lastPublishedAt)
-	if err == sql.ErrNoRows {
+	a, err := s.readArticle(id, "", "working")
+	if err != nil {
+		return nil, err
+	}
+	if a == nil {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("get article by id: %w", err)
+
+	// Read published copy as well
+	var pubDocJSON sql.NullString
+	err = s.db.QueryRow(
+		`SELECT document FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'published' AND locale = 'en'`,
+		id,
+	).Scan(&pubDocJSON)
+	if err != nil && err != sql.ErrNoRows {
+		return nil, fmt.Errorf("get article published doc: %w", err)
 	}
-	a.PublishedAt = nullTimeToPointer(publishedAt)
-	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
-	return &a, nil
+	if pubDocJSON.Valid {
+		a.PublishedTitle, a.PublishedBody = decodeArticleDocument(pubDocJSON.String)
+	}
+
+	return a, nil
 }
 
 // GetArticleBySlug returns a published Article by its frozen slug, or nil if not found.
 // The returned Article's Title, Body, and ImagePath contain the Published Copy
 // (what the public should see).
 func (s *PetitionStore) GetArticleBySlug(slug string) (*Article, error) {
-	var a Article
-	var publishedAt, lastPublishedAt sql.NullTime
-	err := s.db.QueryRow(
-		`SELECT id, COALESCE(published_title,''), slug, COALESCE(published_body,''), COALESCE(published_image_path,''), status, created_at, published_at,
-		        COALESCE(published_title,''), COALESCE(published_body,''), COALESCE(published_image_path,''), last_published_at
-		 FROM articles WHERE slug = ? AND status = 'published'`, slug,
-	).Scan(&a.ID, &a.Title, &a.Slug, &a.Body, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
-		&a.PublishedTitle, &a.PublishedBody, &a.PublishedImagePath, &lastPublishedAt)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get article by slug: %w", err)
-	}
-	a.PublishedAt = nullTimeToPointer(publishedAt)
-	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
-	return &a, nil
+	return s.readArticle(0, slug, "published")
 }
 
 // ListPublishedArticles returns a page of published Articles ordered by
@@ -161,9 +289,12 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int) ([]Article, int
 	}
 
 	rows, err := s.db.Query(
-		`SELECT id, COALESCE(published_title,''), slug, COALESCE(published_body,''), COALESCE(published_image_path,''), status, created_at, published_at,
-		        COALESCE(published_title,''), COALESCE(published_body,''), COALESCE(published_image_path,''), last_published_at
-		 FROM articles WHERE status = 'published' ORDER BY published_at DESC LIMIT ? OFFSET ?`,
+		`SELECT a.id, COALESCE(a.slug,''), COALESCE(a.image_path,''), a.status, a.created_at, a.published_at,
+		        COALESCE(a.published_image_path,''), a.last_published_at,
+		        cd.document
+		 FROM articles a
+		 LEFT JOIN content_documents cd ON cd.entity_type = 'article' AND cd.entity_id = a.id AND cd.stage = 'published' AND cd.locale = 'en'
+		 WHERE a.status = 'published' ORDER BY a.published_at DESC LIMIT ? OFFSET ?`,
 		perPage, offset,
 	)
 	if err != nil {
@@ -175,12 +306,20 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int) ([]Article, int
 	for rows.Next() {
 		var a Article
 		var publishedAt, lastPublishedAt sql.NullTime
-		if err := rows.Scan(&a.ID, &a.Title, &a.Slug, &a.Body, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
-			&a.PublishedTitle, &a.PublishedBody, &a.PublishedImagePath, &lastPublishedAt); err != nil {
+		var docJSON sql.NullString
+		if err := rows.Scan(&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
+			&a.PublishedImagePath, &lastPublishedAt, &docJSON); err != nil {
 			return nil, 0, fmt.Errorf("scan article: %w", err)
 		}
 		a.PublishedAt = nullTimeToPointer(publishedAt)
 		a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
+
+		if docJSON.Valid {
+			a.Title, a.Body = decodeArticleDocument(docJSON.String)
+			a.PublishedTitle = a.Title
+			a.PublishedBody = a.Body
+		}
+
 		articles = append(articles, a)
 	}
 	return articles, total, rows.Err()
@@ -189,9 +328,13 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int) ([]Article, int
 // ListAllArticles returns all Articles (draft and published) for the admin, newest first.
 func (s *PetitionStore) ListAllArticles() ([]Article, error) {
 	rows, err := s.db.Query(
-		`SELECT id, title, COALESCE(slug,''), body, COALESCE(image_path,''), status, created_at, published_at,
-		        COALESCE(published_title,''), COALESCE(published_body,''), COALESCE(published_image_path,''), last_published_at
-		 FROM articles ORDER BY created_at DESC`,
+		`SELECT a.id, COALESCE(a.slug,''), COALESCE(a.image_path,''), a.status, a.created_at, a.published_at,
+		        COALESCE(a.published_image_path,''), a.last_published_at,
+		        wd.document, pd.document
+		 FROM articles a
+		 LEFT JOIN content_documents wd ON wd.entity_type = 'article' AND wd.entity_id = a.id AND wd.stage = 'working' AND wd.locale = 'en'
+		 LEFT JOIN content_documents pd ON pd.entity_type = 'article' AND pd.entity_id = a.id AND pd.stage = 'published' AND pd.locale = 'en'
+		 ORDER BY a.created_at DESC`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("list all articles: %w", err)
@@ -202,12 +345,21 @@ func (s *PetitionStore) ListAllArticles() ([]Article, error) {
 	for rows.Next() {
 		var a Article
 		var publishedAt, lastPublishedAt sql.NullTime
-		if err := rows.Scan(&a.ID, &a.Title, &a.Slug, &a.Body, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
-			&a.PublishedTitle, &a.PublishedBody, &a.PublishedImagePath, &lastPublishedAt); err != nil {
+		var wDocJSON, pDocJSON sql.NullString
+		if err := rows.Scan(&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
+			&a.PublishedImagePath, &lastPublishedAt, &wDocJSON, &pDocJSON); err != nil {
 			return nil, fmt.Errorf("scan article: %w", err)
 		}
 		a.PublishedAt = nullTimeToPointer(publishedAt)
 		a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
+
+		if wDocJSON.Valid {
+			a.Title, a.Body = decodeArticleDocument(wDocJSON.String)
+		}
+		if pDocJSON.Valid {
+			a.PublishedTitle, a.PublishedBody = decodeArticleDocument(pDocJSON.String)
+		}
+
 		articles = append(articles, a)
 	}
 	return articles, rows.Err()
@@ -234,18 +386,23 @@ func (s *PetitionStore) SlugExists(slug string, excludeID int64) (bool, error) {
 	return count > 0, nil
 }
 
-// DiscardArticleChanges resets the Working Copy fields (Title, Body, ImagePath)
-// to equal the Published Copy for a published Article that has unpublished changes.
+// DiscardArticleChanges resets the Working Copy document to equal the Published
+// Copy document for a published Article that has unpublished changes.
 // Returns an error if the Article is not found, is a draft, or has no unpublished changes.
 func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.Time) error {
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		var status, title, body, imagePath string
-		var publishedTitle, publishedBody, publishedImagePath string
+		var status, imagePath, pubImagePath string
+		var title, body, pubTitle, pubBody string
+		var wDocJSON, pDocJSON sql.NullString
+
 		err := tx.QueryRow(
-			`SELECT COALESCE(status,''), COALESCE(title,''), COALESCE(body,''), COALESCE(image_path,''),
-			        COALESCE(published_title,''), COALESCE(published_body,''), COALESCE(published_image_path,'')
-			 FROM articles WHERE id = ?`, id,
-		).Scan(&status, &title, &body, &imagePath, &publishedTitle, &publishedBody, &publishedImagePath)
+			`SELECT COALESCE(a.status,''), COALESCE(a.image_path,''), COALESCE(a.published_image_path,''),
+			        wd.document, pd.document
+			 FROM articles a
+			 LEFT JOIN content_documents wd ON wd.entity_type = 'article' AND wd.entity_id = a.id AND wd.stage = 'working' AND wd.locale = 'en'
+			 LEFT JOIN content_documents pd ON pd.entity_type = 'article' AND pd.entity_id = a.id AND pd.stage = 'published' AND pd.locale = 'en'
+			 WHERE a.id = ?`, id,
+		).Scan(&status, &imagePath, &pubImagePath, &wDocJSON, &pDocJSON)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrArticleNotFound
 		}
@@ -255,17 +412,40 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 		if status != "published" {
 			return AuditEntry{}, fmt.Errorf("discard article changes: article %d is not published (status=%q)", id, status)
 		}
-		if title == publishedTitle && body == publishedBody && imagePath == publishedImagePath {
+
+		if wDocJSON.Valid {
+			title, body = decodeArticleDocument(wDocJSON.String)
+		}
+		if pDocJSON.Valid {
+			pubTitle, pubBody = decodeArticleDocument(pDocJSON.String)
+		}
+
+		if title == pubTitle && body == pubBody && imagePath == pubImagePath {
 			return AuditEntry{}, fmt.Errorf("discard article changes: article %d has no unpublished changes", id)
 		}
 
-		_, err = tx.Exec(
-			`UPDATE articles SET title = published_title, body = published_body, image_path = published_image_path WHERE id = ?`,
-			id,
-		)
-		if err != nil {
-			return AuditEntry{}, fmt.Errorf("discard article changes: %w", err)
+		// Copy published document back to working
+		if _, err := tx.Exec(`
+			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+			SELECT entity_type, entity_id, 'working', locale, document, rev, ?
+			FROM content_documents
+			WHERE entity_type = 'article' AND entity_id = ? AND stage = 'published' AND locale = 'en'
+			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
+				document = excluded.document,
+				rev = excluded.rev + 1,
+				updated_at = excluded.updated_at`,
+			now, id,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("discard content_document: %w", err)
 		}
+
+		// Reset image_path to published copy
+		if _, err := tx.Exec(
+			`UPDATE articles SET image_path = published_image_path WHERE id = ?`, id,
+		); err != nil {
+			return AuditEntry{}, fmt.Errorf("discard article image_path: %w", err)
+		}
+
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_changes_discarded", TargetID: &id}, nil
 	})
 }

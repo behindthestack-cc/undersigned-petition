@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"petition/internal/domain"
+	"petition/internal/blocks"
 	"petition/internal/store"
 	"petition/internal/web/i18n"
 )
@@ -355,7 +355,7 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 	for i, a := range articles {
 		views[i] = newsArticleView{
 			Article: a,
-			Excerpt: truncateStr(stripHTMLTags(a.Body), 160),
+			Excerpt: truncateStr(blocks.PlainText(a.Body), 160),
 		}
 	}
 	data := publicNewsData{
@@ -394,7 +394,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		Article:         a,
 		Body:            template.HTML(a.Body),
 		SiteURL:         h.siteURL,
-		MetaDescription: truncateStr(stripHTMLTags(a.Body), 160),
+		MetaDescription: truncateStr(blocks.PlainText(a.Body), 160),
 		ShowUpdatedDate: a.ShowUpdatedDate(),
 		CanonicalPath:   "/news/" + slug,
 	})
@@ -406,10 +406,25 @@ func (h *Handler) validateArticleForm(title, body string) (errMsg string, code i
 	if title == "" {
 		return "title is required", http.StatusUnprocessableEntity
 	}
-	if !domain.BodyHasVisibleText(body) {
-		return "body must have visible text", http.StatusUnprocessableEntity
+
+	// Canonicalize the body so the same rules apply as at decode time.
+	canonicalBody := blocks.CanonicalizeHTML(body)
+	doc := blocks.ArticleBodyToDocument(title, canonicalBody)
+	for _, s := range blocks.Extract(doc) {
+		if s.Path == "$.title" {
+			continue
+		}
+		var visible string
+		if s.Markup {
+			visible = blocks.PlainText(s.Text)
+		} else {
+			visible = s.Text
+		}
+		if strings.TrimSpace(visible) != "" {
+			return "", 0
+		}
 	}
-	return "", 0
+	return "body must have visible text", http.StatusUnprocessableEntity
 }
 
 func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {

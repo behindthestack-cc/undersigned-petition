@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"petition/internal/blocks"
 	"petition/internal/domain"
 	"petition/internal/ratelimit"
 	"petition/internal/service"
@@ -377,7 +378,7 @@ func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.L
 		NamesPrevPage:   namesPg.PrevPage,
 		NamesNextPage:   namesPg.NextPage,
 		NamesTotalPages: namesPg.TotalPages,
-		MetaDescription: truncateStr(view.Body, 160),
+		MetaDescription: truncateStr(blocks.PlainText(view.Body), 160),
 		SiteURL:         h.siteURL,
 		CanonicalPath:   canonicalPathRoot,
 	}, nil
@@ -562,7 +563,7 @@ func (h *Handler) renderClosed(w http.ResponseWriter, loc i18n.Loc) {
 		Body:            view.Body,
 		Goal:            view.Goal,
 		Open:            false,
-		MetaDescription: truncateStr(view.Body, 160),
+		MetaDescription: truncateStr(blocks.PlainText(view.Body), 160),
 		SiteURL:         h.siteURL,
 		CanonicalPath:   canonicalPathRoot,
 	})

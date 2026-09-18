@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -350,7 +351,27 @@ func TestSeam_adminArticleSave_multipart(t *testing.T) {
 	}
 
 	var storedTitle, storedBody string
-	app.DB.QueryRow(`SELECT title, body FROM articles WHERE id = ?`, articleID).Scan(&storedTitle, &storedBody) //nolint:errcheck
+	var docJSON string
+	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, articleID).Scan(&docJSON) //nolint:errcheck
+	if docJSON != "" {
+		var doc struct {
+			Title  *string `json:"title"`
+			Blocks []struct {
+				Type string `json:"type"`
+				HTML string `json:"html"`
+			} `json:"blocks"`
+		}
+		if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
+			if doc.Title != nil {
+				storedTitle = *doc.Title
+			}
+			for _, b := range doc.Blocks {
+				if b.Type == "rich_text" {
+					storedBody = b.HTML
+				}
+			}
+		}
+	}
 	if storedTitle != "Multipart Save" {
 		t.Errorf("stored title = %q, want 'Multipart Save'", storedTitle)
 	}

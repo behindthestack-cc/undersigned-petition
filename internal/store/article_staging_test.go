@@ -375,6 +375,31 @@ func TestArticleStaging_backfill(t *testing.T) {
 
 	now := clock.Now()
 
+	// Create a legacy articles table WITHOUT content_documents (using old schema) to test the backfill.
+	// We need to re-create the articles table with the legacy columns.
+	if _, err := db.Exec(`DROP TABLE articles`); err != nil {
+		t.Fatalf("drop articles: %v", err)
+	}
+	if _, err := db.Exec(`
+		CREATE TABLE articles (
+			id INTEGER PRIMARY KEY,
+			title TEXT NOT NULL,
+			slug TEXT UNIQUE,
+			body TEXT NOT NULL DEFAULT '',
+			image_path TEXT,
+			status TEXT NOT NULL DEFAULT 'draft',
+			created_at DATETIME NOT NULL,
+			published_at DATETIME,
+			published_title TEXT NOT NULL DEFAULT '',
+			published_body TEXT NOT NULL DEFAULT '',
+			published_image_path TEXT,
+			last_published_at DATETIME
+		)
+	`); err != nil {
+		t.Fatalf("create legacy articles: %v", err)
+	}
+
+	// Insert legacy articles
 	_, err = db.Exec(`INSERT INTO articles (title, body, image_path, slug, status, created_at, published_at)
 		VALUES ('Legacy Article', '<p>Legacy body</p>', '/uploads/legacy.jpg', 'legacy-article', 'published', ?, ?)`, now, now)
 	if err != nil {
@@ -387,6 +412,7 @@ func TestArticleStaging_backfill(t *testing.T) {
 		t.Fatalf("insert draft article: %v", err)
 	}
 
+	// Run migration again (creates content_documents, drops legacy columns)
 	if err := Migrate(db); err != nil {
 		t.Fatalf("second migrate (backfill): %v", err)
 	}
@@ -436,6 +462,13 @@ func TestArticleStaging_backfill(t *testing.T) {
 	}
 	if draft.PublishedTitle != "" {
 		t.Errorf("draft published_title = %q, want ''", draft.PublishedTitle)
+	}
+
+	// Legacy body column should be gone
+	var hasBody bool
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('articles') WHERE name = 'body'`).Scan(&hasBody) //nolint:errcheck
+	if hasBody {
+		t.Error("body column should have been dropped but still exists")
 	}
 }
 

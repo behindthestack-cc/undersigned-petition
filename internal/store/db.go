@@ -67,15 +67,16 @@ func Migrate(db *sql.DB) error {
 	if err := migrateContentDocuments(db); err != nil {
 		return fmt.Errorf("migrate content documents: %w", err)
 	}
+	if err := migrateArticleContentDocuments(db); err != nil {
+		return fmt.Errorf("migrate article content documents: %w", err)
+	}
 	return nil
 }
 
-// migrateArticlesStaging adds Working Copy / Published Copy columns idempotently
-// and backfills existing published Articles so they read as up-to-date.
+// migrateArticlesStaging adds hero-image and date columns idempotently.
+// The content_documents migration handles the body/title document storage.
 func migrateArticlesStaging(db *sql.DB) error {
 	migrations := []string{
-		`ALTER TABLE articles ADD COLUMN published_title TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE articles ADD COLUMN published_body TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE articles ADD COLUMN published_image_path TEXT`,
 		`ALTER TABLE articles ADD COLUMN last_published_at DATETIME`,
 	}
@@ -84,17 +85,7 @@ func migrateArticlesStaging(db *sql.DB) error {
 			return err
 		}
 	}
-
-	// Backfill existing published Articles so their Published Copy reflects
-	// their current content (reads as "published, up to date").
-	_, err := db.Exec(`
-		UPDATE articles SET
-			published_title = title,
-			published_body = body,
-			published_image_path = image_path,
-			last_published_at = published_at
-		WHERE status = 'published' AND (published_title = '' OR published_title IS NULL)`)
-	return err
+	return nil
 }
 
 // migrateEmailJobsLocale adds the locale column to email_jobs idempotently.
@@ -247,6 +238,106 @@ func Seed(db *sql.DB, clock domain.Clock) error {
 	return tx.Commit()
 }
 
+// migrateArticleContentDocuments seeds content_documents from legacy article
+// columns, then drops the four legacy columns: body, published_title, published_body.
+// Idempotent: safe to run on every boot.
+func migrateArticleContentDocuments(db *sql.DB) error {
+	var hasBody bool
+	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('articles') WHERE name = 'body'`).Scan(&hasBody)
+	if err != nil {
+		return fmt.Errorf("check articles.body exists: %w", err)
+	}
+
+	if hasBody {
+		tx, err := db.Begin()
+		if err != nil {
+			return fmt.Errorf("begin tx for article backfill: %w", err)
+		}
+		defer tx.Rollback() //nolint:errcheck
+
+		rows, err := tx.Query(`SELECT id, title, COALESCE(body,''), COALESCE(published_title,''), COALESCE(published_body,''), COALESCE(image_path,''), status FROM articles`)
+		if err != nil {
+			return fmt.Errorf("query articles for backfill: %w", err)
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var id int64
+			var title, body, pubTitle, pubBody, imagePath, status string
+			if err := rows.Scan(&id, &title, &body, &pubTitle, &pubBody, &imagePath, &status); err != nil {
+				return fmt.Errorf("scan article: %w", err)
+			}
+
+			// Working row always — title and body from the working copy
+			wDoc := blocks.ArticleBodyToDocument(title, body)
+			wJSON, err := json.Marshal(wDoc)
+			if err != nil {
+				return fmt.Errorf("marshal working doc for article %d: %w", id, err)
+			}
+			if _, err := tx.Exec(`
+				INSERT OR IGNORE INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+				VALUES (?, ?, ?, 'en', ?, 1, CURRENT_TIMESTAMP)`,
+				"article", id, "working", string(wJSON),
+			); err != nil {
+				return fmt.Errorf("insert article working doc %d: %w", id, err)
+			}
+
+			// Published row only when status is published.
+			// Legacy published_body might be empty (pre-staging columns did not exist);
+			// in that case the working body IS the published body.
+			if status == "published" {
+				pubDocTitle := pubTitle
+				if pubDocTitle == "" {
+					pubDocTitle = title
+				}
+				pubDocBody := pubBody
+				if pubDocBody == "" {
+					pubDocBody = body
+				}
+				pDoc := blocks.ArticleBodyToDocument(pubDocTitle, pubDocBody)
+				pJSON, err := json.Marshal(pDoc)
+				if err != nil {
+					return fmt.Errorf("marshal published doc for article %d: %w", id, err)
+				}
+				if _, err := tx.Exec(`
+					INSERT OR IGNORE INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+					VALUES (?, ?, ?, 'en', ?, 1, CURRENT_TIMESTAMP)`,
+					"article", id, "published", string(pJSON),
+				); err != nil {
+					return fmt.Errorf("insert article published doc %d: %w", id, err)
+				}
+
+				// Backfill published_image_path and last_published_at for legacy rows
+				if _, err := tx.Exec(`
+					UPDATE articles SET
+						published_image_path = ?,
+						last_published_at = COALESCE(last_published_at, published_at)
+					WHERE id = ? AND (published_image_path IS NULL OR published_image_path = '')`,
+					imagePath, id,
+				); err != nil {
+					return fmt.Errorf("backfill article %d meta: %w", id, err)
+				}
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("iterate articles: %w", err)
+		}
+
+		// Drop legacy columns
+		for _, col := range []string{"body", "published_title", "published_body"} {
+			if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE articles DROP COLUMN %s", col)); err != nil && !strings.Contains(err.Error(), "no such column") {
+				return fmt.Errorf("drop articles.%s: %w", col, err)
+			}
+		}
+
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("commit article backfill: %w", err)
+		}
+	}
+
+	return nil
+}
+
 const schema = `
 CREATE TABLE IF NOT EXISTS petitions (
     id              INTEGER PRIMARY KEY,
@@ -375,13 +466,10 @@ CREATE TABLE IF NOT EXISTS articles (
     id                  INTEGER PRIMARY KEY,
     title               TEXT     NOT NULL,
     slug                TEXT     UNIQUE,
-    body                TEXT     NOT NULL DEFAULT '',
     image_path          TEXT,
     status              TEXT     NOT NULL DEFAULT 'draft',
     created_at          DATETIME NOT NULL,
     published_at        DATETIME,
-    published_title     TEXT     NOT NULL DEFAULT '',
-    published_body      TEXT     NOT NULL DEFAULT '',
     published_image_path TEXT,
     last_published_at   DATETIME
 );

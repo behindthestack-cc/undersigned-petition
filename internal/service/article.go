@@ -32,16 +32,15 @@ func NewArticleService(s articleStore, clock domain.Clock) *ArticleService {
 	return &ArticleService{store: s, clock: clock}
 }
 
-// Create creates a new draft Article with sanitized body.
+// Create creates a new draft Article. Body is written verbatim — the
+// canonicalizer runs on decode, so no sanitization is needed at write time.
 func (s *ArticleService) Create(title, body, actor string) (int64, error) {
-	sanitized := domain.SanitizeHTML(body)
-	return s.store.CreateArticle(title, sanitized, actor, s.clock.Now())
+	return s.store.CreateArticle(title, body, actor, s.clock.Now())
 }
 
-// Edit updates the title and body of an existing Article (sanitizes body).
+// Edit updates the title and body of an existing Article (body verbatim).
 func (s *ArticleService) Edit(id int64, title, body, actor string) error {
-	sanitized := domain.SanitizeHTML(body)
-	return s.store.EditArticle(id, title, sanitized, actor, s.clock.Now())
+	return s.store.EditArticle(id, title, body, actor, s.clock.Now())
 }
 
 // Publish publishes an Article, generating and freezing its slug on first publish.
