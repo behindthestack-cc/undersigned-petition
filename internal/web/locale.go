@@ -89,7 +89,6 @@ func withLocale(next http.Handler) http.Handler {
 			return
 		}
 		code, rest := splitLocalePrefix(path)
-		// /healthz must never carry a locale prefix (issue #159).
 		if rest == "/healthz" {
 			http.NotFound(w, r)
 			return

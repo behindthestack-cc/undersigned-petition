@@ -170,8 +170,6 @@ func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.Signi
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	// /healthz bypasses locale resolution entirely — no prefix, no redirect,
-	// no logging overhead. Monitors and Caddy upstream checks hit this path.
 	if r.URL.Path == "/healthz" {
 		h.handleHealthz(w, r)
 		return
@@ -388,12 +386,12 @@ func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.L
 func (h *Handler) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	if err := h.db.Ping(); err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
-		w.Write([]byte("unavailable"))
+		w.Write([]byte("unavailable")) //nolint:errcheck
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("ok"))
+	w.Write([]byte("ok")) //nolint:errcheck
 }
 
 func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {

@@ -28,16 +28,6 @@ func TestHealthz_returns200WithOKBody(t *testing.T) {
 func TestHealthz_noLocalePrefix(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	// /healthz must be accessible at the root without any locale prefix.
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
-	app.Handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rr.Code)
-	}
-
-	// Confirm locale-prefixed paths do NOT serve healthz.
 	for _, path := range []string{"/en/healthz", "/de/healthz", "/fr/healthz"} {
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
