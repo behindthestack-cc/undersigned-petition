@@ -133,10 +133,8 @@ func escapeGuillemets(s string) string {
 	}
 	var b strings.Builder
 	for _, r := range s {
+		b.WriteRune(r)
 		if r == tokOpen || r == tokClose {
-			b.WriteRune(r)
-			b.WriteRune(r)
-		} else {
 			b.WriteRune(r)
 		}
 	}
@@ -166,19 +164,10 @@ func detokenizeHTML(tokenized string, side SideTable) (string, error) {
 				out.WriteRune(tokOpen)
 				continue
 			}
-			// This is a token: read number until tokClose
 			r.UnreadRune()
-			numStr, err := readUntil(r, tokClose)
+			num, entry, err := readTokenNum(r, side)
 			if err != nil {
-				return "", fmt.Errorf("reading token number: %w", err)
-			}
-			num, err := strconv.Atoi(numStr)
-			if err != nil {
-				return "", fmt.Errorf("invalid token number %q", numStr)
-			}
-			entry, ok := side[num]
-			if !ok {
-				return "", fmt.Errorf("unknown token number %d", num)
+				return "", err
 			}
 			writeOpenTag(&out, entry)
 			if !voidAtoms[atom.Lookup([]byte(entry.Tag))] {
@@ -194,20 +183,12 @@ func detokenizeHTML(tokenized string, side SideTable) (string, error) {
 				continue
 			}
 			r.UnreadRune()
-			numStr, err := readUntil(r, tokClose)
+			num, entry, err := readTokenNum(r, side)
 			if err != nil {
-				return "", fmt.Errorf("reading close token number: %w", err)
-			}
-			num, err := strconv.Atoi(numStr)
-			if err != nil {
-				return "", fmt.Errorf("invalid close token number %q", numStr)
+				return "", err
 			}
 			if len(stack) == 0 || stack[len(stack)-1] != num {
 				return "", fmt.Errorf("unbalanced close token %d", num)
-			}
-			entry, ok := side[num]
-			if !ok {
-				return "", fmt.Errorf("unknown close token number %d", num)
 			}
 			stack = stack[:len(stack)-1]
 			writeCloseTag(&out, entry)
@@ -221,6 +202,22 @@ func detokenizeHTML(tokenized string, side SideTable) (string, error) {
 	}
 
 	return out.String(), nil
+}
+
+func readTokenNum(r *strings.Reader, side SideTable) (int, TokenEntry, error) {
+	numStr, err := readUntil(r, tokClose)
+	if err != nil {
+		return 0, TokenEntry{}, fmt.Errorf("reading token number: %w", err)
+	}
+	num, err := strconv.Atoi(numStr)
+	if err != nil {
+		return 0, TokenEntry{}, fmt.Errorf("invalid token number %q", numStr)
+	}
+	entry, ok := side[num]
+	if !ok {
+		return 0, TokenEntry{}, fmt.Errorf("unknown token number %d", num)
+	}
+	return num, entry, nil
 }
 
 func readUntil(r *strings.Reader, stop rune) (string, error) {

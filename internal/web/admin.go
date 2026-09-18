@@ -156,7 +156,7 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	loc := h.adminLoc(r)
 	csrfToken := h.ensureCSRFCookie(w, r)
 
-failedCount := 0
+	failedCount := 0
 	if c, err := h.svc.FailedEmailJobsCount(); err == nil {
 		failedCount = c
 	}

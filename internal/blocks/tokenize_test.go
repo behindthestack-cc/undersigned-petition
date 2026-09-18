@@ -161,7 +161,7 @@ func TestTokenizeMalformedToken(t *testing.T) {
 	}
 }
 
-func TestSourceHashBrossVsStrong(t *testing.T) {
+func TestSourceHashBoldVsStrong(t *testing.T) {
 	htmlB := "<p>hello <b>world</b></p>"
 	htmlStrong := "<p>hello <strong>world</strong></p>"
 
@@ -317,7 +317,7 @@ func TestTokenizeMultipleBlocks(t *testing.T) {
 	}
 }
 
-func TestSourceHashNonDeterministicError(t *testing.T) {
+func TestSourceHashDeterministic(t *testing.T) {
 	// Same content, same hash
 	h1 := SourceHash("<p>hello</p>", true)
 	h2 := SourceHash("<p>hello</p>", true)
