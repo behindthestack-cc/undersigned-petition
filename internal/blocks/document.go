@@ -1,0 +1,352 @@
+package blocks
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/google/uuid"
+)
+
+type SlotPath string
+
+type SlotPolicy int
+
+const (
+	SlotPolicyMachine SlotPolicy = iota
+	SlotPolicyManual
+)
+
+type Slot struct {
+	Path   SlotPath
+	Text   string
+	Policy SlotPolicy
+	Markup bool
+}
+
+type BlockType string
+
+const (
+	BlockTypeRichText BlockType = "rich_text"
+	BlockTypeHeading  BlockType = "heading"
+	BlockTypeImage    BlockType = "image"
+	BlockTypeQuote    BlockType = "quote"
+)
+
+type RichTextFields struct {
+	HTML string `json:"html"`
+}
+
+type HeadingFields struct {
+	Text  string `json:"text"`
+	Level int    `json:"level"`
+}
+
+type ImageFields struct {
+	Src        string `json:"src"`
+	Alt        string `json:"alt"`
+	Title      string `json:"title"`
+	Caption    string `json:"caption"`
+	Decorative bool   `json:"decorative"`
+}
+
+type QuoteFields struct {
+	Text        string `json:"text"`
+	Attribution string `json:"attribution"`
+}
+
+type Block struct {
+	ID   string    `json:"id"`
+	Type BlockType `json:"type"`
+
+	RichText *RichTextFields `json:"-"`
+	Heading  *HeadingFields  `json:"-"`
+	Image    *ImageFields    `json:"-"`
+	Quote    *QuoteFields    `json:"-"`
+
+	Raw   json.RawMessage            `json:"-"`
+	Extra map[string]json.RawMessage `json:"-"`
+}
+
+var _ json.Marshaler = (*Block)(nil)
+
+func (b Block) MarshalJSON() ([]byte, error) {
+	return marshalBlock(b)
+}
+
+type TranslationEntry struct {
+	SourceHash string `json:"source_hash"`
+	Provenance string `json:"provenance"`
+}
+
+type TranslationSidecar map[SlotPath]TranslationEntry
+
+type Document struct {
+	Schema      int                        `json:"schema"`
+	Title       *string                    `json:"title,omitempty"`
+	Blocks      []Block                    `json:"blocks"`
+	Translation TranslationSidecar         `json:"translation,omitempty"`
+	Unknown     map[string]json.RawMessage `json:"-"`
+}
+
+func NewBlockID() string {
+	return uuid.New().String()
+}
+
+var _ json.Marshaler = (*Document)(nil)
+var _ json.Unmarshaler = (*Document)(nil)
+
+func (d *Document) MarshalJSON() ([]byte, error) {
+	if d == nil {
+		return json.Marshal(nil)
+	}
+	out := make(map[string]json.RawMessage)
+
+	schemaRaw, _ := json.Marshal(d.Schema)
+	out["schema"] = schemaRaw
+
+	if d.Title != nil {
+		titleRaw, _ := json.Marshal(*d.Title)
+		out["title"] = titleRaw
+	}
+
+	blocksRaw, err := marshalBlocks(d.Blocks)
+	if err != nil {
+		return nil, fmt.Errorf("marshal blocks: %w", err)
+	}
+	out["blocks"] = blocksRaw
+
+	if d.Translation != nil {
+		transRaw, err := json.Marshal(d.Translation)
+		if err != nil {
+			return nil, fmt.Errorf("marshal translation: %w", err)
+		}
+		out["translation"] = transRaw
+	}
+
+	for k, v := range d.Unknown {
+		if _, exists := out[k]; exists {
+			continue
+		}
+		out[k] = v
+	}
+
+	return json.Marshal(out)
+}
+
+func (d *Document) UnmarshalJSON(data []byte) error {
+	raw := make(map[string]json.RawMessage)
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return fmt.Errorf("unmarshal document: %w", err)
+	}
+
+	if schemaRaw, ok := raw["schema"]; ok {
+		if err := json.Unmarshal(schemaRaw, &d.Schema); err != nil {
+			return fmt.Errorf("unmarshal schema: %w", err)
+		}
+		delete(raw, "schema")
+	}
+
+	if titleRaw, ok := raw["title"]; ok {
+		var title string
+		if err := json.Unmarshal(titleRaw, &title); err != nil {
+			return fmt.Errorf("unmarshal title: %w", err)
+		}
+		d.Title = &title
+		delete(raw, "title")
+	}
+
+	if blocksRaw, ok := raw["blocks"]; ok {
+		var blockRaws []json.RawMessage
+		if err := json.Unmarshal(blocksRaw, &blockRaws); err != nil {
+			return fmt.Errorf("unmarshal blocks: %w", err)
+		}
+		blocks, err := unmarshalBlocks(blockRaws)
+		if err != nil {
+			return fmt.Errorf("unmarshal blocks: %w", err)
+		}
+		d.Blocks = blocks
+		delete(raw, "blocks")
+	}
+
+	if transRaw, ok := raw["translation"]; ok {
+		var sidecar TranslationSidecar
+		if err := json.Unmarshal(transRaw, &sidecar); err != nil {
+			return fmt.Errorf("unmarshal translation: %w", err)
+		}
+		d.Translation = sidecar
+		delete(raw, "translation")
+	}
+
+	for k, v := range raw {
+		if d.Unknown == nil {
+			d.Unknown = make(map[string]json.RawMessage)
+		}
+		d.Unknown[k] = v
+	}
+
+	return nil
+}
+
+func marshalBlocks(blocks []Block) (json.RawMessage, error) {
+	raws := make([]json.RawMessage, len(blocks))
+	for i, b := range blocks {
+		r, err := marshalBlock(b)
+		if err != nil {
+			return nil, err
+		}
+		raws[i] = r
+	}
+	return json.Marshal(raws)
+}
+
+func marshalBlock(b Block) (json.RawMessage, error) {
+	// Unknown type with Raw: pass through verbatim
+	if b.Raw != nil && !isRegisteredType(b.Type) {
+		return b.Raw, nil
+	}
+
+	// Reconstruct from typed fields, merging Extra
+	raws := make(map[string]json.RawMessage)
+	idRaw, _ := json.Marshal(b.ID)
+	raws["id"] = idRaw
+	typeRaw, _ := json.Marshal(string(b.Type))
+	raws["type"] = typeRaw
+	fields, err := marshalTypedFields(b)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range fields {
+		raws[k] = v
+	}
+	for k, v := range b.Extra {
+		if _, exists := raws[k]; !exists {
+			raws[k] = v
+		}
+	}
+	return json.Marshal(raws)
+}
+
+func marshalTypedFields(b Block) (map[string]json.RawMessage, error) {
+	fields := make(map[string]json.RawMessage)
+	switch b.Type {
+	case BlockTypeRichText:
+		if b.RichText != nil {
+			return structToMap(*b.RichText)
+		}
+	case BlockTypeHeading:
+		if b.Heading != nil {
+			return structToMap(*b.Heading)
+		}
+	case BlockTypeImage:
+		if b.Image != nil {
+			return structToMap(*b.Image)
+		}
+	case BlockTypeQuote:
+		if b.Quote != nil {
+			return structToMap(*b.Quote)
+		}
+	}
+	return fields, nil
+}
+
+func structToMap(v interface{}) (map[string]json.RawMessage, error) {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+func unmarshalBlocks(raws []json.RawMessage) ([]Block, error) {
+	seenIDs := make(map[string]bool)
+	blocks := make([]Block, len(raws))
+	for i, raw := range raws {
+		b, err := unmarshalBlock(raw)
+		if err != nil {
+			return nil, fmt.Errorf("block %d: %w", i, err)
+		}
+		if seenIDs[b.ID] {
+			return nil, fmt.Errorf("duplicate block id: %s", b.ID)
+		}
+		seenIDs[b.ID] = true
+		blocks[i] = b
+	}
+	return blocks, nil
+}
+
+func unmarshalBlock(raw json.RawMessage) (Block, error) {
+	var base struct {
+		ID   string    `json:"id"`
+		Type BlockType `json:"type"`
+	}
+	if err := json.Unmarshal(raw, &base); err != nil {
+		return Block{}, fmt.Errorf("unmarshal block base: %w", err)
+	}
+	if base.ID == "" {
+		return Block{}, fmt.Errorf("block missing id")
+	}
+	if base.Type == "" {
+		return Block{}, fmt.Errorf("block missing type")
+	}
+
+	b := Block{ID: base.ID, Type: base.Type}
+
+	allFields := make(map[string]json.RawMessage)
+	if err := json.Unmarshal(raw, &allFields); err != nil {
+		return Block{}, fmt.Errorf("unmarshal block fields: %w", err)
+	}
+	delete(allFields, "id")
+	delete(allFields, "type")
+
+	if isRegisteredType(base.Type) {
+		switch base.Type {
+		case BlockTypeRichText:
+			var f RichTextFields
+			if err := json.Unmarshal(raw, &f); err != nil {
+				return Block{}, fmt.Errorf("unmarshal rich_text: %w", err)
+			}
+			b.RichText = &f
+		case BlockTypeHeading:
+			var f HeadingFields
+			if err := json.Unmarshal(raw, &f); err != nil {
+				return Block{}, fmt.Errorf("unmarshal heading: %w", err)
+			}
+			b.Heading = &f
+		case BlockTypeImage:
+			var f ImageFields
+			if err := json.Unmarshal(raw, &f); err != nil {
+				return Block{}, fmt.Errorf("unmarshal image: %w", err)
+			}
+			b.Image = &f
+		case BlockTypeQuote:
+			var f QuoteFields
+			if err := json.Unmarshal(raw, &f); err != nil {
+				return Block{}, fmt.Errorf("unmarshal quote: %w", err)
+			}
+			b.Quote = &f
+		}
+
+		knownFields := knownFieldsForType(base.Type)
+		for k, v := range allFields {
+			if !knownFields[k] {
+				if b.Extra == nil {
+					b.Extra = make(map[string]json.RawMessage)
+				}
+				b.Extra[k] = v
+			}
+		}
+	} else {
+		b.Raw = raw
+	}
+
+	return b, nil
+}
+
+func isRegisteredType(t BlockType) bool {
+	_, ok := lookupTypeDef(t)
+	return ok
+}

@@ -1,0 +1,118 @@
+package blocks
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func FuzzDocument(f *testing.F) {
+	fuzzSeeds(f)
+
+	f.Fuzz(func(t *testing.T, data []byte) {
+		var doc Document
+		if err := json.Unmarshal(data, &doc); err != nil {
+			return
+		}
+
+		if doc.Schema == 0 {
+			doc.Schema = 1
+		}
+
+		for _, b := range doc.Blocks {
+			if b.ID == "" {
+				return
+			}
+		}
+
+		slots := Extract(&doc)
+
+		reSlots := Extract(&doc)
+		if len(slots) != len(reSlots) {
+			t.Fatalf("Extract not idempotent: %d vs %d", len(slots), len(reSlots))
+		}
+		for i := range slots {
+			if slots[i].Path != reSlots[i].Path || slots[i].Text != reSlots[i].Text || slots[i].Policy != reSlots[i].Policy || slots[i].Markup != reSlots[i].Markup {
+				t.Fatalf("Extract not idempotent at slot %d", i)
+			}
+		}
+
+		unplaced := Fill(&doc, slots)
+		if len(unplaced) != 0 {
+			t.Fatalf("P1: Fill returned unplaced paths: %v", unplaced)
+		}
+
+		finalSlots := Extract(&doc)
+		if len(finalSlots) != len(slots) {
+			t.Fatalf("P1: slot count changed after Fill: %d vs %d", len(finalSlots), len(slots))
+		}
+		for i := range finalSlots {
+			if finalSlots[i].Text != slots[i].Text {
+				t.Fatalf("P1: slot %d text changed: %q vs %q", i, finalSlots[i].Text, slots[i].Text)
+			}
+		}
+
+		markers := make([]Slot, len(slots))
+		for i, s := range slots {
+			markers[i] = Slot{Path: s.Path, Text: string("MARKER_" + s.Path), Policy: s.Policy, Markup: s.Markup}
+		}
+
+		unplaced2 := Fill(&doc, markers)
+		for _, p := range unplaced2 {
+			lookedUp := false
+			for _, s := range slots {
+				if s.Path == p {
+					lookedUp = true
+					break
+				}
+			}
+			if !lookedUp {
+				t.Fatalf("P2: Fill unplaced path %q was not in original slot list", p)
+			}
+		}
+
+		reExtract := Extract(&doc)
+		if len(reExtract) != len(markers) {
+			t.Fatalf("P2: slot count mismatch: %d vs %d", len(reExtract), len(markers))
+		}
+		for i, s := range reExtract {
+			if s.Path != markers[i].Path {
+				t.Fatalf("P2: slot %d path changed: %q vs %q", i, s.Path, markers[i].Path)
+			}
+			if s.Policy != markers[i].Policy {
+				t.Fatalf("P2: slot %d policy changed", i)
+			}
+			if s.Markup != markers[i].Markup {
+				t.Fatalf("P2: slot %d markup changed", i)
+			}
+			if s.Text != markers[i].Text {
+				t.Fatalf("P2: slot %d text = %q, want %q", i, s.Text, markers[i].Text)
+			}
+		}
+
+		out, err := json.Marshal(&doc)
+		if err != nil {
+			t.Fatalf("Marshal: %v", err)
+		}
+		_ = out
+	})
+}
+
+func fuzzSeeds(f *testing.F) {
+	f.Add([]byte(`{"schema":1,"blocks":[]}`))
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<p>hello</p>"}]}`))
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"heading","text":"Title","level":2}]}`))
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"image","src":"/img.jpg","alt":"alt","title":"","caption":"","decorative":false}]}`))
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"quote","text":"Quote","attribution":"Author"}]}`))
+
+	f.Add([]byte(`{"schema":1,"title":"","blocks":[]}`))
+
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<p>Petition body text.</p>"}]}`))
+
+	sidecar := TranslationSidecar{"$.title": {SourceHash: "abc", Provenance: "machine"}}
+	doc2 := &Document{Title: strPtr("Title"), Translation: sidecar}
+	data2, _ := json.Marshal(doc2)
+	f.Add(data2)
+
+	f.Add([]byte(`{"schema":1,"unknown_key":"some_value","blocks":[]}`))
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"unknown_type","foo":"bar","nested":{"x":1}}]}`))
+}
