@@ -89,6 +89,10 @@ func withLocale(next http.Handler) http.Handler {
 			return
 		}
 		code, rest := splitLocalePrefix(path)
+		if rest == "/healthz" {
+			http.NotFound(w, r)
+			return
+		}
 		loc, ok := i18n.Lookup(code)
 		if !ok {
 			http.NotFound(w, r)
