@@ -67,8 +67,7 @@ func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time)
 }
 
 // PublicData returns the current Petition document body, Confirmed Count, Goal, and Open status.
-// The document is read from content_documents for the latest version's published stage.
-func (s *PetitionStore) PublicData(locale string) (PublicData, error) {
+func (s *PetitionStore) PublicData() (PublicData, error) {
 	const q = `
 		SELECT cd.document, p.confirmed_count, p.goal, p.open
 		FROM petitions p

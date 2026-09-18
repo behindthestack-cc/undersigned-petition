@@ -153,9 +153,7 @@ func TestPetitionStaging_backfillShape(t *testing.T) {
 }
 
 func TestPetitionStaging_secondBootNoop(t *testing.T) {
-	// Use the normal migrate+seed path
-	s, db, _ := newPetitionStagingTestStore(t)
-	_ = s
+	_, db, _ := newPetitionStagingTestStore(t)
 
 	// Capture document content after first boot
 	var firstDoc string

@@ -10,7 +10,7 @@ import (
 func TestPetitionService_GetPublicView_returnsSeedData(t *testing.T) {
 	app := testhelper.NewApp(t)
 
-	view, err := app.Service.GetPublicView("en")
+	view, err := app.Service.GetPublicView()
 	if err != nil {
 		t.Fatalf("GetPublicView: %v", err)
 	}

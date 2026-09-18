@@ -18,11 +18,11 @@ func NewBlockID() string {
 // with one Rich Text Block. The body is HTML-escaped, split on blank lines into
 // paragraph runs, with single newlines collapsed to a space. No title key.
 func PetitionBodyToDocument(body string) *Document {
-	html := bodyToHTML(body)
+	h := bodyToHTML(body)
 	block := Block{
 		ID:       NewBlockID(),
 		Type:     BlockTypeRichText,
-		RichText: &RichTextFields{HTML: html},
+		RichText: &RichTextFields{HTML: h},
 	}
 	return &Document{
 		Schema: 1,
@@ -54,7 +54,6 @@ func bodyToHTML(body string) string {
 			htmlParts = append(htmlParts, "<p>"+text+"</p>")
 		}
 	}
-	// If body was empty, return empty string (empty blocks).
 	return strings.Join(htmlParts, "\n")
 }
 
