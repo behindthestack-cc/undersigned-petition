@@ -172,8 +172,8 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   **slug**-based URL frozen on publish. Its content is **staged**: an editable **Working Copy**
   the admin edits vs. a **Published Copy** the public renders (see below). **No public comments.**
   The **Body is required**: at least one **Text Slot** must hold visible text — whitespace- or
-  markup-only does not count. Enforced at **Publish**, not at save, since **Autosave** accepts
-  anything (ADR-0038); a published Article therefore always has content. (Named **Article**, not "Update" or "Post" — "update"
+  markup-only does not count. Enforced at save and publish; a published Article therefore always
+  has content. (Named **Article**, not "Update" or "Post" — "update"
   collides with the software sense of updating a record / an **audited mutation**'s "content edit,"
   and "Post" collides with HTTP POST. Article collides with neither.)
 - **Working Copy** — the editable **Block Document** for one `(entity, **Locale**)`, **invisible
