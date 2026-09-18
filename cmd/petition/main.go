@@ -97,6 +97,7 @@ func cmdServe() {
 	bypassSvc := service.NewBypassService(petitionStore, clock)
 	articleSvc := service.NewArticleService(petitionStore, clock)
 	purgeSvc := service.NewPurgeService(petitionStore, clock)
+	settingsSvc := service.NewSettingsService(petitionStore, clock)
 
 	siteURL := os.Getenv("SITE_URL")
 
@@ -115,7 +116,7 @@ func cmdServe() {
 
 	devMode := os.Getenv("APP_ENV") == "development"
 
-	handler := web.NewHandler(db, svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, csrfKey, clock, web.DefaultRateLimitConfig(), siteURL, devMode)
+	handler := web.NewHandler(db, svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, settingsSvc, csrfKey, clock, web.DefaultRateLimitConfig(), siteURL, devMode)
 
 	log.Printf("listening on %s", addr)
 	if err := http.ListenAndServe(addr, handler); err != nil {

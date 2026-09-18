@@ -47,6 +47,7 @@ type App struct {
 	AdminService        *service.AdminService
 	ArticleService      *service.ArticleService
 	PurgeService        *service.PurgeService
+	SettingsService     *service.SettingsService
 	Worker              *worker.EmailWorker
 	Handler             http.Handler
 	Mailer              *MailerSpy
@@ -94,10 +95,11 @@ func NewAppWithRateLimits(t *testing.T, rlConfig web.RateLimitConfig) *App {
 	bypassSvc := service.NewBypassService(petitionStore, clock)
 	articleSvc := service.NewArticleService(petitionStore, clock)
 	purgeSvc := service.NewPurgeService(petitionStore, clock)
+	settingsSvc := service.NewSettingsService(petitionStore, clock)
 	w := worker.NewEmailWorker(petitionStore, mailer, clock, time.Second)
 
 	csrfKey := []byte("test-csrf-key-32-bytes-long!!!!!")
-	handler := web.NewHandler(db, svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, csrfKey, clock, rlConfig, "", false)
+	handler := web.NewHandler(db, svc, signingSvc, confirmationSvc, adminSvc, withdrawalSvc, reviewSvc, moderationSvc, bypassSvc, articleSvc, purgeSvc, settingsSvc, csrfKey, clock, rlConfig, "", false)
 
 	return &App{
 		DB:                  db,
@@ -108,6 +110,7 @@ func NewAppWithRateLimits(t *testing.T, rlConfig web.RateLimitConfig) *App {
 		AdminService:        adminSvc,
 		ArticleService:      articleSvc,
 		PurgeService:        purgeSvc,
+		SettingsService:     settingsSvc,
 		Worker:              w,
 		Handler:             handler,
 		Mailer:              mailer,

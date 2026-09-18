@@ -32,6 +32,7 @@
         <li class="flex"><a href="/admin/petition" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>{{$.T "admin.nav.edit_petition"}}</a></li>
         <li class="flex"><a href="/admin/articles" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "articles"}} aria-current="page"{{end}}>{{$.T "admin.nav.articles"}}</a></li>
         <li class="flex"><a href="/admin/purge" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "purge"}} aria-current="page"{{end}}>{{$.T "admin.nav.purge_pii"}}</a></li>
+        <li class="flex"><a href="/admin/settings" class="{{$adminNavClass}}"{{if eq .ActiveAdminNav "settings"}} aria-current="page"{{end}}>{{$.T "admin.nav.settings"}}</a></li>
       </ul>
       <div class="max-sm:hidden flex items-center gap-3 px-4 border-l border-neutral-700 ml-auto text-xs text-neutral-400 whitespace-nowrap">
         <form method="POST" action="/admin/locale" class="flex items-center gap-1 m-0">
@@ -73,6 +74,7 @@
       <a href="/admin/petition" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "petition"}} aria-current="page"{{end}}>{{$.T "admin.nav.edit_petition"}}</a>
       <a href="/admin/articles" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "articles"}} aria-current="page"{{end}}>{{$.T "admin.nav.articles"}}</a>
       <a href="/admin/purge" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "purge"}} aria-current="page"{{end}}>{{$.T "admin.nav.purge_pii"}}</a>
+      <a href="/admin/settings" class="{{$adminSheetLinkClass}}"{{if eq .ActiveAdminNav "settings"}} aria-current="page"{{end}}>{{$.T "admin.nav.settings"}}</a>
       <form method="POST" action="/admin/locale" class="px-6 mt-6 flex items-center gap-1 m-0">
         <span class="text-xs text-neutral-500">{{$.T "admin.locale.switch"}}</span>
         <select name="lang" onchange="this.form.submit()" class="bg-[#222] text-white text-xs border border-neutral-600 rounded px-1 py-0.5 focus:outline-none">

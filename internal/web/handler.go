@@ -71,6 +71,7 @@ var allPageNames = []string{
 	"admin_articles.html",
 	"admin_article_edit.html",
 	"admin_purge.html",
+	"admin_settings.html",
 }
 
 type Handler struct {
@@ -87,6 +88,7 @@ type Handler struct {
 	bypass            *service.BypassService
 	articles          *service.ArticleService
 	purge             *service.PurgeService
+	settings          *service.SettingsService
 	uploadDir         string
 	siteURL           string
 	tmpls             map[string]*template.Template
@@ -98,7 +100,7 @@ type Handler struct {
 	loginEmailLimiter *ratelimit.Limiter
 }
 
-func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string, devMode bool) *Handler {
+func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, settings *service.SettingsService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string, devMode bool) *Handler {
 	tmpls := make(map[string]*template.Template, len(allPageNames))
 	funcMap := template.FuncMap{
 		"dict":       dict,
@@ -137,6 +139,7 @@ func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.Signi
 		bypass:            bypass,
 		articles:          articles,
 		purge:             purge,
+		settings:          settings,
 		uploadDir:         "./uploads",
 		siteURL:           siteURL,
 		tmpls:             tmpls,
@@ -166,6 +169,7 @@ func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.Signi
 	h.registerPetitionAdminRoutes()
 	h.registerArticleRoutes()
 	h.registerPurgeRoutes()
+	h.registerSettingsRoutes()
 	h.root = withLocale(h.mux)
 	return h
 }

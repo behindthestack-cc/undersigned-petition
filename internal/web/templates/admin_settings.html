@@ -1,0 +1,28 @@
+{{define "page_title"}}{{$.T "admin.settings.page_title"}}{{end}}
+{{define "content"}}
+<div class="admin-main">
+  <h1 class="admin-page-title">{{$.T "admin.settings.heading"}}</h1>
+
+  <section class="border-2 border-black p-4 bg-white shadow-card max-w-[480px] mt-5">
+    <h2 class="section-heading">{{$.T "admin.settings.fallback_heading"}}</h2>
+    <p class="text-sm text-neutral-600 mb-3">{{$.T "admin.settings.fallback_description"}}</p>
+    <ul class="list-none m-0 p-0">
+      {{range .Chain}}
+      <li class="flex items-center gap-2 py-2 border-b border-neutral-200 last:border-b-0">
+        <span class="flex-1 font-medium">{{.Endonym}} ({{.Code}})</span>
+        <form method="POST" action="/admin/settings" class="m-0 flex gap-1">
+          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+          <input type="hidden" name="locale" value="{{.Code}}">
+          {{if not .First}}
+          <button type="submit" name="direction" value="up" class="btn-icon" aria-label="Move {{.Endonym}} up">↑</button>
+          {{end}}
+          {{if not .Last}}
+          <button type="submit" name="direction" value="down" class="btn-icon" aria-label="Move {{.Endonym}} down">↓</button>
+          {{end}}
+        </form>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+</div>
+{{end}}

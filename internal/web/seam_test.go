@@ -46,6 +46,7 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 		{name: "article_discard", path: fmt.Sprintf("/admin/articles/%d/discard", articleID)},
 		{name: "article_create", path: "/admin/articles", extraForm: url.Values{"title": {"test"}, "body": {"body"}}},
 		{name: "article_image", path: "/admin/articles/1/image"},
+		{name: "settings_reorder", path: "/admin/settings", extraForm: url.Values{"locale": {"de"}, "direction": {"up"}}},
 	}
 
 	for _, rt := range routes {
