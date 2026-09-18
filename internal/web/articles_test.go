@@ -16,11 +16,11 @@ import (
 	"petition/internal/testhelper"
 )
 
-// getArticleBodyHTML queries the working content_document for an article and
+// getArticleBodyHTML queries the given stage content_document for an article and
 // returns the rich_text block's HTML. Returns empty if no document exists.
-func getArticleBodyHTML(db *sql.DB, id int64) string {
+func getArticleBodyHTML(db *sql.DB, id int64, stage string) string {
 	var docJSON string
-	db.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
+	db.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = ? AND locale = 'en'`, id, stage).Scan(&docJSON) //nolint:errcheck
 	if docJSON == "" {
 		return ""
 	}
@@ -606,7 +606,7 @@ func TestArticles_saveEmptyBodyRejected(t *testing.T) {
 		t.Errorf("POST /admin/articles/%d with whitespace body: status = %d, want 422\nbody: %s", id, rr.Code, rr.Body.String())
 	}
 
-	var storedBody = getArticleBodyHTML(app.DB, id)
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
 	if storedBody == "" {
 		t.Fatal("working content_document not found or empty body")
 	}
@@ -705,27 +705,7 @@ func TestArticles_publishCommitsEditorContent(t *testing.T) {
 	}
 
 	// Check body from working content_document (the editor content was saved before publish)
-	var storedBody string
-	func() {
-		var docJSON string
-		app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
-		if docJSON == "" {
-			return
-		}
-		var rawDoc struct {
-			Blocks []struct {
-				Type string `json:"type"`
-				HTML string `json:"html"`
-			} `json:"blocks"`
-		}
-		if err := json.Unmarshal([]byte(docJSON), &rawDoc); err == nil {
-			for _, b := range rawDoc.Blocks {
-				if b.Type == "rich_text" {
-					storedBody = b.HTML
-				}
-			}
-		}
-	}()
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
 	if storedBody != "<p>Editor content typed just before publish</p>" {
 		t.Errorf("publish did not commit editor content: body = %q, want %q",
 			storedBody, "<p>Editor content typed just before publish</p>")
@@ -764,22 +744,7 @@ func TestArticles_publishRejectsEmptyBody(t *testing.T) {
 	}
 
 	// Body should remain unchanged
-	var docJSON string
-	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
-	var storedBody string
-	var doc struct {
-		Blocks []struct {
-			Type string `json:"type"`
-			HTML string `json:"html"`
-		} `json:"blocks"`
-	}
-	if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-		for _, b := range doc.Blocks {
-			if b.Type == "rich_text" {
-				storedBody = b.HTML
-			}
-		}
-	}
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
 	if storedBody != "<p>Valid body</p>" {
 		t.Errorf("body changed after rejected publish: got %q, want %q", storedBody, "<p>Valid body</p>")
 	}
@@ -822,22 +787,7 @@ func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
 		t.Fatalf("image upload: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 
-	var docJSON string
-	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
-	var storedBody string
-	var doc struct {
-		Blocks []struct {
-			Type string `json:"type"`
-			HTML string `json:"html"`
-		} `json:"blocks"`
-	}
-	if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-		for _, b := range doc.Blocks {
-			if b.Type == "rich_text" {
-				storedBody = b.HTML
-			}
-		}
-	}
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
 	if storedBody != "<p>Editor content typed just before image upload</p>" {
 		t.Errorf("image upload did not commit editor content: body = %q, want %q",
 			storedBody, "<p>Editor content typed just before image upload</p>")
@@ -877,22 +827,7 @@ func TestArticles_createWithImage(t *testing.T) {
 	}
 
 	// Verify body via content_documents
-	var docJSON string
-	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
-	var storedBody string
-	var doc struct {
-		Blocks []struct {
-			Type string `json:"type"`
-			HTML string `json:"html"`
-		} `json:"blocks"`
-	}
-	if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-		for _, b := range doc.Blocks {
-			if b.Type == "rich_text" {
-				storedBody = b.HTML
-			}
-		}
-	}
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
 	if storedBody != "<p>This has a featured image</p>" {
 		t.Errorf("stored body = %q, want %q", storedBody, "<p>This has a featured image</p>")
 	}
@@ -946,22 +881,7 @@ func TestArticles_createWithoutImage(t *testing.T) {
 	if id == 0 {
 		t.Fatal("article not created")
 	}
-	var docJSON string
-	app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
-	var storedBody string
-	var doc struct {
-		Blocks []struct {
-			Type string `json:"type"`
-			HTML string `json:"html"`
-		} `json:"blocks"`
-	}
-	if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-		for _, b := range doc.Blocks {
-			if b.Type == "rich_text" {
-				storedBody = b.HTML
-			}
-		}
-	}
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
 	if storedBody != "<p>No image here</p>" {
 		t.Errorf("stored body = %q, want %q", storedBody, "<p>No image here</p>")
 	}
@@ -1157,30 +1077,8 @@ func TestArticles_staging_promotionIsWholeContent(t *testing.T) {
 	}, allCookies)
 
 	// Both title and body should be promoted atomically — check via published document
-	var publishedTitle, publishedBody string
-	helper := func() {
-		var docJSON string
-		app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'published' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
-		var doc struct {
-			Title  *string `json:"title"`
-			Blocks []struct {
-				Type string `json:"type"`
-				HTML string `json:"html"`
-			} `json:"blocks"`
-		}
-		if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
-			t.Fatalf("unmarshal published doc: %v", err)
-		}
-		if doc.Title != nil {
-			publishedTitle = *doc.Title
-		}
-		for _, b := range doc.Blocks {
-			if b.Type == "rich_text" {
-				publishedBody = b.HTML
-			}
-		}
-	}
-	helper()
+	publishedTitle := getArticleDocTitle(app.DB, id, "published")
+	publishedBody := getArticleBodyHTML(app.DB, id, "published")
 
 	if publishedTitle != "New Title" {
 		t.Errorf("published_title = %q, want 'New Title'", publishedTitle)
@@ -1507,51 +1405,10 @@ func TestArticles_staging_discardResetsWorkingCopy(t *testing.T) {
 	}
 
 	// Working copy should be reset to published copy
-	var workingTitle, workingBody, publishedTitle, publishedBody string
-	workingHelper := func() {
-		var docJSON string
-		app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
-		var doc struct {
-			Title  *string `json:"title"`
-			Blocks []struct {
-				Type string `json:"type"`
-				HTML string `json:"html"`
-			} `json:"blocks"`
-		}
-		if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-			if doc.Title != nil {
-				workingTitle = *doc.Title
-			}
-			for _, b := range doc.Blocks {
-				if b.Type == "rich_text" {
-					workingBody = b.HTML
-				}
-			}
-		}
-	}
-	pubHelper := func() {
-		var docJSON string
-		app.DB.QueryRow(`SELECT COALESCE(document,'') FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'published' AND locale = 'en'`, id).Scan(&docJSON) //nolint:errcheck
-		var doc struct {
-			Title  *string `json:"title"`
-			Blocks []struct {
-				Type string `json:"type"`
-				HTML string `json:"html"`
-			} `json:"blocks"`
-		}
-		if err := json.Unmarshal([]byte(docJSON), &doc); err == nil {
-			if doc.Title != nil {
-				publishedTitle = *doc.Title
-			}
-			for _, b := range doc.Blocks {
-				if b.Type == "rich_text" {
-					publishedBody = b.HTML
-				}
-			}
-		}
-	}
-	workingHelper()
-	pubHelper()
+	workingTitle := getArticleDocTitle(app.DB, id, "working")
+	workingBody := getArticleBodyHTML(app.DB, id, "working")
+	publishedTitle := getArticleDocTitle(app.DB, id, "published")
+	publishedBody := getArticleBodyHTML(app.DB, id, "published")
 	if workingTitle != "Discard Test" {
 		t.Errorf("title after discard = %q, want 'Discard Test' (published copy)", workingTitle)
 	}

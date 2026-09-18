@@ -47,41 +47,6 @@ func decodeArticleDocument(docJSON string) (title, body string) {
 	return blocks.DocumentTitle(&doc), blocks.DocumentHTML(&doc)
 }
 
-// scanArticlePopulatesDocument reads the document column for a given entity/stage
-// and populates Title and Body on the Article.
-func (s *PetitionStore) scanArticleDocument(id int64, stage string, title, body *string) error {
-	var docJSON sql.NullString
-	err := s.db.QueryRow(
-		`SELECT document FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = ? AND locale = 'en'`,
-		id, stage,
-	).Scan(&docJSON)
-	if err != nil && err != sql.ErrNoRows {
-		return fmt.Errorf("scan %s doc for article %d: %w", stage, id, err)
-	}
-	if docJSON.Valid {
-		*title, *body = decodeArticleDocument(docJSON.String)
-	}
-	return nil
-}
-
-// readArticleRow is a helper used by GetArticleByID, GetArticleBySlug, etc.
-// It reads the articles table columns only (no body/title from legacy columns).
-func scanArticleBase(row interface{ Scan(...interface{}) error }) (a Article, publishedAt, lastPublishedAt sql.NullTime, err error) {
-	err = row.Scan(
-		&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
-		&a.PublishedImagePath, &lastPublishedAt,
-	)
-	if err == sql.ErrNoRows {
-		return a, publishedAt, lastPublishedAt, err
-	}
-	if err != nil {
-		return a, publishedAt, lastPublishedAt, fmt.Errorf("scan article base: %w", err)
-	}
-	a.PublishedAt = nullTimeToPointer(publishedAt)
-	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
-	return a, publishedAt, lastPublishedAt, nil
-}
-
 // CreateArticle inserts a new draft Article and writes an audit entry.
 func (s *PetitionStore) CreateArticle(title, body, actor string, now time.Time) (id int64, err error) {
 	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {

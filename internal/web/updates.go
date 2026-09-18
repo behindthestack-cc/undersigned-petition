@@ -407,24 +407,11 @@ func (h *Handler) validateArticleForm(title, body string) (errMsg string, code i
 		return "title is required", http.StatusUnprocessableEntity
 	}
 
-	// Canonicalize the body so the same rules apply as at decode time.
-	canonicalBody := blocks.CanonicalizeHTML(body)
-	doc := blocks.ArticleBodyToDocument(title, canonicalBody)
-	for _, s := range blocks.Extract(doc) {
-		if s.Path == "$.title" {
-			continue
-		}
-		var visible string
-		if s.Markup {
-			visible = blocks.PlainText(s.Text)
-		} else {
-			visible = s.Text
-		}
-		if strings.TrimSpace(visible) != "" {
-			return "", 0
-		}
+	canonical := blocks.CanonicalizeHTML(body)
+	if strings.TrimSpace(blocks.PlainText(canonical)) == "" {
+		return "body must have visible text", http.StatusUnprocessableEntity
 	}
-	return "body must have visible text", http.StatusUnprocessableEntity
+	return "", 0
 }
 
 func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
