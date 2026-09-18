@@ -141,6 +141,9 @@ type Article struct {
 	PublishedBody      string
 	PublishedImagePath string
 	LastPublishedAt    *time.Time
+
+	ResolvedLocale string
+	Stale          bool
 }
 
 func (a *Article) HasUnpublishedChanges() bool {
@@ -383,6 +386,8 @@ func (s *PetitionStore) GetArticleBySlug(slug string, requestedLocale string, ch
 	a.Title, a.Body = decodeArticleDocument(string(docJSON))
 	a.PublishedTitle = a.Title
 	a.PublishedBody = a.Body
+	a.ResolvedLocale = rd.Locale
+	a.Stale = rd.Stale
 
 	return &a, nil
 }

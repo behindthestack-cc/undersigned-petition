@@ -92,6 +92,105 @@ func setupMultilingualArticle(t *testing.T, app *testhelper.App, chain string, d
 	return slug
 }
 
+// setupStaleArticle creates a published article where the document in targetLocale
+// has a Translation sidecar whose SourceHash disagrees with the updated en source.
+// sourceDoc is the original en document used to compute the matching hash.
+// Returns the slug.
+func setupStaleArticle(t *testing.T, app *testhelper.App, chain string, sourceDoc *blocks.Document, targetLocale, targetTitle, targetBody string) string {
+	t.Helper()
+
+	enTitle := *sourceDoc.Title
+	enBody := blocks.DocumentHTML(sourceDoc)
+	blockID := sourceDoc.Blocks[0].ID
+	slotPath := blocks.SlotPath("<" + blockID + ">.html")
+
+	// Build the target doc with a sidecar whose SourceHash matches the original source
+	targetDoc := &blocks.Document{
+		Schema: 1,
+		Title:  &targetTitle,
+		Blocks: []blocks.Block{
+			{ID: blockID, Type: blocks.BlockTypeRichText, RichText: &blocks.RichTextFields{HTML: targetBody}},
+		},
+		Translation: blocks.TranslationSidecar{
+			slotPath: blocks.TranslationEntry{
+				SourceHash: blocks.SourceHashForSlot(sourceDoc, slotPath),
+				Provenance: "machine",
+			},
+		},
+	}
+
+	// Create admin session and article
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+
+	form := url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {enTitle},
+		"body":       {enBody},
+	}
+	rr := postForm(app, "/admin/articles", form, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("create stale article: status = %d, want 303", rr.Code)
+	}
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = ?`, enTitle).Scan(&id) //nolint:errcheck
+	if id == 0 {
+		t.Fatal("stale article not created")
+	}
+
+	// Insert the target locale document directly with the prebuilt doc (with sidecar)
+	targetJSON, _ := json.Marshal(targetDoc)
+	app.DB.Exec(`INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at) VALUES (?, ?, 'working', ?, ?, 1, ?)`,
+		"article", id, targetLocale, string(targetJSON), app.Clock.Now()) //nolint:errcheck
+
+	// Publish (this copies working to published for 'en' only)
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr = postForm(app, fmt.Sprintf("/admin/articles/%d/publish", id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {enTitle},
+		"body":       {enBody},
+	}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish stale article: status = %d, want 303", rr.Code)
+	}
+
+	// Copy target locale doc from working to published
+	app.DB.Exec(`
+		INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+		SELECT entity_type, entity_id, 'published', locale, document, rev, ?
+		FROM content_documents
+		WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = ?
+		ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
+			document = excluded.document,
+			rev = excluded.rev + 1,
+			updated_at = excluded.updated_at`,
+		app.Clock.Now(), id, targetLocale) //nolint:errcheck
+
+	// Update the en source document to make the target stale (change the body)
+	newEnBody := "<p>Updated " + enBody + "</p>"
+	newEnDoc := &blocks.Document{
+		Schema: 1,
+		Title:  sourceDoc.Title,
+		Blocks: []blocks.Block{
+			{ID: blockID, Type: blocks.BlockTypeRichText, RichText: &blocks.RichTextFields{HTML: newEnBody}},
+		},
+	}
+	newEnJSON, _ := json.Marshal(newEnDoc)
+	app.DB.Exec(`UPDATE content_documents SET document = ? WHERE entity_type = 'article' AND entity_id = ? AND stage = 'published' AND locale = 'en'`,
+		string(newEnJSON), id)
+
+	// Set fallback chain if specified
+	if chain != "" {
+		app.DB.Exec(`INSERT INTO settings (key, value) VALUES ('fallback_chain', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, chain) //nolint:errcheck
+	}
+
+	var slug string
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+	return slug
+}
+
 func TestArticleLocale_deRendersGerman(t *testing.T) {
 	app := testhelper.NewApp(t)
 
@@ -177,5 +276,151 @@ func TestArticleLocale_adminStillReadsLocaleBeingEdited(t *testing.T) {
 	body := rr.Body.String()
 	if !strings.Contains(body, "English Article") {
 		t.Errorf("admin edit page should show the article being edited (locale=en), got: %s", body)
+	}
+}
+
+// TestArticleLocale_notice_absent when requested locale resolves and is not stale.
+func TestArticleLocale_notice_absent(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	slug := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"English Article", "<p>English content</p>"},
+		"de": {"German Article", "<p>German content</p>"},
+	})
+
+	rr := adminGetPage(t, app, "/de/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /de/news/%s: status = %d, want 200\nbody: %s", slug, rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	// No fallback notice when requested locale resolves
+	if strings.Contains(body, "nicht in Ihrer Sprache verfügbar") {
+		t.Errorf("German locale resolves to German doc — should NOT show fallback notice, got: %s", body)
+	}
+	// No stale notice when document is not stale
+	if strings.Contains(body, "Das Original wurde geändert") {
+		t.Errorf("German doc is not stale — should NOT show stale notice, got: %s", body)
+	}
+	// Document div carries the resolved locale lang
+	if !strings.Contains(body, `lang="de"`) {
+		t.Errorf("resolved locale should be 'de', got: %s", body)
+	}
+}
+
+// TestArticleLocale_notice_fallback_only when requested locale does not resolve
+// and the winner is not stale.
+func TestArticleLocale_notice_fallback_only(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	// Article with only en, no de or fr
+	slug := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"English Article", "<p>English content</p>"},
+	})
+
+	// Request German locale — falls back to en (first in chain), not stale
+	rr := adminGetPage(t, app, "/de/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /de/news/%s: status = %d, want 200\nbody: %s", slug, rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	// Fallback notice should appear (in German, since chrome is German)
+	if !strings.Contains(body, "nicht in Ihrer Sprache verfügbar") {
+		t.Errorf("German locale falls back — should show fallback notice, got: %s", body)
+	}
+	// Endonym label should appear
+	if !strings.Contains(body, "English") {
+		t.Errorf("fallback notice should include endonym 'English', got: %s", body)
+	}
+	// No stale notice (en is not stale)
+	if strings.Contains(body, "Das Original wurde geändert") {
+		t.Errorf("winner is not stale — should NOT show stale notice, got: %s", body)
+	}
+	// Document div carries the resolved locale lang
+	if !strings.Contains(body, `lang="en"`) {
+		t.Errorf("resolved locale should be 'en', got: %s", body)
+	}
+}
+
+// TestArticleLocale_notice_stale_only when requested locale resolves but the
+// document is stale.
+func TestArticleLocale_notice_stale_only(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	enTitle := "Stale Article"
+	enBody := "<p>Original body</p>"
+	sourceDoc := blocks.ArticleBodyToDocument(enTitle, enBody)
+
+	slug := setupStaleArticle(t, app, "", sourceDoc, "de", "German Article", "<p>German body</p>")
+
+	// Request German locale — resolves to German, but it's stale
+	rr := adminGetPage(t, app, "/de/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /de/news/%s: status = %d, want 200\nbody: %s", slug, rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	// No fallback notice (requested locale resolves)
+	if strings.Contains(body, "nicht in Ihrer Sprache verfügbar") {
+		t.Errorf("German locale resolves — should NOT show fallback notice, got: %s", body)
+	}
+	// Stale notice should appear
+	if !strings.Contains(body, "Das Original wurde geändert") {
+		t.Errorf("German doc is stale — should show stale notice, got: %s", body)
+	}
+	// Stale link should point to source locale URL
+	if !strings.Contains(body, "/en/news/"+slug) {
+		t.Errorf("stale link should point to /en/news/%s, got: %s", slug, body)
+	}
+	// Document div carries the resolved locale lang
+	if !strings.Contains(body, `lang="de"`) {
+		t.Errorf("resolved locale should be 'de', got: %s", body)
+	}
+}
+
+// TestArticleLocale_notice_both when requested locale does not resolve AND the
+// winner is stale.
+func TestArticleLocale_notice_both(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	enTitle := "Both Notice Article"
+	enBody := "<p>Original body</p>"
+	sourceDoc := blocks.ArticleBodyToDocument(enTitle, enBody)
+
+	// Create article with en + de docs, where de is stale
+	slug := setupStaleArticle(t, app, "", sourceDoc, "de", "German Article", "<p>German body</p>")
+
+	// Request French locale — no fr doc, falls back to en (first in chain),
+	// but en has been updated so the de winner is stale...
+	// Wait, the chain is [en,de,fr] default. French requests resolve to en
+	// since en is first in chain. But en is the source locale, so it's never stale.
+	// I need a different setup: en + de, where de is stale, and fr doesn't exist.
+	// With chain [fr,de,en], fr request falls to de (stale) since fr doesn't exist.
+
+	// Set a custom chain so that French falls back to German (which is stale)
+	app.DB.Exec(`INSERT INTO settings (key, value) VALUES ('fallback_chain', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, "fr,de,en")
+
+	rr := adminGetPage(t, app, "/fr/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /fr/news/%s: status = %d, want 200\nbody: %s", slug, rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	// Fallback notice should appear (in French, since chrome is French)
+	if !strings.Contains(body, "pas encore disponible dans votre langue") {
+		t.Errorf("French locale falls back — should show fallback notice, got: %s", body)
+	}
+	// Endonym label should appear
+	if !strings.Contains(body, "Deutsch") {
+		t.Errorf("fallback notice should include endonym 'Deutsch', got: %s", body)
+	}
+	// Stale notice should appear
+	if !strings.Contains(body, "original a été modifié") {
+		t.Errorf("winner is stale — should show stale notice, got: %s", body)
+	}
+	// Stale link should point to source locale URL
+	if !strings.Contains(body, "/en/news/"+slug) {
+		t.Errorf("stale link should point to /en/news/%s, got: %s", slug, body)
+	}
+	// Document div carries the resolved locale lang
+	if !strings.Contains(body, `lang="de"`) {
+		t.Errorf("resolved locale should be 'de', got: %s", body)
 	}
 }

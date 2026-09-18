@@ -18,8 +18,20 @@
       <article class="flex flex-col gap-4">
         <h1 class="text-[1.875rem] font-bold leading-tight text-stone-900 m-0">{{.Article.Title}}</h1>
         {{if .Article.PublishedAt}}<p class="text-sm text-stone-500 m-0"><time>{{$.Date .Article.PublishedAt}}</time>{{if .ShowUpdatedDate}} <span class="text-stone-400">· {{$.T "article.updated_label"}} {{$.Date .Article.LastPublishedAt}}</span>{{end}}</p>{{end}}
+        {{if ne $.Lang .ResolvedLocale}}
+        <div class="border border-stone-300 bg-stone-100 rounded p-3 text-sm text-stone-700 flex flex-col gap-1" role="note">
+          <span>{{$.T "content.fallback_notice"}} <span class="font-semibold text-stone-800">{{.ResolvedEndonym}}</span></span>
+          {{if .Stale}}
+          <span>{{$.T "content.stale_notice"}} <a href="/{{.Article.SourceLocale}}/news/{{.Article.Slug}}" class="font-medium underline text-stone-800 hover:text-stone-600">{{$.T "content.stale_notice_link"}}</a></span>
+          {{end}}
+        </div>
+        {{else if .Stale}}
+        <div class="border border-stone-300 bg-stone-100 rounded p-3 text-sm text-stone-700 flex flex-col gap-1" role="note">
+          <span>{{$.T "content.stale_notice"}} <a href="/{{.Article.SourceLocale}}/news/{{.Article.Slug}}" class="font-medium underline text-stone-800 hover:text-stone-600">{{$.T "content.stale_notice_link"}}</a></span>
+        </div>
+        {{end}}
         {{if .Article.ImagePath}}<img src="{{.Article.ImagePath}}" alt="" class="block max-w-full h-auto border border-stone-200">{{end}}
-        <div class="article-body">{{.Body}}</div>
+        <div lang="{{.ResolvedLocale}}" class="article-body">{{.Body}}</div>
       </article>
     </div>
   </div>

@@ -70,6 +70,9 @@ type publicArticleData struct {
 	BypassActive    bool
 	ShowUpdatedDate bool
 	CanonicalPath   string
+	ResolvedLocale  string
+	ResolvedEndonym string
+	Stale           bool
 }
 
 func (h *Handler) registerArticleRoutes() {
@@ -402,6 +405,10 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+	resolvedEndonym := ""
+	if loc, ok := i18n.Lookup(a.ResolvedLocale); ok {
+		resolvedEndonym = loc.Endonym
+	}
 	h.renderBoostedOrFull(w, r, "public_article.html", publicArticleData{
 		Loc:             h.loc(r),
 		ActiveNav:       "news",
@@ -411,6 +418,9 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		MetaDescription: truncateStr(blocks.PlainText(a.Body), 160),
 		ShowUpdatedDate: a.ShowUpdatedDate(),
 		CanonicalPath:   "/news/" + slug,
+		ResolvedLocale:  a.ResolvedLocale,
+		ResolvedEndonym: resolvedEndonym,
+		Stale:           a.Stale,
 	})
 }
 
