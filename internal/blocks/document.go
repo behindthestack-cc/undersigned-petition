@@ -3,9 +3,74 @@ package blocks
 import (
 	"encoding/json"
 	"fmt"
+	"html"
+	"strings"
 
 	"github.com/google/uuid"
 )
+
+// NewBlockID generates a new unique block ID.
+func NewBlockID() string {
+	return uuid.New().String()
+}
+
+// PetitionBodyToDocument converts plain petition body text into a Document
+// with one Rich Text Block. The body is HTML-escaped, split on blank lines into
+// paragraph runs, with single newlines collapsed to a space. No title key.
+func PetitionBodyToDocument(body string) *Document {
+	html := bodyToHTML(body)
+	block := Block{
+		ID:       NewBlockID(),
+		Type:     BlockTypeRichText,
+		RichText: &RichTextFields{HTML: html},
+	}
+	return &Document{
+		Schema: 1,
+		Blocks: []Block{block},
+	}
+}
+
+func bodyToHTML(body string) string {
+	body = html.EscapeString(body)
+	body = strings.ReplaceAll(body, "\r\n", "\n")
+	body = strings.ReplaceAll(body, "\r", "\n")
+	paragraphs := strings.Split(body, "\n\n")
+	var htmlParts []string
+	for _, p := range paragraphs {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		lines := strings.Split(p, "\n")
+		var lineParts []string
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if line != "" {
+				lineParts = append(lineParts, line)
+			}
+		}
+		text := strings.Join(lineParts, " ")
+		if text != "" {
+			htmlParts = append(htmlParts, "<p>"+text+"</p>")
+		}
+	}
+	// If body was empty, return empty string (empty blocks).
+	return strings.Join(htmlParts, "\n")
+}
+
+// DocumentHTML extracts the rendered HTML from a petition-style document
+// (single rich_text block). Returns empty string for empty documents.
+func DocumentHTML(doc *Document) string {
+	if doc == nil {
+		return ""
+	}
+	for _, b := range doc.Blocks {
+		if b.Type == BlockTypeRichText && b.RichText != nil {
+			return b.RichText.HTML
+		}
+	}
+	return ""
+}
 
 type SlotPath string
 
@@ -86,10 +151,6 @@ type Document struct {
 	Blocks      []Block                    `json:"blocks"`
 	Translation TranslationSidecar         `json:"translation,omitempty"`
 	Unknown     map[string]json.RawMessage `json:"-"`
-}
-
-func NewBlockID() string {
-	return uuid.New().String()
 }
 
 var _ json.Marshaler = (*Document)(nil)

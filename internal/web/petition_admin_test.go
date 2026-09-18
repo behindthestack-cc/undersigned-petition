@@ -310,13 +310,17 @@ func TestPetitionAdmin_priorVersionsImmutable(t *testing.T) {
 		postForm(app, "/admin/petition", form, allCookies)
 	}
 
-	// Original body still in petition_versions table
+	// Original body still exists in content_documents for the first version
 	var origCount int
 	app.DB.QueryRow( //nolint:errcheck
-		`SELECT COUNT(*) FROM petition_versions WHERE body = ?`, origBody,
+		`SELECT COUNT(*) FROM content_documents cd
+		 JOIN petition_versions pv ON pv.id = cd.entity_id
+		 WHERE cd.entity_type = 'petition_version'
+		 AND cd.document LIKE ?`,
+		`%`+origBody+`%`,
 	).Scan(&origCount)
-	if origCount != 1 {
-		t.Errorf("original petition version should still exist, got count=%d", origCount)
+	if origCount < 1 {
+		t.Errorf("original petition body should still exist in content_documents, got count=%d", origCount)
 	}
 
 	// Total versions = 3 (original + 2 edits)

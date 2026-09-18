@@ -136,10 +136,10 @@ func (c *FakeClock) Advance(d time.Duration) {
 
 // MailerSpy records every call made through the Mailer interface.
 type MailerSpy struct {
-	mu                sync.Mutex
-	Calls             []MailCall
-	FailNext          bool // when true, the next send returns an error and resets to false
-	FailNextSMTPCode  int  // when non-zero, the next send returns a textproto.Error with this code
+	mu               sync.Mutex
+	Calls            []MailCall
+	FailNext         bool // when true, the next send returns an error and resets to false
+	FailNextSMTPCode int  // when non-zero, the next send returns a textproto.Error with this code
 }
 
 type MailCall struct {

@@ -353,7 +353,7 @@ type publicPageData struct {
 // assemblePublicPage builds the full public page data from a names page and CSRF token.
 // It fetches the public view (body/count/goal/open), the published names page, and pagination.
 func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.Loc) (publicPageData, error) {
-	view, err := h.svc.GetPublicView()
+	view, err := h.svc.GetPublicView(loc.Lang())
 	if err != nil {
 		return publicPageData{}, err
 	}
@@ -429,7 +429,7 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check petition open status before anything else.
-	open, err := h.svc.IsPetitionOpen()
+	open, err := h.svc.IsPetitionOpen(loc.Lang())
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -525,7 +525,7 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 // the sign_fragment block; full navigations get the complete page via the assembler.
 func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request, loc i18n.Loc) {
 	if isFragmentRequest(r) {
-		view, err := h.svc.GetPublicView()
+		view, err := h.svc.GetPublicView(loc.Lang())
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
@@ -551,7 +551,7 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request, loc i1
 
 // renderClosed renders the closed-petition page.
 func (h *Handler) renderClosed(w http.ResponseWriter, loc i18n.Loc) {
-	view, err := h.svc.GetPublicView()
+	view, err := h.svc.GetPublicView(loc.Lang())
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -571,7 +571,7 @@ func (h *Handler) renderClosed(w http.ResponseWriter, loc i18n.Loc) {
 // handleCount returns the confirmed_count fragment — always a fragment, never a full page.
 // Used by alpine-ajax to refresh the live count without a full reload.
 func (h *Handler) handleCount(w http.ResponseWriter, r *http.Request) {
-	view, err := h.svc.GetPublicView()
+	view, err := h.svc.GetPublicView(h.loc(r).Lang())
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

@@ -2,9 +2,12 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
+
+	"petition/internal/blocks"
 )
 
 // SignatureFilter controls which signatures are returned by ListSignatures.
@@ -58,6 +61,7 @@ type FullSignatureDetail struct {
 	CreatedAt           time.Time
 	PetitionVersionID   int64
 	PetitionVersionBody string
+	Locale              string
 	AuditHistory        []AuditEntry
 }
 
@@ -204,22 +208,28 @@ func (s *PetitionStore) ExportSignatures() ([]SignatureRow, error) {
 	return sigs, rows.Err()
 }
 
-// GetSignatureDetail returns the full record, petition version body, and audit history.
+// GetSignatureDetail returns the full record, petition version document body, and audit history.
 func (s *PetitionStore) GetSignatureDetail(sigID int64) (*FullSignatureDetail, error) {
 	var d FullSignatureDetail
 	var publishConsent, published int
 	var email, name, country, profession, comment sql.NullString
+	var docJSON sql.NullString
 	err := s.db.QueryRow(`
 		SELECT sig.id, sig.name, sig.email, sig.country, sig.profession, sig.comment,
 		       sig.publish_consent, sig.published, sig.status, sig.rejected_at, sig.verification_method, sig.created_at,
-		       sig.petition_version_id, pv.body
+		       sig.petition_version_id, cd.document, pv.source_locale
 		FROM signatures sig
 		JOIN petition_versions pv ON pv.id = sig.petition_version_id
+		LEFT JOIN content_documents cd
+		  ON cd.entity_type = 'petition_version'
+		  AND cd.entity_id = pv.id
+		  AND cd.stage = 'published'
+		  AND cd.locale = COALESCE(pv.source_locale, 'en')
 		WHERE sig.id = ?`, sigID,
 	).Scan(
 		&d.ID, &name, &email, &country, &profession, &comment,
 		&publishConsent, &published, &d.Status, &d.RejectedAt, &d.VerificationMethod, &d.CreatedAt,
-		&d.PetitionVersionID, &d.PetitionVersionBody,
+		&d.PetitionVersionID, &docJSON, &d.Locale,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -234,6 +244,14 @@ func (s *PetitionStore) GetSignatureDetail(sigID int64) (*FullSignatureDetail, e
 	d.Comment = comment.String
 	d.PublishConsent = publishConsent == 1
 	d.Published = published == 1
+
+	// Decode the document to extract the body
+	if docJSON.Valid {
+		var doc blocks.Document
+		if err := json.Unmarshal([]byte(docJSON.String), &doc); err == nil {
+			d.PetitionVersionBody = blocks.DocumentHTML(&doc)
+		}
+	}
 
 	// Audit history
 	rows, err := s.db.Query(

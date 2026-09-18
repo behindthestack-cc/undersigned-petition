@@ -33,7 +33,7 @@ func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
 	}
 	loc := h.adminLoc(r)
 
-	view, err := h.svc.GetPublicView()
+	view, err := h.svc.GetPublicView(loc.Lang())
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -65,7 +65,7 @@ func (h *Handler) adminPetitionSubmit(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
-	view, _ := h.svc.GetPublicView()
+	view, _ := h.svc.GetPublicView(loc.Lang())
 	csrfToken := h.ensureCSRFCookie(w, r)
 	h.renderTemplate(w, "admin_petition.html", adminPetitionData{
 		Loc:            loc,

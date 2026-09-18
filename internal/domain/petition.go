@@ -9,10 +9,11 @@ type Petition struct {
 }
 
 type PetitionVersion struct {
-	ID         int64
-	PetitionID int64
-	Body       string
-	CreatedAt  time.Time
+	ID           int64
+	PetitionID   int64
+	Body         string
+	CreatedAt    time.Time
+	SourceLocale string
 }
 
 type SignatureStatus string

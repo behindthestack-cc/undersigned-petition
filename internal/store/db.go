@@ -2,9 +2,11 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 
+	"petition/internal/blocks"
 	"petition/internal/domain"
 
 	_ "modernc.org/sqlite"
@@ -62,6 +64,9 @@ func Migrate(db *sql.DB) error {
 	if err := migrateEmailJobsFailedAt(db); err != nil {
 		return fmt.Errorf("migrate email jobs failed_at: %w", err)
 	}
+	if err := migrateContentDocuments(db); err != nil {
+		return fmt.Errorf("migrate content documents: %w", err)
+	}
 	return nil
 }
 
@@ -114,6 +119,77 @@ func migrateEmailJobsFailedAt(db *sql.DB) error {
 	return nil
 }
 
+// migrateContentDocuments adds the content_documents table, seeds it from legacy
+// petition_versions.body, adds source_locale to petition_versions, then drops
+// the legacy body column. Idempotent: safe to run on every boot.
+func migrateContentDocuments(db *sql.DB) error {
+	// Add source_locale to petition_versions
+	if _, err := db.Exec(`ALTER TABLE petition_versions ADD COLUMN source_locale TEXT NOT NULL DEFAULT 'en'`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		return fmt.Errorf("add petition_versions.source_locale: %w", err)
+	}
+
+	// Check if body column still exists — skip backfill if already dropped
+	var hasBody bool
+	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('petition_versions') WHERE name = 'body'`).Scan(&hasBody)
+	if err != nil {
+		return fmt.Errorf("check petition_versions.body exists: %w", err)
+	}
+
+	if hasBody {
+		tx, err := db.Begin()
+		if err != nil {
+			return fmt.Errorf("begin tx for backfill: %w", err)
+		}
+		defer tx.Rollback() //nolint:errcheck
+
+		// Backfill content_documents from legacy petition_versions.body — insert-or-do-nothing
+		rows, err := tx.Query(`SELECT id, body, COALESCE(source_locale, 'en') FROM petition_versions`)
+		if err != nil {
+			return fmt.Errorf("query petition versions for backfill: %w", err)
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var id int64
+			var body, locale string
+			if err := rows.Scan(&id, &body, &locale); err != nil {
+				return fmt.Errorf("scan petition version: %w", err)
+			}
+
+			doc := blocks.PetitionBodyToDocument(body)
+			docJSON, err := json.Marshal(doc)
+			if err != nil {
+				return fmt.Errorf("marshal document for version %d: %w", id, err)
+			}
+
+			for _, stage := range []string{"working", "published"} {
+				_, err := tx.Exec(`
+					INSERT OR IGNORE INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+					VALUES (?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)`,
+					"petition_version", id, stage, locale, string(docJSON),
+				)
+				if err != nil {
+					return fmt.Errorf("insert content_document %s for version %d: %w", stage, id, err)
+				}
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("iterate petition versions: %w", err)
+		}
+
+		// Drop legacy petition_versions.body
+		if _, err := tx.Exec(`ALTER TABLE petition_versions DROP COLUMN body`); err != nil && !strings.Contains(err.Error(), "no such column") {
+			return fmt.Errorf("drop petition_versions.body: %w", err)
+		}
+
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("commit backfill: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // Seed inserts exactly one Petition and one initial PetitionVersion if the DB is empty.
 func Seed(db *sql.DB, clock domain.Clock) error {
 	tx, err := db.Begin()
@@ -139,12 +215,33 @@ func Seed(db *sql.DB, clock domain.Clock) error {
 		return err
 	}
 
-	_, err = tx.Exec(
-		"INSERT INTO petition_versions (petition_id, body, created_at) VALUES (?, ?, ?)",
-		petitionID, InitialPetitionBody, clock.Now(),
+	locale := "en"
+	res, err = tx.Exec(
+		"INSERT INTO petition_versions (petition_id, source_locale, created_at) VALUES (?, ?, ?)",
+		petitionID, locale, clock.Now(),
 	)
 	if err != nil {
 		return fmt.Errorf("seed petition version: %w", err)
+	}
+	versionID, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+
+	doc := blocks.PetitionBodyToDocument(InitialPetitionBody)
+	docJSON, err := json.Marshal(doc)
+	if err != nil {
+		return fmt.Errorf("marshal document: %w", err)
+	}
+
+	for _, stage := range []string{"working", "published"} {
+		if _, err := tx.Exec(`
+			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+			VALUES (?, ?, ?, ?, ?, 1, ?)`,
+			"petition_version", versionID, stage, locale, string(docJSON), clock.Now(),
+		); err != nil {
+			return fmt.Errorf("seed content_document %s: %w", stage, err)
+		}
 	}
 
 	return tx.Commit()
@@ -159,10 +256,24 @@ CREATE TABLE IF NOT EXISTS petitions (
 );
 
 CREATE TABLE IF NOT EXISTS petition_versions (
-    id          INTEGER PRIMARY KEY,
-    petition_id INTEGER NOT NULL REFERENCES petitions(id),
-    body        TEXT    NOT NULL,
-    created_at  DATETIME NOT NULL
+    id            INTEGER PRIMARY KEY,
+    petition_id   INTEGER NOT NULL REFERENCES petitions(id),
+    body          TEXT    NOT NULL DEFAULT '',
+    source_locale TEXT    NOT NULL DEFAULT 'en',
+    created_at    DATETIME NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS content_documents (
+    entity_type  TEXT    NOT NULL,
+    entity_id    INTEGER NOT NULL,
+    stage        TEXT    NOT NULL,
+    locale       TEXT    NOT NULL,
+    document     TEXT    NOT NULL,
+    rev          INTEGER NOT NULL DEFAULT 1,
+    last_saved_by TEXT,
+    last_saved_at DATETIME,
+    updated_at   DATETIME NOT NULL,
+    PRIMARY KEY (entity_type, entity_id, stage, locale)
 );
 
 CREATE TABLE IF NOT EXISTS signatures (

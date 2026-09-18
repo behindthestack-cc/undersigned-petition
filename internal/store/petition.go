@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"petition/internal/blocks"
 )
 
 type PetitionStore struct {
@@ -22,8 +24,8 @@ type PublicData struct {
 	Open           bool
 }
 
-// CreatePetitionVersion inserts a new immutable PetitionVersion row and writes an audit entry.
-// The new version becomes "current" automatically because PublicData picks the latest by created_at.
+// CreatePetitionVersion inserts a new immutable PetitionVersion row, writes both
+// content_documents rows (working and published), and records an audit entry.
 func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time) (versionID int64, err error) {
 	var petitionID int64
 	if err := s.db.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID); err != nil {
@@ -32,8 +34,8 @@ func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time)
 
 	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		res, err := tx.Exec(
-			`INSERT INTO petition_versions (petition_id, body, created_at) VALUES (?, ?, ?)`,
-			petitionID, body, now,
+			`INSERT INTO petition_versions (petition_id, source_locale, created_at) VALUES (?, 'en', ?)`,
+			petitionID, now,
 		)
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("insert petition version: %w", err)
@@ -42,16 +44,33 @@ func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time)
 		if err != nil {
 			return AuditEntry{}, err
 		}
+
+		doc := blocks.PetitionBodyToDocument(body)
+		docJSON, err := json.Marshal(doc)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)
+		}
+
+		for _, stage := range []string{"working", "published"} {
+			if _, err := tx.Exec(`
+				INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
+				VALUES (?, ?, ?, 'en', ?, 1, ?)`,
+				"petition_version", versionID, stage, string(docJSON), now,
+			); err != nil {
+				return AuditEntry{}, fmt.Errorf("insert content_document %s: %w", stage, err)
+			}
+		}
+
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "petition_body_edited", TargetID: &versionID}, nil
 	})
 	return versionID, err
 }
 
-// PublicData returns the current Petition Body, Confirmed Count, Goal, and Open status.
-// The count is maintained as a cached column on the petitions row, not recomputed per request.
-func (s *PetitionStore) PublicData() (PublicData, error) {
+// PublicData returns the current Petition document body, Confirmed Count, Goal, and Open status.
+// The document is read from content_documents for the latest version's published stage.
+func (s *PetitionStore) PublicData(locale string) (PublicData, error) {
 	const q = `
-		SELECT pv.body, p.confirmed_count, p.goal, p.open
+		SELECT cd.document, p.confirmed_count, p.goal, p.open
 		FROM petitions p
 		JOIN petition_versions pv
 		  ON pv.petition_id = p.id
@@ -61,15 +80,27 @@ func (s *PetitionStore) PublicData() (PublicData, error) {
 		        ORDER BY created_at DESC, id DESC
 		        LIMIT 1
 		      )
+		JOIN content_documents cd
+		  ON cd.entity_type = 'petition_version'
+		  AND cd.entity_id = pv.id
+		  AND cd.stage = 'published'
+		  AND cd.locale = COALESCE(pv.source_locale, 'en')
 		ORDER BY p.id
 		LIMIT 1
 	`
-	var d PublicData
+	var docJSON string
 	var open int
-	if err := s.db.QueryRow(q).Scan(&d.Body, &d.ConfirmedCount, &d.Goal, &open); err != nil {
+	var d PublicData
+	if err := s.db.QueryRow(q).Scan(&docJSON, &d.ConfirmedCount, &d.Goal, &open); err != nil {
 		return PublicData{}, fmt.Errorf("public data query: %w", err)
 	}
 	d.Open = open == 1
+
+	var doc blocks.Document
+	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
+		return PublicData{}, fmt.Errorf("unmarshal document: %w", err)
+	}
+	d.Body = blocks.DocumentHTML(&doc)
 	return d, nil
 }
 
