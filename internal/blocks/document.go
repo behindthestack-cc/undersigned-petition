@@ -200,29 +200,12 @@ func marshalBlocks(blocks []Block) (json.RawMessage, error) {
 }
 
 func marshalBlock(b Block) (json.RawMessage, error) {
-	if b.Raw != nil && isRegisteredType(b.Type) {
-		raws := make(map[string]json.RawMessage)
-		idRaw, _ := json.Marshal(b.ID)
-		raws["id"] = idRaw
-		typeRaw, _ := json.Marshal(string(b.Type))
-		raws["type"] = typeRaw
-		fields, err := marshalTypedFields(b)
-		if err != nil {
-			return nil, err
-		}
-		for k, v := range fields {
-			raws[k] = v
-		}
-		for k, v := range b.Extra {
-			if _, exists := raws[k]; !exists {
-				raws[k] = v
-			}
-		}
-		return json.Marshal(raws)
-	}
-	if b.Raw != nil {
+	// Unknown type with Raw: pass through verbatim
+	if b.Raw != nil && !isRegisteredType(b.Type) {
 		return b.Raw, nil
 	}
+
+	// Reconstruct from typed fields, merging Extra
 	raws := make(map[string]json.RawMessage)
 	idRaw, _ := json.Marshal(b.ID)
 	raws["id"] = idRaw
@@ -364,9 +347,6 @@ func unmarshalBlock(raw json.RawMessage) (Block, error) {
 }
 
 func isRegisteredType(t BlockType) bool {
-	switch t {
-	case BlockTypeRichText, BlockTypeHeading, BlockTypeImage, BlockTypeQuote:
-		return true
-	}
-	return false
+	_, ok := lookupTypeDef(t)
+	return ok
 }

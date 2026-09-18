@@ -56,8 +56,6 @@ func FuzzDocument(f *testing.F) {
 			markers[i] = Slot{Path: s.Path, Text: string("MARKER_" + s.Path), Policy: s.Policy, Markup: s.Markup}
 		}
 
-		docCopy := copyDocument(&doc)
-
 		unplaced2 := Fill(&doc, markers)
 		for _, p := range unplaced2 {
 			lookedUp := false
@@ -91,26 +89,12 @@ func FuzzDocument(f *testing.F) {
 			}
 		}
 
-		_ = docCopy
-
 		out, err := json.Marshal(&doc)
 		if err != nil {
 			t.Fatalf("Marshal: %v", err)
 		}
 		_ = out
 	})
-}
-
-func copyDocument(doc *Document) Document {
-	data, err := json.Marshal(doc)
-	if err != nil {
-		panic(err)
-	}
-	var c Document
-	if err := json.Unmarshal(data, &c); err != nil {
-		panic(err)
-	}
-	return c
 }
 
 func fuzzSeeds(f *testing.F) {
@@ -121,8 +105,6 @@ func fuzzSeeds(f *testing.F) {
 	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"quote","text":"Quote","attribution":"Author"}]}`))
 
 	f.Add([]byte(`{"schema":1,"title":"","blocks":[]}`))
-
-	f.Add([]byte(`{"schema":1,"blocks":[]}`))
 
 	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<p>Petition body text.</p>"}]}`))
 
