@@ -428,24 +428,9 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	xDefaultLocale := i18n.DefaultLocale().Code
-	hasDefault := false
-	for _, code := range availCodes {
-		if code == xDefaultLocale {
-			hasDefault = true
-			break
-		}
-	}
-	if !hasDefault {
-		for _, c := range chain {
-			for _, code := range availCodes {
-				if code == c {
-					xDefaultLocale = c
-					break
-				}
-			}
-			if xDefaultLocale != i18n.DefaultLocale().Code {
-				break
-			}
+	if !localeInList(xDefaultLocale, availCodes) {
+		if m := firstChainMatch(chain, availCodes); m != "" {
+			xDefaultLocale = m
 		}
 	}
 
@@ -486,4 +471,25 @@ func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		return 0, false
 	}
 	return id, true
+}
+
+// localeInList reports whether code is present in codes.
+func localeInList(code string, codes []string) bool {
+	for _, c := range codes {
+		if c == code {
+			return true
+		}
+	}
+	return false
+}
+
+// firstChainMatch walks chain in order and returns the first entry present in
+// availCodes. Returns empty string when nothing matches.
+func firstChainMatch(chain, availCodes []string) string {
+	for _, c := range chain {
+		if localeInList(c, availCodes) {
+			return c
+		}
+	}
+	return ""
 }

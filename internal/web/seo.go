@@ -126,17 +126,8 @@ func buildAlternateLinks(siteURL, path string, availCodes []string) []sitemapLin
 	}
 
 	xDefaultCode := i18n.DefaultLocale().Code
-	if len(availCodes) > 0 {
-		found := false
-		for _, code := range availCodes {
-			if code == xDefaultCode {
-				found = true
-				break
-			}
-		}
-		if !found {
-			xDefaultCode = availCodes[0]
-		}
+	if len(availCodes) > 0 && !localeInList(xDefaultCode, availCodes) {
+		xDefaultCode = availCodes[0]
 	}
 	links = append(links, sitemapLink{
 		Rel:      "alternate",
