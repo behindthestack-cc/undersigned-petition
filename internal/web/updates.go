@@ -39,7 +39,8 @@ type adminArticleEditData struct {
 
 type newsArticleView struct {
 	store.Article
-	Excerpt string
+	Excerpt       string
+	LanguageLabel string
 }
 
 type publicNewsData struct {
@@ -374,9 +375,16 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 	pg := paginate(total, page, perPage)
 	views := make([]newsArticleView, len(articles))
 	for i, a := range articles {
+		var langLabel string
+		if a.ResolvedLocale != "" && a.ResolvedLocale != requestedLocale {
+			if loc, ok := i18n.Lookup(a.ResolvedLocale); ok {
+				langLabel = loc.Endonym
+			}
+		}
 		views[i] = newsArticleView{
-			Article: a,
-			Excerpt: truncateStr(blocks.PlainText(a.Body), 160),
+			Article:       a,
+			Excerpt:       truncateStr(blocks.PlainText(a.Body), 160),
+			LanguageLabel: langLabel,
 		}
 	}
 	data := publicNewsData{
