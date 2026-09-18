@@ -46,11 +46,7 @@ func (w *EmailWorker) Step(ctx context.Context) error {
 	sendErr := w.dispatch(job)
 	if sendErr != nil {
 		errMsg := sendErr.Error()
-		if mailer.IsPermanentError(sendErr) {
-			if deadErr := w.store.DeadLetterEmailJob(job.ID, errMsg, now); deadErr != nil {
-				log.Printf("worker: dead-letter email job %d: %v", job.ID, deadErr)
-			}
-		} else if job.Attempts >= store.MaxEmailAttempts {
+		if mailer.IsPermanentError(sendErr) || job.Attempts >= store.MaxEmailAttempts {
 			if deadErr := w.store.DeadLetterEmailJob(job.ID, errMsg, now); deadErr != nil {
 				log.Printf("worker: dead-letter email job %d: %v", job.ID, deadErr)
 			}

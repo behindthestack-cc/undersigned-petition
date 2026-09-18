@@ -150,9 +150,7 @@ type MailCall struct {
 	Locale          string
 }
 
-func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken, locale string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+func (m *MailerSpy) maybeError() error {
 	if m.FailNextSMTPCode > 0 {
 		code := m.FailNextSMTPCode
 		m.FailNextSMTPCode = 0
@@ -161,6 +159,15 @@ func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken, loc
 	if m.FailNext {
 		m.FailNext = false
 		return errors.New("mailer spy: simulated send failure")
+	}
+	return nil
+}
+
+func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken, locale string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.maybeError(); err != nil {
+		return err
 	}
 	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailConfirmation, Address: address, Token: confirmToken, WithdrawalToken: withdrawalToken, Locale: locale})
 	return nil
@@ -169,14 +176,8 @@ func (m *MailerSpy) SendConfirmation(address, confirmToken, withdrawalToken, loc
 func (m *MailerSpy) SendAlreadySigned(address, locale string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.FailNextSMTPCode > 0 {
-		code := m.FailNextSMTPCode
-		m.FailNextSMTPCode = 0
-		return &textproto.Error{Code: code, Msg: "simulated SMTP error"}
-	}
-	if m.FailNext {
-		m.FailNext = false
-		return errors.New("mailer spy: simulated send failure")
+	if err := m.maybeError(); err != nil {
+		return err
 	}
 	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadySigned, Address: address, Locale: locale})
 	return nil
@@ -185,14 +186,8 @@ func (m *MailerSpy) SendAlreadySigned(address, locale string) error {
 func (m *MailerSpy) SendAlreadyOnFile(address, locale string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.FailNextSMTPCode > 0 {
-		code := m.FailNextSMTPCode
-		m.FailNextSMTPCode = 0
-		return &textproto.Error{Code: code, Msg: "simulated SMTP error"}
-	}
-	if m.FailNext {
-		m.FailNext = false
-		return errors.New("mailer spy: simulated send failure")
+	if err := m.maybeError(); err != nil {
+		return err
 	}
 	m.Calls = append(m.Calls, MailCall{Kind: domain.EmailAlreadyOnFile, Address: address, Locale: locale})
 	return nil
