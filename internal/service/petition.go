@@ -10,6 +10,7 @@ import (
 // petitionStore is the store-layer dependency the service needs.
 type petitionStore interface {
 	PublicData() (store.PublicData, error)
+	PublicDataByLocale(requestedLocale string, chain []string) (store.PublicData, error)
 	CreatePetitionVersion(body, actor string, now time.Time) (int64, error)
 	SetPetitionGoal(goal *int64, actor string, now time.Time) error
 	SetPetitionOpen(open bool, actor string, now time.Time) error
@@ -32,6 +33,19 @@ type PublicView struct {
 	ConfirmedCount int
 	Goal           *int64
 	Open           bool
+	ResolvedLocale string
+	Stale          bool
+}
+
+func storeToView(d store.PublicData) PublicView {
+	return PublicView{
+		Body:           d.Body,
+		ConfirmedCount: d.ConfirmedCount,
+		Goal:           d.Goal,
+		Open:           d.Open,
+		ResolvedLocale: d.ResolvedLocale,
+		Stale:          d.Stale,
+	}
 }
 
 func (s *PetitionService) GetPublicView() (PublicView, error) {
@@ -39,7 +53,15 @@ func (s *PetitionService) GetPublicView() (PublicView, error) {
 	if err != nil {
 		return PublicView{}, err
 	}
-	return PublicView{Body: d.Body, ConfirmedCount: d.ConfirmedCount, Goal: d.Goal, Open: d.Open}, nil
+	return storeToView(d), nil
+}
+
+func (s *PetitionService) GetPublicViewByLocale(requestedLocale string, chain []string) (PublicView, error) {
+	d, err := s.store.PublicDataByLocale(requestedLocale, chain)
+	if err != nil {
+		return PublicView{}, err
+	}
+	return storeToView(d), nil
 }
 
 // IsPetitionOpen returns whether new signatures can be submitted.

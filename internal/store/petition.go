@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"petition/internal/blocks"
@@ -22,6 +23,8 @@ type PublicData struct {
 	ConfirmedCount int
 	Goal           *int64
 	Open           bool
+	ResolvedLocale string
+	Stale          bool
 }
 
 // CreatePetitionVersion inserts a new immutable PetitionVersion row, writes both
@@ -101,6 +104,130 @@ func (s *PetitionStore) PublicData() (PublicData, error) {
 	}
 	d.Body = blocks.DocumentHTML(&doc)
 	return d, nil
+}
+
+// PublicDataByLocale resolves the petition body through the fallback chain,
+// walking requested locale first, then chain entries excluding requested.
+// Returns the resolved body with ResolvedLocale and Stale fields set.
+func (s *PetitionStore) PublicDataByLocale(requestedLocale string, chain []string) (PublicData, error) {
+	// Get petition info + latest version ID + source_locale
+	const infoQ = `
+		SELECT p.confirmed_count, p.goal, p.open, pv.id, COALESCE(pv.source_locale, 'en')
+		FROM petitions p
+		JOIN petition_versions pv
+		  ON pv.petition_id = p.id
+		  AND pv.id = (
+		        SELECT id FROM petition_versions
+		        WHERE petition_id = p.id
+		        ORDER BY created_at DESC, id DESC
+		        LIMIT 1
+		      )
+		ORDER BY p.id
+		LIMIT 1
+	`
+	var open int
+	var d PublicData
+	var versionID int64
+	var sourceLocale string
+	if err := s.db.QueryRow(infoQ).Scan(&d.ConfirmedCount, &d.Goal, &open, &versionID, &sourceLocale); err != nil {
+		return PublicData{}, fmt.Errorf("public data by locale query: %w", err)
+	}
+	d.Open = open == 1
+
+	// Query content_documents for all chain locales in one round trip
+	placeholders := make([]string, len(chain))
+	for i := range chain {
+		placeholders[i] = "?"
+	}
+	placeholdersStr := strings.Join(placeholders, ",")
+	docQ := fmt.Sprintf(`
+		SELECT cd.locale, cd.document
+		FROM content_documents cd
+		WHERE cd.entity_type = 'petition_version'
+		  AND cd.entity_id = ?
+		  AND cd.stage = 'published'
+		  AND cd.locale IN (%s)`, placeholdersStr)
+	args := []interface{}{versionID}
+	for _, loc := range chain {
+		args = append(args, loc)
+	}
+	rows, err := s.db.Query(docQ, args...)
+	if err != nil {
+		return PublicData{}, fmt.Errorf("query content_documents: %w", err)
+	}
+	defer rows.Close()
+
+	docsByLocale := make(map[string]*blocks.Document)
+	for rows.Next() {
+		var loc string
+		var docJSON string
+		if err := rows.Scan(&loc, &docJSON); err != nil {
+			return PublicData{}, fmt.Errorf("scan content_document: %w", err)
+		}
+		var doc blocks.Document
+		if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
+			return PublicData{}, fmt.Errorf("unmarshal content_document: %w", err)
+		}
+		docsByLocale[loc] = &doc
+	}
+	if err := rows.Err(); err != nil {
+		return PublicData{}, fmt.Errorf("iterate content_documents: %w", err)
+	}
+
+	// Walk: requested locale first, then chain without requested, then source locale
+	order := make([]string, 0, len(chain)+2)
+	order = append(order, requestedLocale)
+	for _, loc := range chain {
+		if loc != requestedLocale {
+			order = append(order, loc)
+		}
+	}
+	if !localeInSlice(sourceLocale, order) {
+		order = append(order, sourceLocale)
+	}
+
+	var winner *blocks.Document
+	var winnerLocale string
+	for _, loc := range order {
+		if doc, ok := docsByLocale[loc]; ok {
+			winner = doc
+			winnerLocale = loc
+			break
+		}
+	}
+	if winner == nil {
+		return PublicData{}, fmt.Errorf("no content_document found for petition version %d", versionID)
+	}
+
+	// Staleness — always false for petitions (version bodies are frozen, no sidecars)
+	// but computed for future-proofing
+	stale := false
+	if winnerLocale != sourceLocale && len(winner.Translation) > 0 {
+		srcDoc := docsByLocale[sourceLocale]
+		if srcDoc != nil {
+			for path, entry := range winner.Translation {
+				srcHash := blocks.SourceHashForSlot(srcDoc, path)
+				if srcHash != "" && srcHash != entry.SourceHash {
+					stale = true
+					break
+				}
+			}
+		}
+	}
+
+	d.Body = blocks.DocumentHTML(winner)
+	d.ResolvedLocale = winnerLocale
+	d.Stale = stale
+	return d, nil
+}
+
+func localeInSlice(code string, list []string) bool {
+	for _, c := range list {
+		if c == code {
+			return true
+		}
+	}
+	return false
 }
 
 // SetPetitionGoal sets or clears the optional signature goal and writes an audit entry.
