@@ -60,10 +60,7 @@ func TestVerifyConfirmedCount_inSync(t *testing.T) {
 }
 
 func TestVerifyConfirmedCount_empty(t *testing.T) {
-	s, db, _ := newRejectionTestStore(t)
-
-	// No signatures at all
-	db.QueryRow(`SELECT COUNT(*) FROM signatures`).Scan(new(int))
+	s, _, _ := newRejectionTestStore(t)
 
 	results, err := s.VerifyConfirmedCount()
 	if err != nil {

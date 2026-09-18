@@ -166,6 +166,7 @@ func (s *PetitionStore) RepairConfirmedCount(actor string, now time.Time) error 
 	}
 	return nil
 }
+
 func (s *PetitionStore) SetPetitionOpen(open bool, actor string, now time.Time) error {
 	openVal := 0
 	if open {

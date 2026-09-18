@@ -157,12 +157,12 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 
 	var vr *verifyReadout
 	if results, err := h.svc.VerifyConfirmedCount(); err == nil && len(results) > 0 {
-		r := results[0]
+		result := results[0]
 		vr = &verifyReadout{
-			Cached: r.Cached,
-			Actual: r.Actual,
-			Delta:  r.Delta,
-			Synced: r.Delta == 0,
+			Cached: result.Cached,
+			Actual: result.Actual,
+			Delta:  result.Delta,
+			Synced: result.Delta == 0,
 		}
 	}
 
