@@ -13,7 +13,7 @@ func NormaliseFallbackChain(raw string) []string {
 		return codes
 	}
 
-	seen := make(map[string]bool, len(Registry))
+	seen := make(map[string]struct{}, len(Registry))
 	var result []string
 
 	for _, part := range strings.Split(raw, ",") {
@@ -21,32 +21,23 @@ func NormaliseFallbackChain(raw string) []string {
 		if code == "" {
 			continue
 		}
-		if !isRegistered(code) {
+		if _, ok := Lookup(code); !ok {
 			continue
 		}
-		if seen[code] {
+		if _, ok := seen[code]; ok {
 			continue
 		}
-		seen[code] = true
+		seen[code] = struct{}{}
 		result = append(result, code)
 	}
 
 	for _, code := range codes {
-		if !seen[code] {
+		if _, ok := seen[code]; !ok {
 			result = append(result, code)
 		}
 	}
 
 	return result
-}
-
-func isRegistered(code string) bool {
-	for _, l := range Registry {
-		if l.Code == code {
-			return true
-		}
-	}
-	return false
 }
 
 func registryCodes() []string {

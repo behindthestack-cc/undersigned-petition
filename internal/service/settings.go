@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"time"
 
 	"petition/internal/domain"
@@ -54,7 +55,6 @@ func (s *SettingsService) GetSettingsView() ([]ChainEntry, error) {
 	return entries, nil
 }
 
-// MoveInChain moves a locale up or down in the fallback chain and persists it.
 func (s *SettingsService) MoveInChain(locale, direction, actor string) error {
 	raw, err := s.store.GetFallbackChain()
 	if err != nil {
@@ -81,23 +81,7 @@ func (s *SettingsService) MoveInChain(locale, direction, actor string) error {
 		return nil
 	}
 
-	value := ""
-	for i, code := range codes {
-		if i > 0 {
-			value += ","
-		}
-		value += code
-	}
-
-	return s.store.SetFallbackChain(value, actor, s.clock.Now())
-}
-
-func (s *SettingsService) HasFallbackChain() (bool, error) {
-	raw, err := s.store.GetFallbackChain()
-	if err != nil {
-		return false, err
-	}
-	return raw != "", nil
+	return s.store.SetFallbackChain(strings.Join(codes, ","), actor, s.clock.Now())
 }
 
 func (s *SettingsService) GetRawChain() (string, error) {
