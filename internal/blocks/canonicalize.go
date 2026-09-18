@@ -54,11 +54,7 @@ func processNode(n *html.Node) []*cNode {
 		return processElement(n)
 
 	default:
-		var out []*cNode
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			out = append(out, processNode(c)...)
-		}
-		return out
+		return processChildren(n)
 	}
 }
 
@@ -129,11 +125,7 @@ func processElement(n *html.Node) []*cNode {
 		a = newAtom
 	}
 
-	if a == atom.Span {
-		return processChildren(n)
-	}
-
-	if a == atom.Div {
+	if a == atom.Span || a == atom.Div {
 		return processChildren(n)
 	}
 
@@ -257,14 +249,10 @@ func wrapInlineRuns(nodes []*cNode) []*cNode {
 
 	for _, cn := range nodes {
 		if cn.element == 0 {
-			if cn.text != "" {
-				run = append(run, cn)
-			}
+			run = append(run, cn)
 		} else if isBlockAtom(cn.element) {
 			flushRun()
 			out = append(out, cn)
-		} else if isInlineAtom(cn.element) || cn.element == atom.Br {
-			run = append(run, cn)
 		} else {
 			run = append(run, cn)
 		}
@@ -304,6 +292,14 @@ func pruneEmptyInline(nodes []*cNode) []*cNode {
 	return nodes[:j]
 }
 
+func serializeContainer(w io.Writer, tag string, children []*cNode) {
+	io.WriteString(w, "<"+tag+">")
+	for _, c := range children {
+		c.serialize(w)
+	}
+	io.WriteString(w, "</"+tag+">")
+}
+
 func (cn *cNode) serialize(w io.Writer) {
 	if cn.element == 0 {
 		io.WriteString(w, html.EscapeString(cn.text))
@@ -313,31 +309,6 @@ func (cn *cNode) serialize(w io.Writer) {
 	switch cn.element {
 	case atom.Br:
 		io.WriteString(w, "<br>")
-		return
-	case atom.P:
-		io.WriteString(w, "<p>")
-		for _, c := range cn.children {
-			c.serialize(w)
-		}
-		io.WriteString(w, "</p>")
-	case atom.Strong:
-		io.WriteString(w, "<strong>")
-		for _, c := range cn.children {
-			c.serialize(w)
-		}
-		io.WriteString(w, "</strong>")
-	case atom.Em:
-		io.WriteString(w, "<em>")
-		for _, c := range cn.children {
-			c.serialize(w)
-		}
-		io.WriteString(w, "</em>")
-	case atom.S:
-		io.WriteString(w, "<s>")
-		for _, c := range cn.children {
-			c.serialize(w)
-		}
-		io.WriteString(w, "</s>")
 	case atom.A:
 		io.WriteString(w, `<a href="`)
 		io.WriteString(w, html.EscapeString(cn.href))
@@ -346,24 +317,20 @@ func (cn *cNode) serialize(w io.Writer) {
 			c.serialize(w)
 		}
 		io.WriteString(w, "</a>")
+	case atom.P:
+		serializeContainer(w, "p", cn.children)
+	case atom.Strong:
+		serializeContainer(w, "strong", cn.children)
+	case atom.Em:
+		serializeContainer(w, "em", cn.children)
+	case atom.S:
+		serializeContainer(w, "s", cn.children)
 	case atom.Ul:
-		io.WriteString(w, "<ul>")
-		for _, c := range cn.children {
-			c.serialize(w)
-		}
-		io.WriteString(w, "</ul>")
+		serializeContainer(w, "ul", cn.children)
 	case atom.Ol:
-		io.WriteString(w, "<ol>")
-		for _, c := range cn.children {
-			c.serialize(w)
-		}
-		io.WriteString(w, "</ol>")
+		serializeContainer(w, "ol", cn.children)
 	case atom.Li:
-		io.WriteString(w, "<li>")
-		for _, c := range cn.children {
-			c.serialize(w)
-		}
-		io.WriteString(w, "</li>")
+		serializeContainer(w, "li", cn.children)
 	default:
 		for _, c := range cn.children {
 			c.serialize(w)
