@@ -37,12 +37,23 @@ type PublicView struct {
 	Stale          bool
 }
 
+func storeToView(d store.PublicData) PublicView {
+	return PublicView{
+		Body:           d.Body,
+		ConfirmedCount: d.ConfirmedCount,
+		Goal:           d.Goal,
+		Open:           d.Open,
+		ResolvedLocale: d.ResolvedLocale,
+		Stale:          d.Stale,
+	}
+}
+
 func (s *PetitionService) GetPublicView() (PublicView, error) {
 	d, err := s.store.PublicData()
 	if err != nil {
 		return PublicView{}, err
 	}
-	return PublicView{Body: d.Body, ConfirmedCount: d.ConfirmedCount, Goal: d.Goal, Open: d.Open, ResolvedLocale: d.ResolvedLocale, Stale: d.Stale}, nil
+	return storeToView(d), nil
 }
 
 func (s *PetitionService) GetPublicViewByLocale(requestedLocale string, chain []string) (PublicView, error) {
@@ -50,7 +61,7 @@ func (s *PetitionService) GetPublicViewByLocale(requestedLocale string, chain []
 	if err != nil {
 		return PublicView{}, err
 	}
-	return PublicView{Body: d.Body, ConfirmedCount: d.ConfirmedCount, Goal: d.Goal, Open: d.Open, ResolvedLocale: d.ResolvedLocale, Stale: d.Stale}, nil
+	return storeToView(d), nil
 }
 
 // IsPetitionOpen returns whether new signatures can be submitted.

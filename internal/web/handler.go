@@ -364,7 +364,9 @@ type publicPageData struct {
 // assemblePublicPage builds the full public page data from a names page and CSRF token.
 // It fetches the public view (body/count/goal/open) resolved through the fallback chain,
 // the published names page, and pagination.
-func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.Loc, requestedLocale string, chain []string) (publicPageData, error) {
+func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.Loc, r *http.Request) (publicPageData, error) {
+	requestedLocale := i18n.FromContext(r.Context()).Code
+	chain := h.normalisedChain()
 	view, err := h.svc.GetPublicViewByLocale(requestedLocale, chain)
 	if err != nil {
 		return publicPageData{}, err
@@ -419,9 +421,7 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 	if p, err := strconv.Atoi(r.URL.Query().Get("names_page")); err == nil && p > 0 {
 		namesPage = p
 	}
-	requestedLocale := i18n.FromContext(r.Context()).Code
-	chain := h.normalisedChain()
-	data, err := h.assemblePublicPage(namesPage, csrfToken, h.loc(r), requestedLocale, chain)
+	data, err := h.assemblePublicPage(namesPage, csrfToken, h.loc(r), r)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -493,9 +493,7 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Full-page: assemble then overlay sign-error and submitted-input fields.
-		requestedLocale := i18n.FromContext(r.Context()).Code
-		chain := h.normalisedChain()
-		data, err := h.assemblePublicPage(1, csrfToken, loc, requestedLocale, chain)
+		data, err := h.assemblePublicPage(1, csrfToken, loc, r)
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
@@ -563,9 +561,7 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request, loc i1
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	requestedLocale := i18n.FromContext(r.Context()).Code
-	chain := h.normalisedChain()
-	data, err := h.assemblePublicPage(1, csrfToken, loc, requestedLocale, chain)
+	data, err := h.assemblePublicPage(1, csrfToken, loc, r)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

@@ -142,7 +142,7 @@ type Article struct {
 	PublishedImagePath string
 	LastPublishedAt    *time.Time
 
-// ResolvedLocale is the locale that won resolution in GetArticleBySlug.
+	// ResolvedLocale is the locale that won resolution in GetArticleBySlug.
 	// Empty for admin read paths.
 	ResolvedLocale string
 	Stale          bool

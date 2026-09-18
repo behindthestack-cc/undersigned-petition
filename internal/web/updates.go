@@ -73,7 +73,7 @@ type publicArticleData struct {
 	BypassActive    bool
 	ShowUpdatedDate bool
 	CanonicalPath   string
-HrefLangLocales []i18n.Locale
+	HrefLangLocales []i18n.Locale
 	CanonicalLocale string
 	XDefaultLocale  string
 	ResolvedLocale  string
@@ -411,7 +411,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-availCodes, err := h.articles.AvailableLocales(a.ID)
+	availCodes, err := h.articles.AvailableLocales(a.ID)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -449,7 +449,7 @@ availCodes, err := h.articles.AvailableLocales(a.ID)
 		MetaDescription: truncateStr(blocks.PlainText(a.Body), 160),
 		ShowUpdatedDate: a.ShowUpdatedDate(),
 		CanonicalPath:   "/news/" + slug,
-HrefLangLocales: hrefLangLocales,
+		HrefLangLocales: hrefLangLocales,
 		CanonicalLocale: canonicalLocale,
 		XDefaultLocale:  xDefaultLocale,
 		ResolvedLocale:  a.ResolvedLocale,

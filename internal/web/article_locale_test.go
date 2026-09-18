@@ -91,6 +91,7 @@ func setupMultilingualArticle(t *testing.T, app *testhelper.App, chain string, d
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
 	return slug
 }
+
 // setupStaleArticle creates a published article where the document in targetLocale
 // has a Translation sidecar whose SourceHash disagrees with the updated en source.
 // sourceDoc is the original en document used to compute the matching hash.

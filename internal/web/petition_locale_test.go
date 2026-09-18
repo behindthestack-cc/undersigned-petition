@@ -98,11 +98,11 @@ func TestPetitionLocale_CustomChainOutranksDefault(t *testing.T) {
 	if !strings.Contains(body, "Texte de la pétition en français.") {
 		t.Errorf("German locale with chain fr,en,de should fall back to French, got: %s", body)
 	}
-if !strings.Contains(body, "Diese Seite ist noch nicht in Ihrer Sprache verfügbar") {
-			t.Errorf("German locale falls back — should show German fallback notice, got: %s", body)
-		}
-		if !strings.Contains(body, "Français") {
-			t.Errorf("fallback notice should include endonym 'Français', got: %s", body)
+	if !strings.Contains(body, "Diese Seite ist noch nicht in Ihrer Sprache verfügbar") {
+		t.Errorf("German locale falls back — should show German fallback notice, got: %s", body)
+	}
+	if !strings.Contains(body, "Français") {
+		t.Errorf("fallback notice should include endonym 'Français', got: %s", body)
 	}
 }
 
