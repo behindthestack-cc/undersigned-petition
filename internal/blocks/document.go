@@ -109,6 +109,12 @@ func (d *Document) MarshalJSON() ([]byte, error) {
 		out["title"] = titleRaw
 	}
 
+	for i := range d.Blocks {
+		if d.Blocks[i].Type == BlockTypeRichText && d.Blocks[i].RichText != nil {
+			d.Blocks[i].RichText.HTML = CanonicalizeHTML(d.Blocks[i].RichText.HTML)
+		}
+	}
+
 	blocksRaw, err := marshalBlocks(d.Blocks)
 	if err != nil {
 		return nil, fmt.Errorf("marshal blocks: %w", err)
@@ -166,6 +172,12 @@ func (d *Document) UnmarshalJSON(data []byte) error {
 		}
 		d.Blocks = blocks
 		delete(raw, "blocks")
+	}
+
+	for i := range d.Blocks {
+		if d.Blocks[i].Type == BlockTypeRichText && d.Blocks[i].RichText != nil {
+			d.Blocks[i].RichText.HTML = CanonicalizeHTML(d.Blocks[i].RichText.HTML)
+		}
 	}
 
 	if transRaw, ok := raw["translation"]; ok {

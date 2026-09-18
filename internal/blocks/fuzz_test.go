@@ -89,6 +89,47 @@ func FuzzDocument(f *testing.F) {
 			}
 		}
 
+		// P3: canonicalization is a fixpoint.
+		// Canonicalizing twice equals canonicalizing once,
+		// and decode-encode-decode equals decode.
+		for i := range doc.Blocks {
+			if doc.Blocks[i].Type == BlockTypeRichText && doc.Blocks[i].RichText != nil {
+				html := doc.Blocks[i].RichText.HTML
+				once := CanonicalizeHTML(html)
+				twice := CanonicalizeHTML(once)
+				if once != twice {
+					t.Fatalf("P3: canonicalization not fixpoint: once=%q twice=%q", once, twice)
+				}
+			}
+		}
+
+		// P3 continued: decode-encode-decode equals decode
+		marshaled, err := json.Marshal(&doc)
+		if err != nil {
+			t.Fatalf("P3 marshal: %v", err)
+		}
+		var reDoc Document
+		if err := json.Unmarshal(marshaled, &reDoc); err != nil {
+			t.Fatalf("P3 unmarshal: %v", err)
+		}
+		reMarshaled, err := json.Marshal(&reDoc)
+		if err != nil {
+			t.Fatalf("P3 re-marshal: %v", err)
+		}
+		var reReDoc Document
+		if err := json.Unmarshal(reMarshaled, &reReDoc); err != nil {
+			t.Fatalf("P3 re-unmarshal: %v", err)
+		}
+		for i := range doc.Blocks {
+			if doc.Blocks[i].Type == BlockTypeRichText && doc.Blocks[i].RichText != nil {
+				firstHTML := doc.Blocks[i].RichText.HTML
+				secondHTML := reReDoc.Blocks[i].RichText.HTML
+				if firstHTML != secondHTML {
+					t.Fatalf("P3: decode-encode-decode != decode: block %d: %q vs %q", i, firstHTML, secondHTML)
+				}
+			}
+		}
+
 		out, err := json.Marshal(&doc)
 		if err != nil {
 			t.Fatalf("Marshal: %v", err)
@@ -105,7 +146,6 @@ func fuzzSeeds(f *testing.F) {
 	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"quote","text":"Quote","attribution":"Author"}]}`))
 
 	f.Add([]byte(`{"schema":1,"title":"","blocks":[]}`))
-
 	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<p>Petition body text.</p>"}]}`))
 
 	sidecar := TranslationSidecar{"$.title": {SourceHash: "abc", Provenance: "machine"}}
@@ -115,4 +155,33 @@ func fuzzSeeds(f *testing.F) {
 
 	f.Add([]byte(`{"schema":1,"unknown_key":"some_value","blocks":[]}`))
 	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"unknown_type","foo":"bar","nested":{"x":1}}]}`))
+
+	// XSS payload seeds: tab-, entity-, and newline-obfuscated javascript: URLs
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<a href=\"java\tscript:alert(1)\">x</a>"}]}`))
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<a href=\"javascript:alert(1)\">x</a>"}]}`))
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<a href=\"jav\nascript:alert(1)\">x</a>"}]}`))
+
+	// Nested-open <script> construction
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<div><script>alert(1)</script></div>"}]}`))
+
+	// Event handlers with unusual quoting
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<p onclick=&quot;alert(1)&quot;>text</p>"}]}`))
+
+	// Word-processor paste (inline rewrites + style attrs)
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<p class=\"MsoNormal\" style=\"margin:0in\">Hello <b>World</b></p>"}]}`))
+
+	// Nested <div> soup
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<div><div><p>text</p></div></div>"}]}`))
+
+	// Mis-nested tags
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<p><strong>bold<em>italic</strong></em></p>"}]}`))
+
+	// Non-breaking space runs
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"hello\u00a0\u00a0world"}]}`))
+
+	// Decomposed vs composed Unicode
+	f.Add([]byte("{\"schema\":1,\"blocks\":[{\"id\":\"a\",\"type\":\"rich_text\",\"html\":\"<p>caf\\u0065\\u0301</p>\"}]}"))
+
+	// Empty inline elements
+	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"rich_text","html":"<strong></strong>"}]}`))
 }
