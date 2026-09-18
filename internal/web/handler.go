@@ -348,6 +348,9 @@ type publicPageData struct {
 	HrefLangLocales []i18n.Locale
 	CanonicalLocale string
 	XDefaultLocale  string
+	ResolvedLocale  string
+	ResolvedEndonym string
+	Stale           bool
 	// Sign-form fragment fields
 	SignError               string
 	SubmittedName           string
@@ -359,9 +362,10 @@ type publicPageData struct {
 }
 
 // assemblePublicPage builds the full public page data from a names page and CSRF token.
-// It fetches the public view (body/count/goal/open), the published names page, and pagination.
-func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.Loc) (publicPageData, error) {
-	view, err := h.svc.GetPublicView()
+// It fetches the public view (body/count/goal/open) resolved through the fallback chain,
+// the published names page, and pagination.
+func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.Loc, requestedLocale string, chain []string) (publicPageData, error) {
+	view, err := h.svc.GetPublicViewByLocale(requestedLocale, chain)
 	if err != nil {
 		return publicPageData{}, err
 	}
@@ -371,6 +375,10 @@ func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.L
 		return publicPageData{}, err
 	}
 	namesPg := paginate(namesTotal, namesPage, namesPerPage)
+	var resolvedEndonym string
+	if loc, ok := i18n.Lookup(view.ResolvedLocale); ok {
+		resolvedEndonym = loc.Endonym
+	}
 	return publicPageData{
 		Loc:             loc,
 		ActiveNav:       "petition",
@@ -388,6 +396,9 @@ func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.L
 		MetaDescription: truncateStr(blocks.PlainText(view.Body), 160),
 		SiteURL:         h.siteURL,
 		CanonicalPath:   canonicalPathRoot,
+		ResolvedLocale:  view.ResolvedLocale,
+		ResolvedEndonym: resolvedEndonym,
+		Stale:           view.Stale,
 	}, nil
 }
 
@@ -408,7 +419,9 @@ func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
 	if p, err := strconv.Atoi(r.URL.Query().Get("names_page")); err == nil && p > 0 {
 		namesPage = p
 	}
-	data, err := h.assemblePublicPage(namesPage, csrfToken, h.loc(r))
+	requestedLocale := i18n.FromContext(r.Context()).Code
+	chain := h.normalisedChain()
+	data, err := h.assemblePublicPage(namesPage, csrfToken, h.loc(r), requestedLocale, chain)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -480,7 +493,9 @@ func (h *Handler) handleSign(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Full-page: assemble then overlay sign-error and submitted-input fields.
-		data, err := h.assemblePublicPage(1, csrfToken, loc)
+		requestedLocale := i18n.FromContext(r.Context()).Code
+		chain := h.normalisedChain()
+		data, err := h.assemblePublicPage(1, csrfToken, loc, requestedLocale, chain)
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
@@ -548,7 +563,9 @@ func (h *Handler) renderSubmitted(w http.ResponseWriter, r *http.Request, loc i1
 		return
 	}
 	csrfToken := h.ensureCSRFCookie(w, r)
-	data, err := h.assemblePublicPage(1, csrfToken, loc)
+	requestedLocale := i18n.FromContext(r.Context()).Code
+	chain := h.normalisedChain()
+	data, err := h.assemblePublicPage(1, csrfToken, loc, requestedLocale, chain)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
