@@ -130,6 +130,28 @@ func FuzzDocument(f *testing.F) {
 			}
 		}
 
+		// P5: tokenize-detokenize round-trip is identity on canonical markup.
+		// Run on reReDoc so HTML has been canonicalized by decode-encode-decode.
+		for i := range reReDoc.Blocks {
+			if reReDoc.Blocks[i].Type == BlockTypeRichText && reReDoc.Blocks[i].RichText != nil {
+				html := reReDoc.Blocks[i].RichText.HTML
+				tok, side := TokenizeSlot(html, true)
+				detok, err := DetokenizeSlot(tok, side, true)
+				if err != nil {
+					t.Fatalf("P5: DetokenizeSlot failed: %v", err)
+				}
+				if detok != html {
+					t.Fatalf("P5: tokenize-detokenize round-trip: got %q, want %q", detok, html)
+				}
+				// Source hash is deterministic for same input.
+				h1 := SourceHash(html, true)
+				h2 := SourceHash(html, true)
+				if h1 != h2 {
+					t.Fatalf("P5: SourceHash not deterministic: %q vs %q", h1, h2)
+				}
+			}
+		}
+
 		out, err := json.Marshal(&doc)
 		if err != nil {
 			t.Fatalf("Marshal: %v", err)
@@ -152,6 +174,15 @@ func fuzzSeeds(f *testing.F) {
 	doc2 := &Document{Title: strPtr("Title"), Translation: sidecar}
 	data2, _ := json.Marshal(doc2)
 	f.Add(data2)
+
+	doc3 := &Document{
+		Title: strPtr("Title"),
+		Translation: TranslationSidecar{
+			"$.title": {SourceHash: SourceHash("Title", false), Provenance: "machine"},
+		},
+	}
+	data3, _ := json.Marshal(doc3)
+	f.Add(data3)
 
 	f.Add([]byte(`{"schema":1,"unknown_key":"some_value","blocks":[]}`))
 	f.Add([]byte(`{"schema":1,"blocks":[{"id":"a","type":"unknown_type","foo":"bar","nested":{"x":1}}]}`))
