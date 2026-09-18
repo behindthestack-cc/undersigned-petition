@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"crypto/rand"
+	"database/sql"
 	"embed"
 	"encoding/hex"
 	"errors"
@@ -72,6 +73,7 @@ var allPageNames = []string{
 }
 
 type Handler struct {
+	db                *sql.DB
 	mux               *http.ServeMux
 	root              http.Handler
 	svc               *service.PetitionService
@@ -95,7 +97,7 @@ type Handler struct {
 	loginEmailLimiter *ratelimit.Limiter
 }
 
-func NewHandler(svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string, devMode bool) *Handler {
+func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.SigningService, confirmation *service.ConfirmationService, admin *service.AdminService, withdrawal *service.WithdrawalService, review *service.ReviewService, moderation *service.ModerationService, bypass *service.BypassService, articles *service.ArticleService, purge *service.PurgeService, _ []byte, clock domain.Clock, rlConfig RateLimitConfig, siteURL string, devMode bool) *Handler {
 	tmpls := make(map[string]*template.Template, len(allPageNames))
 	funcMap := template.FuncMap{
 		"dict":       dict,
@@ -122,6 +124,7 @@ func NewHandler(svc *service.PetitionService, signing *service.SigningService, c
 	}
 
 	h := &Handler{
+		db:                db,
 		mux:               http.NewServeMux(),
 		svc:               svc,
 		signing:           signing,
@@ -167,6 +170,12 @@ func NewHandler(svc *service.PetitionService, signing *service.SigningService, c
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// /healthz bypasses locale resolution entirely — no prefix, no redirect,
+	// no logging overhead. Monitors and Caddy upstream checks hit this path.
+	if r.URL.Path == "/healthz" {
+		h.handleHealthz(w, r)
+		return
+	}
 	h.root.ServeHTTP(w, r)
 }
 
@@ -374,6 +383,17 @@ func (h *Handler) assemblePublicPage(namesPage int, csrfToken string, loc i18n.L
 		SiteURL:         h.siteURL,
 		CanonicalPath:   canonicalPathRoot,
 	}, nil
+}
+
+func (h *Handler) handleHealthz(w http.ResponseWriter, r *http.Request) {
+	if err := h.db.Ping(); err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		w.Write([]byte("unavailable"))
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("ok"))
 }
 
 func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
