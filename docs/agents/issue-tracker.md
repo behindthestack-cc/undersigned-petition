@@ -49,3 +49,25 @@ must be sent typed — `gh api -F` (integer), never `-f` (string), which 422s.
 - **Read a ticket's blockers**: `gh api repos/{owner}/{repo}/issues/{n}/dependencies/blocked_by --jq '.[].number'`
 - **The frontier**: open children with every blocker closed and no assignee. A session **claims** a ticket
   by assigning it to the driving dev *before* any work: `gh issue edit {n} --add-assignee @me`.
+
+### Conversion tracking (`/mark-converted`)
+
+A closed decision ticket says *decided*, never *built*. The edge from a decision to the spec that
+consumed it is carried by two labels, applied to the decision ticket:
+
+- `wayfinder:converted` — a spec carries all of this decision.
+- `wayfinder:converted-partial` — a spec took a slice; a remainder is still owed.
+
+A decision with neither label is awaiting a spec.
+
+- **Label a converted decision**: `gh issue edit {n} --add-label "wayfinder:converted"`, swapping
+  `--remove-label "wayfinder:converted-partial"` in when a later spec finishes a partial.
+- **Audit the map** — closed children carrying neither label:
+  ```
+  gh api repos/{owner}/{repo}/issues/{map}/sub_issues \
+    --jq '.[] | select(.state=="closed")
+          | select([.labels[].name] | (index("wayfinder:converted") // index("wayfinder:converted-partial")) | not)
+          | "\(.number)\t\(.title)"'
+  ```
+- **The map's ledger**: a `## Handed off` section below **Decisions so far**, one line per spec,
+  naming the decisions it consumed and, for a partial, the slice taken.
