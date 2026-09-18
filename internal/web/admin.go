@@ -51,6 +51,14 @@ type adminDashboardData struct {
 	BypassActive     bool
 	ActiveAdminNav   string
 	FailedEmailCount int
+	VerifyResult     *verifyReadout
+}
+
+type verifyReadout struct {
+	Cached int
+	Actual int
+	Delta  int
+	Synced bool
 }
 
 func (h *Handler) registerAdminRoutes() {
@@ -148,9 +156,20 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	loc := h.adminLoc(r)
 	csrfToken := h.ensureCSRFCookie(w, r)
 
-	failedCount := 0
+failedCount := 0
 	if c, err := h.svc.FailedEmailJobsCount(); err == nil {
 		failedCount = c
+	}
+
+	var vr *verifyReadout
+	if results, err := h.svc.VerifyConfirmedCount(); err == nil && len(results) > 0 {
+		result := results[0]
+		vr = &verifyReadout{
+			Cached: result.Cached,
+			Actual: result.Actual,
+			Delta:  result.Delta,
+			Synced: result.Delta == 0,
+		}
 	}
 
 	h.renderTemplate(w, "admin_dashboard.html", adminDashboardData{
@@ -160,6 +179,7 @@ func (h *Handler) adminDashboard(w http.ResponseWriter, r *http.Request) {
 		BypassActive:     h.bypassActive(),
 		ActiveAdminNav:   "",
 		FailedEmailCount: failedCount,
+		VerifyResult:     vr,
 	})
 }
 

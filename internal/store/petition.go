@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 )
@@ -86,7 +87,86 @@ func (s *PetitionStore) SetPetitionGoal(goal *int64, actor string, now time.Time
 	})
 }
 
-// SetPetitionOpen sets the open flag and writes an audit entry.
+// ConfirmedCountResult holds the cached vs actual count for one petition.
+type ConfirmedCountResult struct {
+	PetitionID int64 `json:"petition_id"`
+	Cached     int   `json:"cached"`
+	Actual     int   `json:"actual"`
+	Delta      int   `json:"delta"` // Actual − Cached (positive = undercount, negative = overcount)
+}
+
+// VerifyConfirmedCount computes the true COUNT(*) per petition and compares it
+// against the cached confirmed_count column. Safe to run against a live database.
+func (s *PetitionStore) VerifyConfirmedCount() ([]ConfirmedCountResult, error) {
+	const q = `
+		SELECT p.id, p.confirmed_count,
+		       COALESCE((
+		           SELECT COUNT(*) FROM signatures
+		           WHERE petition_id = p.id
+		             AND status = 'confirmed'
+		             AND rejected_at IS NULL
+		             AND email IS NOT NULL
+		       ), 0) AS actual_count
+		FROM petitions p
+		ORDER BY p.id
+	`
+	rows, err := s.db.Query(q)
+	if err != nil {
+		return nil, fmt.Errorf("verify confirmed count: %w", err)
+	}
+	defer rows.Close()
+
+	var results []ConfirmedCountResult
+	for rows.Next() {
+		var r ConfirmedCountResult
+		if err := rows.Scan(&r.PetitionID, &r.Cached, &r.Actual); err != nil {
+			return nil, fmt.Errorf("verify: scan: %w", err)
+		}
+		r.Delta = r.Actual - r.Cached
+		results = append(results, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("verify: rows: %w", err)
+	}
+	return results, nil
+}
+
+// RepairConfirmedCount writes the true count back for any petition where the
+// cached confirmed_count disagrees with the actual COUNT(*). Each repair is
+// audit-logged with action "confirmed_count_repair" and detail JSON carrying
+// petition_id, before, and after. No-op when the count is already correct.
+func (s *PetitionStore) RepairConfirmedCount(actor string, now time.Time) error {
+	results, err := s.VerifyConfirmedCount()
+	if err != nil {
+		return err
+	}
+
+	for _, r := range results {
+		if r.Delta == 0 {
+			continue
+		}
+		if err := s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+			if _, err := tx.Exec(`UPDATE petitions SET confirmed_count = ? WHERE id = ?`, r.Actual, r.PetitionID); err != nil {
+				return AuditEntry{}, fmt.Errorf("repair confirmed count: %w", err)
+			}
+			detail, _ := json.Marshal(map[string]any{
+				"petition_id": r.PetitionID,
+				"before":      r.Cached,
+				"after":       r.Actual,
+			})
+			return AuditEntry{
+				Timestamp: now,
+				Actor:     actor,
+				Action:    "confirmed_count_repair",
+				Detail:    string(detail),
+			}, nil
+		}); err != nil {
+			return fmt.Errorf("repair petition %d: %w", r.PetitionID, err)
+		}
+	}
+	return nil
+}
+
 func (s *PetitionStore) SetPetitionOpen(open bool, actor string, now time.Time) error {
 	openVal := 0
 	if open {

@@ -3,8 +3,9 @@
 *.db-shm
 *.db-wal
 
-# Built binary
+# Built binaries
 /petition
+/reconcile
 
 # Uploaded files
 /uploads/

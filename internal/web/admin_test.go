@@ -281,3 +281,72 @@ func getCSRFTokenWithCookies(t *testing.T, app *testhelper.App, existing []*http
 	t.Fatal("no csrf_token cookie found")
 	return "", nil
 }
+
+func TestAdmin_dashboardShowsConfirmedCountReadout(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+
+	// Insert a confirmed signature so count is 1
+	var petitionID, versionID int64
+	app.DB.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID)
+	app.DB.QueryRow(`SELECT id FROM petition_versions WHERE petition_id = ? ORDER BY id LIMIT 1`, petitionID).Scan(&versionID)
+
+	now := app.Clock.Now()
+	app.DB.Exec(`INSERT INTO signatures (petition_id, petition_version_id, name, email, status, verification_method, created_at)
+		VALUES (?, ?, 'Test', 'test@example.com', 'confirmed', 'email', ?)`,
+		petitionID, versionID, now)
+	app.DB.Exec(`UPDATE petitions SET confirmed_count = confirmed_count + 1 WHERE id = ?`, petitionID)
+
+	sessionCookies := adminLogin(t, app)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/admin/", nil)
+	for _, c := range sessionCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("dashboard: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "Confirmed Count") {
+		t.Errorf("dashboard should contain Confirmed Count section:\n%s", body)
+	}
+	if !strings.Contains(body, "✓") {
+		t.Errorf("dashboard should show synced indicator:\n%s", body)
+	}
+}
+
+func TestAdmin_dashboardShowsDriftedWhenCorrupted(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+
+	// Insert a confirmed signature
+	var petitionID, versionID int64
+	app.DB.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID)
+	app.DB.QueryRow(`SELECT id FROM petition_versions WHERE petition_id = ? ORDER BY id LIMIT 1`, petitionID).Scan(&versionID)
+
+	now := app.Clock.Now()
+	app.DB.Exec(`INSERT INTO signatures (petition_id, petition_version_id, name, email, status, verification_method, created_at)
+		VALUES (?, ?, 'Test', 'test@example.com', 'confirmed', 'email', ?)`,
+		petitionID, versionID, now)
+	// But don't update confirmed_count — it stays 0 while actual is 1
+
+	sessionCookies := adminLogin(t, app)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/admin/", nil)
+	for _, c := range sessionCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("dashboard: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "✗") {
+		t.Errorf("dashboard should show drifted indicator when count is wrong:\n%s", body)
+	}
+}

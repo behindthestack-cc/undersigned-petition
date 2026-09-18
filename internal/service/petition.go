@@ -14,6 +14,7 @@ type petitionStore interface {
 	SetPetitionGoal(goal *int64, actor string, now time.Time) error
 	SetPetitionOpen(open bool, actor string, now time.Time) error
 	FailedEmailJobsCount() (int, error)
+	VerifyConfirmedCount() ([]store.ConfirmedCountResult, error)
 }
 
 type PetitionService struct {
@@ -79,4 +80,9 @@ func (s *PetitionService) OpenPetition(actor string) error {
 // FailedEmailJobsCount returns the number of dead-lettered email jobs.
 func (s *PetitionService) FailedEmailJobsCount() (int, error) {
 	return s.store.FailedEmailJobsCount()
+}
+
+// VerifyConfirmedCount returns the cached vs actual confirmed count per petition.
+func (s *PetitionService) VerifyConfirmedCount() ([]store.ConfirmedCountResult, error) {
+	return s.store.VerifyConfirmedCount()
 }
