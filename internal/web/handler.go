@@ -345,6 +345,9 @@ type publicPageData struct {
 	SiteURL         string
 	BypassActive    bool
 	CanonicalPath   string
+	HrefLangLocales []i18n.Locale
+	CanonicalLocale string
+	XDefaultLocale  string
 	// Sign-form fragment fields
 	SignError               string
 	SubmittedName           string
@@ -606,15 +609,18 @@ func truncateStr(s string, max int) string {
 
 type confirmPageData struct {
 	i18n.Loc
-	AdminEmail    string
-	AdminPage     bool
-	ActiveNav     string
-	Outcome       string // "success", "already_confirmed", "expired", "resent", "invalid"
-	Token         string // original token (for resend form)
-	CSRFToken     string
-	BypassActive  bool
-	SiteURL       string
-	CanonicalPath string
+	AdminEmail      string
+	AdminPage       bool
+	ActiveNav       string
+	Outcome         string // "success", "already_confirmed", "expired", "resent", "invalid"
+	Token           string // original token (for resend form)
+	CSRFToken       string
+	BypassActive    bool
+	SiteURL         string
+	CanonicalPath   string
+	HrefLangLocales []i18n.Locale
+	CanonicalLocale string
+	XDefaultLocale  string
 }
 
 func (h *Handler) handleConfirm(w http.ResponseWriter, r *http.Request) {

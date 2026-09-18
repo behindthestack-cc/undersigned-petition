@@ -179,3 +179,178 @@ func TestArticleLocale_adminStillReadsLocaleBeingEdited(t *testing.T) {
 		t.Errorf("admin edit page should show the article being edited (locale=en), got: %s", body)
 	}
 }
+
+// TestArticleLocale_hreflangNarrowing_enOnly verifies that an article with
+// only a published English row advertises hreflang only for English.
+func TestArticleLocale_hreflangNarrowing_enOnly(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	// Article with only English published (no translations)
+	slug := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"Only English", "<p>English only</p>"},
+	})
+
+	rr := adminGetPage(t, app, "/en/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /en/news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+
+	// Should have hreflang="en"
+	if !strings.Contains(body, `hreflang="en"`) {
+		t.Errorf("article page should have hreflang=en, got: %s", body)
+	}
+	// Should NOT have hreflang for locales without published rows
+	if strings.Contains(body, `hreflang="de"`) {
+		t.Errorf("article page should NOT have hreflang=de (no German published row), got: %s", body)
+	}
+	if strings.Contains(body, `hreflang="fr"`) {
+		t.Errorf("article page should NOT have hreflang=fr (no French published row), got: %s", body)
+	}
+}
+
+// TestArticleLocale_hreflangNarrowing_enAndDe verifies that an article with
+// English and German published rows advertises hreflang only for those two.
+func TestArticleLocale_hreflangNarrowing_enAndDe(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	slug := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"English Article", "<p>English content</p>"},
+		"de": {"German Article", "<p>German content</p>"},
+	})
+
+	rr := adminGetPage(t, app, "/en/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /en/news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+
+	if !strings.Contains(body, `hreflang="en"`) {
+		t.Errorf("article page should have hreflang=en, got: %s", body)
+	}
+	if !strings.Contains(body, `hreflang="de"`) {
+		t.Errorf("article page should have hreflang=de, got: %s", body)
+	}
+	if strings.Contains(body, `hreflang="fr"`) {
+		t.Errorf("article page should NOT have hreflang=fr (no French published row), got: %s", body)
+	}
+}
+
+// TestArticleLocale_selfCanonical verifies that an article resolving in the
+// requested locale is self-canonical (no fallback).
+func TestArticleLocale_selfCanonical(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	slug := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"English Article", "<p>English content</p>"},
+	})
+
+	rr := adminGetPage(t, app, "/en/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /en/news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+
+	want := `href="/en/news/` + slug + `"`
+	if !strings.Contains(body, want) {
+		t.Errorf("English article page should have self-canonical %q, got: %s", want, body)
+	}
+}
+
+// TestArticleLocale_fallenBackCanonical verifies that a fallen-back Article
+// URL canonicalises to the resolved locale's URL.
+func TestArticleLocale_fallenBackCanonical(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	// Article with only English published — German request will fall back to English
+	slug := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"English Article", "<p>English content</p>"},
+	})
+
+	// Request with German locale
+	rr := adminGetPage(t, app, "/de/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /de/news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+
+	// Canonical should point at the resolved locale (/en/), not the requested locale (/de/)
+	if !strings.Contains(body, `rel="canonical" href="/en/news/`+slug+`"`) {
+		t.Errorf("fallen-back page should canonicalise to /en/, got: %s", body)
+	}
+	if strings.Contains(body, `rel="canonical" href="/de/news/`) {
+		t.Errorf("fallen-back page should NOT have canonical pointing at /de/, got: %s", body)
+	}
+}
+
+// TestArticleLocale_xDefaultDefaultHasRow verifies that x-default points to the
+// Default Locale (en) when that locale has a published row.
+func TestArticleLocale_xDefaultDefaultHasRow(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	slug := setupMultilingualArticle(t, app, "", map[string]struct{ Title, Body string }{
+		"en": {"English Article", "<p>English content</p>"},
+	})
+
+	rr := adminGetPage(t, app, "/en/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /en/news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+
+	if !strings.Contains(body, `hreflang="x-default" href="/en/news/`+slug+`"`) {
+		t.Errorf("x-default should point at English URL (default locale has published row), got: %s", body)
+	}
+}
+
+// TestArticleLocale_xDefaultFallsBack verifies that x-default falls to the
+// first chain locale when the Default Locale has no published row.
+func TestArticleLocale_xDefaultFallsBack(t *testing.T) {
+	app := testhelper.NewApp(t)
+
+	// Create article with English first, then replace published docs with de+fr
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Test Article"},
+		"body":       {"<p>Content</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Test Article'`).Scan(&id) //nolint:errcheck
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, fmt.Sprintf("/admin/articles/%d/publish", id), url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Test Article"},
+		"body":       {"<p>Content</p>"},
+	}, allCookies)
+
+	// Replace published docs: delete English, insert German and French
+	app.DB.Exec(`DELETE FROM content_documents WHERE entity_type='article' AND entity_id=? AND stage='published' AND locale='en'`, id) //nolint:errcheck
+	for _, loc := range []string{"de", "fr"} {
+		d := blocks.ArticleBodyToDocument("Title "+loc, "<p>"+loc+" content</p>")
+		docJSON, _ := json.Marshal(d)
+		app.DB.Exec(`INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at) VALUES (?, ?, 'published', ?, ?, 1, ?)`,
+			"article", id, loc, string(docJSON), app.Clock.Now()) //nolint:errcheck
+	}
+
+	app.DB.Exec(`INSERT INTO settings (key, value) VALUES ('fallback_chain', 'en,de,fr') ON CONFLICT(key) DO UPDATE SET value = excluded.value`, "en,de,fr") //nolint:errcheck
+
+	var slug string
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+
+	rr := adminGetPage(t, app, "/de/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /de/news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+
+	// Default locale is en but has no published row; chain is en,de,fr.
+	// First chain locale with a row is de, so x-default should point to /de/.
+	if !strings.Contains(body, `hreflang="x-default" href="/de/news/`+slug+`"`) {
+		t.Errorf("x-default should fall to first chain locale with published row (de), got: %s", body)
+	}
+}

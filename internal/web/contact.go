@@ -8,12 +8,15 @@ import (
 
 type contactPageData struct {
 	i18n.Loc
-	AdminEmail    string
-	AdminPage     bool
-	ActiveNav     string
-	SiteURL       string
-	BypassActive  bool
-	CanonicalPath string
+	AdminEmail      string
+	AdminPage       bool
+	ActiveNav       string
+	SiteURL         string
+	BypassActive    bool
+	CanonicalPath   string
+	HrefLangLocales []i18n.Locale
+	CanonicalLocale string
+	XDefaultLocale  string
 }
 
 func (h *Handler) handleContact(w http.ResponseWriter, r *http.Request) {

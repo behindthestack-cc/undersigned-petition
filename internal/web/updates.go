@@ -44,18 +44,21 @@ type newsArticleView struct {
 
 type publicNewsData struct {
 	i18n.Loc
-	AdminEmail    string
-	AdminPage     bool
-	ActiveNav     string
-	Articles      []newsArticleView
-	Total         int
-	Page          int
-	PrevPage      int
-	NextPage      int
-	TotalPages    int
-	SiteURL       string
-	BypassActive  bool
-	CanonicalPath string
+	AdminEmail      string
+	AdminPage       bool
+	ActiveNav       string
+	Articles        []newsArticleView
+	Total           int
+	Page            int
+	PrevPage        int
+	NextPage        int
+	TotalPages      int
+	SiteURL         string
+	BypassActive    bool
+	CanonicalPath   string
+	HrefLangLocales []i18n.Locale
+	CanonicalLocale string
+	XDefaultLocale  string
 }
 
 type publicArticleData struct {
@@ -70,6 +73,9 @@ type publicArticleData struct {
 	BypassActive    bool
 	ShowUpdatedDate bool
 	CanonicalPath   string
+	HrefLangLocales []i18n.Locale
+	CanonicalLocale string
+	XDefaultLocale  string
 }
 
 func (h *Handler) registerArticleRoutes() {
@@ -402,6 +408,47 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+
+	availCodes, err := h.articles.AvailableLocales(a.ID)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	var hrefLangLocales []i18n.Locale
+	for _, code := range availCodes {
+		if l, ok := i18n.Lookup(code); ok {
+			hrefLangLocales = append(hrefLangLocales, l)
+		}
+	}
+
+	canonicalLocale := requestedLocale
+	if a.ResolvedLocale != "" && a.ResolvedLocale != requestedLocale {
+		canonicalLocale = a.ResolvedLocale
+	}
+
+	xDefaultLocale := i18n.DefaultLocale().Code
+	hasDefault := false
+	for _, code := range availCodes {
+		if code == xDefaultLocale {
+			hasDefault = true
+			break
+		}
+	}
+	if !hasDefault {
+		for _, c := range chain {
+			for _, code := range availCodes {
+				if code == c {
+					xDefaultLocale = c
+					break
+				}
+			}
+			if xDefaultLocale != i18n.DefaultLocale().Code {
+				break
+			}
+		}
+	}
+
 	h.renderBoostedOrFull(w, r, "public_article.html", publicArticleData{
 		Loc:             h.loc(r),
 		ActiveNav:       "news",
@@ -411,6 +458,9 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		MetaDescription: truncateStr(blocks.PlainText(a.Body), 160),
 		ShowUpdatedDate: a.ShowUpdatedDate(),
 		CanonicalPath:   "/news/" + slug,
+		HrefLangLocales: hrefLangLocales,
+		CanonicalLocale: canonicalLocale,
+		XDefaultLocale:  xDefaultLocale,
 	})
 }
 

@@ -222,10 +222,10 @@ func TestArticleResolution_orderingComprehensive(t *testing.T) {
 	insertArticleDirectly(s, "all-three", "en", []string{"en", "de", "fr"}, now)
 
 	tests := []struct {
-		name            string
-		requested       string
-		chain           []string
-		want            string
+		name      string
+		requested string
+		chain     []string
+		want      string
 	}{
 		{"requested_first_in_chain", "de", []string{"de", "en", "fr"}, "de"},
 		{"requested_last_in_chain", "de", []string{"en", "fr", "de"}, "de"},

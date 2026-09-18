@@ -9,15 +9,18 @@ import (
 
 type withdrawPageData struct {
 	i18n.Loc
-	AdminEmail    string
-	AdminPage     bool
-	ActiveNav     string
-	Outcome       string // "confirm", "success", "already", "invalid"
-	Token         string
-	CSRFToken     string
-	BypassActive  bool
-	SiteURL       string
-	CanonicalPath string
+	AdminEmail      string
+	AdminPage       bool
+	ActiveNav       string
+	Outcome         string // "confirm", "success", "already", "invalid"
+	Token           string
+	CSRFToken       string
+	BypassActive    bool
+	SiteURL         string
+	CanonicalPath   string
+	HrefLangLocales []i18n.Locale
+	CanonicalLocale string
+	XDefaultLocale  string
 }
 
 func (h *Handler) registerWithdrawRoutes() {

@@ -53,22 +53,41 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	routes := make([]pageRoute, len(sitemapPageRoutes), len(sitemapPageRoutes)+len(articles))
-	copy(routes, sitemapPageRoutes)
-	for _, a := range articles {
-		if a.Slug != "" {
-			routes = append(routes, pageRoute{"/news/" + a.Slug, "monthly", "0.6"})
-		}
-	}
-
 	var urls []sitemapLoc
-	for _, rt := range routes {
-		links := buildAlternateLinks(h.siteURL, rt.Path)
+
+	// Static pages — unchanged, all locales
+	for _, rt := range sitemapPageRoutes {
+		links := buildAlternateLinks(h.siteURL, rt.Path, nil)
 		for _, loc := range i18n.Registry {
 			urls = append(urls, sitemapLoc{
 				Loc:        h.siteURL + "/" + loc.Code + rt.Path,
 				ChangeFreq: rt.ChangeFreq,
 				Priority:   rt.Priority,
+				Links:      links,
+			})
+		}
+	}
+
+	// Article pages — narrowed by available locales
+	for _, a := range articles {
+		if a.Slug == "" {
+			continue
+		}
+		availCodes, err := h.articles.AvailableLocales(a.ID)
+		if err != nil || len(availCodes) == 0 {
+			continue
+		}
+		path := "/news/" + a.Slug
+		links := buildAlternateLinks(h.siteURL, path, availCodes)
+		for _, code := range availCodes {
+			loc, ok := i18n.Lookup(code)
+			if !ok {
+				continue
+			}
+			urls = append(urls, sitemapLoc{
+				Loc:        h.siteURL + "/" + loc.Code + path,
+				ChangeFreq: "monthly",
+				Priority:   "0.6",
 				Links:      links,
 			})
 		}
@@ -87,31 +106,57 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	enc.Encode(urlset) //nolint:errcheck
 }
 
-func buildAlternateLinks(siteURL, path string) []sitemapLink {
+func buildAlternateLinks(siteURL, path string, availCodes []string) []sitemapLink {
+	var codes []string
+	if len(availCodes) > 0 {
+		codes = availCodes
+	} else {
+		for _, l := range i18n.Registry {
+			codes = append(codes, l.Code)
+		}
+	}
+
 	var links []sitemapLink
-	for _, alt := range i18n.Registry {
+	for _, code := range codes {
 		links = append(links, sitemapLink{
 			Rel:      "alternate",
-			HrefLang: alt.Code,
-			Href:     siteURL + "/" + alt.Code + path,
+			HrefLang: code,
+			Href:     siteURL + "/" + code + path,
 		})
+	}
+
+	xDefaultCode := i18n.DefaultLocale().Code
+	if len(availCodes) > 0 {
+		found := false
+		for _, code := range availCodes {
+			if code == xDefaultCode {
+				found = true
+				break
+			}
+		}
+		if !found {
+			xDefaultCode = availCodes[0]
+		}
 	}
 	links = append(links, sitemapLink{
 		Rel:      "alternate",
 		HrefLang: "x-default",
-		Href:     siteURL + "/" + i18n.DefaultLocale().Code + path,
+		Href:     siteURL + "/" + xDefaultCode + path,
 	})
 	return links
 }
 
 type privacyPageData struct {
 	i18n.Loc
-	AdminEmail    string
-	AdminPage     bool
-	ActiveNav     string
-	BypassActive  bool
-	SiteURL       string
-	CanonicalPath string
+	AdminEmail      string
+	AdminPage       bool
+	ActiveNav       string
+	BypassActive    bool
+	SiteURL         string
+	CanonicalPath   string
+	HrefLangLocales []i18n.Locale
+	CanonicalLocale string
+	XDefaultLocale  string
 }
 
 func (h *Handler) handlePrivacy(w http.ResponseWriter, r *http.Request) {

@@ -148,7 +148,7 @@ func TestSEO_sitemapContainsPetitionAndNews(t *testing.T) {
 	}
 	body := rr.Body.String()
 
-	// Every public page appears under all three locale prefixes.
+	// Static pages (/, /news, /privacy, /contact) appear under all three locale prefixes.
 	for _, prefix := range []string{"/en/", "/de/", "/fr/"} {
 		if !strings.Contains(body, prefix) {
 			t.Errorf("sitemap missing locale prefix %q\ngot: %s", prefix, body)
@@ -156,9 +156,18 @@ func TestSEO_sitemapContainsPetitionAndNews(t *testing.T) {
 		if !strings.Contains(body, prefix+"news") {
 			t.Errorf("sitemap missing %snews\ngot: %s", prefix, body)
 		}
-		if !strings.Contains(body, prefix+"news/"+slug) {
-			t.Errorf("sitemap missing %snews/%s\ngot: %s", prefix, slug, body)
-		}
+	}
+
+	// Article pages narrow to locales with published rows. With only English published,
+	// the article appears only under /en/.
+	if !strings.Contains(body, "/en/news/"+slug) {
+		t.Errorf("sitemap missing /en/news/%s\ngot: %s", slug, body)
+	}
+	if strings.Contains(body, "/de/news/"+slug) {
+		t.Errorf("sitemap should NOT contain /de/news/%s (only English published)\ngot: %s", slug, body)
+	}
+	if strings.Contains(body, "/fr/news/"+slug) {
+		t.Errorf("sitemap should NOT contain /fr/news/%s (only English published)\ngot: %s", slug, body)
 	}
 
 	// xhtml namespace declared on root element.
@@ -166,12 +175,9 @@ func TestSEO_sitemapContainsPetitionAndNews(t *testing.T) {
 		t.Errorf("sitemap missing xhtml namespace declaration\ngot: %s", body)
 	}
 
-	// Each url element carries xhtml:link alternates for sibling locales.
-	for _, code := range []string{"en", "de", "fr"} {
-		want := `rel="alternate" hreflang="` + code + `"`
-		if !strings.Contains(body, want) {
-			t.Errorf("sitemap missing alternate link for hreflang=%q\ngot: %s", code, body)
-		}
+	// Static page alternate links carry all three locales
+	if !strings.Contains(body, `hreflang="en"`) || !strings.Contains(body, `hreflang="de"`) || !strings.Contains(body, `hreflang="fr"`) {
+		t.Errorf("sitemap should have alternate links for all three locales on static pages\ngot: %s", body)
 	}
 
 	// x-default hreflang points to English.

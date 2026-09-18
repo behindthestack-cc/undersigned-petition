@@ -20,6 +20,7 @@ type articleStore interface {
 	ListAllArticles() ([]store.Article, error)
 	SlugExists(slug string, excludeID int64) (bool, error)
 	UpdateImagePath(id int64, imagePath string) error
+	AvailableLocales(entityType string, entityID int64, stage string) ([]string, error)
 }
 
 // ArticleService manages the Article lifecycle.
@@ -96,6 +97,12 @@ func (s *ArticleService) SetImagePath(id int64, imagePath string) error {
 // or has no unpublished changes.
 func (s *ArticleService) Discard(id int64, actor string) error {
 	return s.store.DiscardArticleChanges(id, actor, s.clock.Now())
+}
+
+// AvailableLocales returns the locale codes that have a published content_document
+// for the given article ID.
+func (s *ArticleService) AvailableLocales(articleID int64) ([]string, error) {
+	return s.store.AvailableLocales("article", articleID, "published")
 }
 
 // makeSlug converts a title to a URL-safe slug.

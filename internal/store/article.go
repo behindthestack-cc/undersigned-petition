@@ -127,20 +127,24 @@ func (s *PetitionStore) resolveArticleDocument(id int64, slug string, requestedL
 // are snapshots promoted on Publish. Public queries return the Published Copy.
 // Title and Body are decoded from content_documents at read time.
 type Article struct {
-	ID          int64
-	Title       string
-	Slug        string
-	Body        string
-	ImagePath   string
-	Status      string
-	CreatedAt   time.Time
-	PublishedAt *time.Time
+	ID           int64
+	Title        string
+	Slug         string
+	Body         string
+	ImagePath    string
+	Status       string
+	CreatedAt    time.Time
+	PublishedAt  *time.Time
 	SourceLocale string
 
 	PublishedTitle     string
 	PublishedBody      string
 	PublishedImagePath string
 	LastPublishedAt    *time.Time
+
+	// ResolvedLocale is the locale that won resolution in GetArticleBySlug.
+	// Empty for admin read paths.
+	ResolvedLocale string
 }
 
 func (a *Article) HasUnpublishedChanges() bool {
@@ -383,6 +387,7 @@ func (s *PetitionStore) GetArticleBySlug(slug string, requestedLocale string, ch
 	a.Title, a.Body = decodeArticleDocument(string(docJSON))
 	a.PublishedTitle = a.Title
 	a.PublishedBody = a.Body
+	a.ResolvedLocale = rd.Locale
 
 	return &a, nil
 }
@@ -574,6 +579,28 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_changes_discarded", TargetID: &id}, nil
 	})
+}
+
+// AvailableLocales returns the distinct locale codes that have a content_document
+// row for the given entity type, entity ID, and stage.
+func (s *PetitionStore) AvailableLocales(entityType string, entityID int64, stage string) ([]string, error) {
+	rows, err := s.db.Query(
+		`SELECT DISTINCT locale FROM content_documents WHERE entity_type = ? AND entity_id = ? AND stage = ?`,
+		entityType, entityID, stage,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("available locales: %w", err)
+	}
+	defer rows.Close()
+	var locales []string
+	for rows.Next() {
+		var loc string
+		if err := rows.Scan(&loc); err != nil {
+			return nil, fmt.Errorf("scan available locale: %w", err)
+		}
+		locales = append(locales, loc)
+	}
+	return locales, rows.Err()
 }
 
 var ErrArticleNotFound = fmt.Errorf("article not found")
