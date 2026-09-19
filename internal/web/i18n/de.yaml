@@ -266,6 +266,8 @@ admin.article_edit.discard_confirm: "Nicht veröffentlichte Änderungen verwerfe
 admin.article_edit.image_keep: "Aktuelles Bild behalten"
 admin.article_edit.image_label: "Beitragsbild:"
 admin.article_edit.upload_image: "Bild hochladen"
+admin.article_edit.article_settings: "Artikel-Einstellungen"
+admin.article_edit.image_description: "Dieses Bild erscheint in der News-Übersicht und in Social-Sharing-Karten."
 admin.article_edit.js_required: "Der Flow-Editor benötigt JavaScript. Bitte aktivieren Sie JavaScript oder verwenden Sie einen modernen Browser."
 admin.article_edit.schema_unsupported_heading: "Schreibgeschützt: neuere Schema-Version"
 admin.article_edit.schema_unsupported_body: "Dieses Dokument wurde von einer neueren Version der Website erstellt. Bearbeiten und Speichern sind deaktiviert, um Datenverlust zu vermeiden. Die öffentliche Seite zeigt weiterhin an, was dargestellt werden kann."

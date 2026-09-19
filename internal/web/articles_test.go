@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -769,7 +770,7 @@ func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
 	}
 
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	imgContent := []byte("fake-png-bytes")
+	imgContent := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
 	body, contentType, _ := multipartFileUpload("image", "photo.png", imgContent, url.Values{
 		"csrf_token": {csrfToken},
 		"title":      {"Image Upload Test"},
@@ -800,7 +801,7 @@ func TestArticles_createWithImage(t *testing.T) {
 	cookies := adminLogin(t, app)
 
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	imgContent := []byte("fake-jpeg-bytes")
+	imgContent := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46}
 
 	body, contentType, _ := multipartFileUpload("image", "photo.jpg", imgContent, url.Values{
 		"csrf_token": {csrfToken},
@@ -831,8 +832,11 @@ func TestArticles_createWithImage(t *testing.T) {
 	if storedBody != "<p>This has a featured image</p>" {
 		t.Errorf("stored body = %q, want %q", storedBody, "<p>This has a featured image</p>")
 	}
-	if imagePath != fmt.Sprintf("/uploads/%d.jpg", id) {
-		t.Errorf("image_path = %q, want %q", imagePath, fmt.Sprintf("/uploads/%d.jpg", id))
+
+	// Content-addressed path
+	wantPath := "/uploads/" + sha256Hex(imgContent) + ".jpg"
+	if imagePath != wantPath {
+		t.Errorf("image_path = %q, want %q", imagePath, wantPath)
 	}
 
 	// Verify the uploaded file is served
@@ -1576,5 +1580,293 @@ func TestArticles_staging_discardOnDraftFails(t *testing.T) {
 	}, allCookies)
 	if rr.Code != http.StatusInternalServerError {
 		t.Errorf("discard on draft: status = %d, want 500\nbody: %s", rr.Code, rr.Body.String())
+	}
+}
+
+// TestArticles_imageUpload_contentAddressed asserts that uploading the same
+// bytes to the hero endpoint returns the same content-addressed path (idempotent).
+func TestArticles_imageUpload_contentAddressed(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Content-Addressed Hero"},
+		"body":       {"<p>Body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Content-Addressed Hero'`).Scan(&id)
+
+	imgContent := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+	wantPath := "/uploads/" + sha256Hex(imgContent) + ".png"
+
+	// First upload
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	body, contentType, _ := multipartFileUpload("image", "img.png", imgContent, url.Values{
+		"csrf_token": {csrfToken2},
+		"title":      {"Content-Addressed Hero"},
+		"body":       {"<p>Body</p>"},
+	})
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", id), body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies2 {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("first upload: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	var imagePath string
+	app.DB.QueryRow(`SELECT COALESCE(image_path,'') FROM articles WHERE id = ?`, id).Scan(&imagePath)
+	if imagePath != wantPath {
+		t.Errorf("after first upload: image_path = %q, want %q", imagePath, wantPath)
+	}
+
+	// Second upload with same bytes — path should be identical
+	csrfToken3, allCookies3 := getCSRFTokenWithCookies(t, app, cookies)
+	body2, contentType2, _ := multipartFileUpload("image", "other.png", imgContent, url.Values{
+		"csrf_token": {csrfToken3},
+		"title":      {"Content-Addressed Hero"},
+		"body":       {"<p>Body</p>"},
+	})
+	rr2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", id), body2)
+	req2.Header.Set("Content-Type", contentType2)
+	for _, c := range allCookies3 {
+		req2.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr2, req2)
+	if rr2.Code != http.StatusSeeOther {
+		t.Fatalf("second upload: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
+	}
+
+	var imagePath2 string
+	app.DB.QueryRow(`SELECT COALESCE(image_path,'') FROM articles WHERE id = ?`, id).Scan(&imagePath2)
+	if imagePath2 != wantPath {
+		t.Errorf("after second upload: image_path = %q, want %q", imagePath2, wantPath)
+	}
+}
+
+// TestArticles_imageUpload_rejectsDisallowedType asserts that the hero endpoint
+// refuses a file whose sniffed type is outside the allowlist.
+func TestArticles_imageUpload_rejectsDisallowedType(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Reject SVG Hero"},
+		"body":       {"<p>Body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Reject SVG Hero'`).Scan(&id)
+
+	svgContent := []byte(`<?xml version="1.0"?><svg></svg>`)
+
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	body, contentType, _ := multipartFileUpload("image", "image.svg", svgContent, url.Values{
+		"csrf_token": {csrfToken2},
+		"title":      {"Reject SVG Hero"},
+		"body":       {"<p>Body</p>"},
+	})
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", id), body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies2 {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("SVG upload: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "unsupported") {
+		t.Errorf("response should explain rejection, got: %s", rr.Body.String())
+	}
+
+	var imagePath string
+	app.DB.QueryRow(`SELECT COALESCE(image_path,'') FROM articles WHERE id = ?`, id).Scan(&imagePath)
+	if imagePath != "" {
+		t.Errorf("image_path should remain empty after rejected upload, got %q", imagePath)
+	}
+}
+
+// TestArticles_imageUpload_rejectsOver10MB asserts that the hero endpoint
+// refuses a file whose body exceeds 10MB.
+func TestArticles_imageUpload_rejectsOver10MB(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Oversized Hero"},
+		"body":       {"<p>Body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Oversized Hero'`).Scan(&id)
+
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	w.WriteField("csrf_token", csrfToken2)
+	w.WriteField("title", "Oversized Hero")
+	w.WriteField("body", "<p>Body</p>")
+	part, err := w.CreateFormFile("image", "test.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	part.Write([]byte{0xFF, 0xD8})
+	padding := make([]byte, 10<<20)
+	part.Write(padding)
+	w.Close()
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", id), &buf)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	for _, c := range allCookies2 {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnprocessableEntity && rr.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized upload: status = %d, want 422 or 413\nbody: %s", rr.Code, rr.Body.String())
+	}
+}
+
+// TestArticles_imageUpload_doesNotChangePublishedPath asserts that re-uploading
+// a hero image on a published Article does not change the published_image_path
+// until the next Publish — the content-addressed structure kills the ID-based
+// overwrite defect.
+func TestArticles_imageUpload_doesNotChangePublishedPath(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Published Image Path"},
+		"body":       {"<p>Body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Published Image Path'`).Scan(&id)
+
+	// Upload first hero image
+	firstImg := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+	firstPath := "/uploads/" + sha256Hex(firstImg) + ".png"
+
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	body, contentType, _ := multipartFileUpload("image", "first.png", firstImg, url.Values{
+		"csrf_token": {csrfToken2},
+		"title":      {"Published Image Path"},
+		"body":       {"<p>Body</p>"},
+	})
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", id), body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies2 {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("first image upload: status = %d, want 303", rr.Code)
+	}
+
+	// Publish to freeze published_image_path
+	csrfToken3, allCookies3 := getCSRFTokenWithCookies(t, app, cookies)
+	rr2 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken3},
+		"title":      {"Published Image Path"},
+		"body":       {`{"schema":1,"title":"Published Image Path","blocks":[{"id":"b1","type":"rich_text","html":"<p>Body</p>"}]}`},
+	}, allCookies3)
+	if rr2.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
+	}
+
+	var pubImagePath string
+	app.DB.QueryRow(`SELECT COALESCE(published_image_path,'') FROM articles WHERE id = ?`, id).Scan(&pubImagePath)
+	if pubImagePath != firstPath {
+		t.Errorf("published_image_path = %q, want %q", pubImagePath, firstPath)
+	}
+
+	// Upload a different hero image (different bytes)
+	secondImg := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46}
+	secondPath := "/uploads/" + sha256Hex(secondImg) + ".jpg"
+
+	csrfToken4, allCookies4 := getCSRFTokenWithCookies(t, app, cookies)
+	body2, contentType2, _ := multipartFileUpload("image", "second.jpg", secondImg, url.Values{
+		"csrf_token": {csrfToken4},
+		"title":      {"Published Image Path"},
+		"body":       {"<p>Body</p>"},
+	})
+	rr3 := httptest.NewRecorder()
+	req2 := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", id), body2)
+	req2.Header.Set("Content-Type", contentType2)
+	for _, c := range allCookies4 {
+		req2.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr3, req2)
+	if rr3.Code != http.StatusSeeOther {
+		t.Fatalf("second image upload: status = %d, want 303", rr3.Code)
+	}
+
+	// Working copy image_path should have changed
+	var imagePath string
+	app.DB.QueryRow(`SELECT COALESCE(image_path,'') FROM articles WHERE id = ?`, id).Scan(&imagePath)
+	if imagePath != secondPath {
+		t.Errorf("image_path = %q, want %q", imagePath, secondPath)
+	}
+
+	// Published image_path must NOT have changed
+	var pubImagePath2 string
+	app.DB.QueryRow(`SELECT COALESCE(published_image_path,'') FROM articles WHERE id = ?`, id).Scan(&pubImagePath2)
+	if pubImagePath2 != firstPath {
+		t.Errorf("published_image_path changed from %q to %q — content-addressed defect!", firstPath, pubImagePath2)
+	}
+}
+
+// TestArticles_imageUpload_rejectsEmptyFile asserts that the hero endpoint
+// refuses an empty file.
+func TestArticles_imageUpload_rejectsEmptyFile(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Empty Hero"},
+		"body":       {"<p>Body</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Empty Hero'`).Scan(&id)
+
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	body, contentType, _ := multipartFileUpload("image", "empty.jpg", []byte{}, url.Values{
+		"csrf_token": {csrfToken2},
+		"title":      {"Empty Hero"},
+		"body":       {"<p>Body</p>"},
+	})
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/image", id), body)
+	req.Header.Set("Content-Type", contentType)
+	for _, c := range allCookies2 {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("empty upload: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
 	}
 }

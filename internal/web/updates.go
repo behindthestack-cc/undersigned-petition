@@ -1,7 +1,9 @@
 package web
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"io"
 	"log"
@@ -162,7 +164,7 @@ func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adm
 	}
 
 	if _, _, err := r.FormFile("image"); err == nil {
-		if saveErr := h.saveArticleImage(r, id); saveErr != nil {
+		if saveErr := h.saveArticleImage(w, r, id); saveErr != nil {
 			log.Printf("article %d image save failed (best-effort): %v", id, saveErr)
 		}
 	}
@@ -312,6 +314,9 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
+
 	contentType := r.Header.Get("Content-Type")
 	var parseErr error
 	if strings.HasPrefix(contentType, "multipart/form-data") {
@@ -320,6 +325,10 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 		parseErr = r.ParseForm()
 	}
 	if parseErr != nil {
+		if strings.Contains(parseErr.Error(), "http: request body too large") {
+			http.Error(w, "file too large: maximum 10MB", http.StatusUnprocessableEntity)
+			return
+		}
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -345,21 +354,25 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, _, err := r.FormFile("image"); err != nil {
-		http.Error(w, "image file required", http.StatusUnprocessableEntity)
-		return
-	}
-
-	if err := h.saveArticleImage(r, id); err != nil {
+	if err := h.saveArticleImage(w, r, id); err != nil {
+		if strings.Contains(err.Error(), "unsupported") ||
+			strings.Contains(err.Error(), "file is empty") ||
+			strings.Contains(err.Error(), "file too large") {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
-func (h *Handler) saveArticleImage(r *http.Request, id int64) error {
-	file, header, err := r.FormFile("image")
+func (h *Handler) saveArticleImage(w http.ResponseWriter, r *http.Request, id int64) error {
+	file, _, err := r.FormFile("image")
 	if err != nil {
+		if err == http.ErrMissingFile {
+			return fmt.Errorf("image file required")
+		}
 		return err
 	}
 	defer file.Close()
@@ -367,20 +380,39 @@ func (h *Handler) saveArticleImage(r *http.Request, id int64) error {
 	if h.uploadDir == "" {
 		return os.ErrNotExist
 	}
+
+	bytes, err := io.ReadAll(file)
+	if err != nil {
+		return err
+	}
+
+	if len(bytes) == 0 {
+		return fmt.Errorf("file is empty")
+	}
+
+	sniffed := http.DetectContentType(bytes)
+	ext, ok := allowedImageTypes[sniffed]
+	if !ok {
+		return fmt.Errorf("unsupported file type: only JPEG, PNG, WebP, and GIF are allowed (%s detected)", sniffed)
+	}
+
+	hash := fmt.Sprintf("%x", sha256.Sum256(bytes))
+	filename := hash + ext
+	dst := filepath.Join(h.uploadDir, filename)
+
 	if err := os.MkdirAll(h.uploadDir, 0755); err != nil {
 		return err
 	}
 
-	ext := filepath.Ext(header.Filename)
-	filename := strconv.FormatInt(id, 10) + ext
-	dst := filepath.Join(h.uploadDir, filename)
-	f, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	if _, err := io.Copy(f, file); err != nil {
-		return err
+	if _, err := os.Stat(dst); os.IsNotExist(err) {
+		f, err := os.Create(dst)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		if _, err := f.Write(bytes); err != nil {
+			return err
+		}
 	}
 
 	imagePath := "/uploads/" + filename

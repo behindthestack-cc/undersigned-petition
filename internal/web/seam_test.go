@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -342,9 +343,9 @@ func TestSeam_uploadedFileServed(t *testing.T) {
 	articleID := seedDraftArticle(t, app, cookies)
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 
-	imgContent := []byte("fake-png-bytes")
+	imgContent := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46}
 
-	body, contentType, _ := multipartFileUpload("image", "photo.png", imgContent, url.Values{
+	body, contentType, _ := multipartFileUpload("image", "photo.jpg", imgContent, url.Values{
 		"csrf_token": {csrfToken},
 		"title":      {"Seam Draft"},
 		"body":       {"<p>seam</p>"},
@@ -361,11 +362,12 @@ func TestSeam_uploadedFileServed(t *testing.T) {
 		t.Fatalf("image upload: status = %d, want 303", rr.Code)
 	}
 
-	uploadReq := httptest.NewRequest("GET", fmt.Sprintf("/uploads/%d.png", articleID), nil)
+	hash := fmt.Sprintf("%x", sha256.Sum256(imgContent))
+	uploadReq := httptest.NewRequest("GET", "/uploads/"+hash+".jpg", nil)
 	uploadRR := httptest.NewRecorder()
 	app.Handler.ServeHTTP(uploadRR, uploadReq)
 	if uploadRR.Code != http.StatusOK {
-		t.Fatalf("GET /uploads/%d.png: status = %d, want 200", articleID, uploadRR.Code)
+		t.Fatalf("GET /uploads/%s.jpg: status = %d, want 200", hash, uploadRR.Code)
 	}
 
 	got, err := io.ReadAll(uploadRR.Body)
