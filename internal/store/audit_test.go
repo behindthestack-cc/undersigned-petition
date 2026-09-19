@@ -217,14 +217,22 @@ func TestCreateSessionWithAudit(t *testing.T) {
 	}
 }
 
-// TestCreatePetitionVersion_targetID verifies that petition body edit records the
+// TestPublishPetitionBody_targetID verifies that petition publish records the
 // new Petition Version id as TargetID in the audit entry.
-func TestCreatePetitionVersion_targetID(t *testing.T) {
+func TestPublishPetitionBody_targetID(t *testing.T) {
 	s, db := newTestStore(t)
 
-	versionID, err := s.CreatePetitionVersion(blocks.PetitionBodyToDocument("new body text"), "admin@example.com", testNow)
+	// First save the working copy (no version mint)
+	h := "test-hash"
+	_, err := s.EditPetitionBody(blocks.PetitionBodyToDocument("new body text"), h, "admin@example.com", testNow)
 	if err != nil {
-		t.Fatalf("CreatePetitionVersion: %v", err)
+		t.Fatalf("EditPetitionBody: %v", err)
+	}
+
+	// Now publish (mints a version)
+	versionID, err := s.PublishPetitionBody("admin@example.com", testNow)
+	if err != nil {
+		t.Fatalf("PublishPetitionBody: %v", err)
 	}
 	if versionID == 0 {
 		t.Fatal("versionID must be non-zero")
@@ -233,7 +241,7 @@ func TestCreatePetitionVersion_targetID(t *testing.T) {
 	var action, actor string
 	var targetID sql.NullInt64
 	err = db.QueryRow(
-		`SELECT action, actor, target_id FROM audit_log WHERE action = 'petition_body_edited'`,
+		`SELECT action, actor, target_id FROM audit_log WHERE action = 'petition_published'`,
 	).Scan(&action, &actor, &targetID)
 	if err != nil {
 		t.Fatalf("query audit_log: %v", err)

@@ -11,6 +11,7 @@
   if (!initEl || !mountEl || !titleInput || !csrfInput) return;
 
   var articleId = initEl.getAttribute('data-article-id') || null;
+  var autosaveUrl = initEl.getAttribute('data-autosave-url') || (articleId ? '/admin/articles/' + articleId + '/autosave' : '/admin/articles/autosave');
   var rev = parseInt(initEl.getAttribute('data-rev') || '0', 10);
   var lastHash = initEl.getAttribute('data-hash') || '';
   var rawDoc = mountEl.getAttribute('data-document') || '';
@@ -888,7 +889,7 @@ function bindGapEvents() {
     var csrf = getCSRFToken();
 
     try {
-      var url = articleId ? '/admin/articles/' + articleId + '/autosave' : '/admin/articles/autosave';
+      var url = autosaveUrl;
       var resp = await fetch(url, {
         method: 'POST',
         headers: {
@@ -974,7 +975,7 @@ function bindGapEvents() {
     var docObj = buildDocument();
     var bodyObj = { document: docObj, rev: rev };
     var csrf = getCSRFToken();
-    var url = articleId ? '/admin/articles/' + articleId + '/autosave' : '/admin/articles/autosave';
+    var url = autosaveUrl;
     fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },

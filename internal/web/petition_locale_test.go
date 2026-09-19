@@ -1,8 +1,10 @@
 package web_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -11,7 +13,7 @@ import (
 	"petition/internal/testhelper"
 )
 
-// setupPetitionWithTranslations creates a petition version and adds
+// setupPetitionWithTranslations creates a petition version via autosave+publish and adds
 // content_documents for the given locale-to-body map. Returns the version ID.
 func setupPetitionWithTranslations(t *testing.T, app *testhelper.App, chain string, docs map[string]string) int64 {
 	t.Helper()
@@ -20,14 +22,39 @@ func setupPetitionWithTranslations(t *testing.T, app *testhelper.App, chain stri
 	cookies := adminLogin(t, app)
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 
-	// Edit the petition body (creates a new version with source_locale='en')
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"body":       {docs["en"]},
+	// Autosave the English body then publish to create a version
+	doc := blocks.PetitionBodyToDocument(docs["en"])
+	docJSON, _ := json.Marshal(doc)
+
+	// Autosave
+	var autosaveRes struct {
+		Rev int `json:"rev"`
 	}
-	rr := postForm(app, "/admin/petition", form, allCookies)
+	payload := autosavePayload{Document: json.RawMessage(docJSON), Rev: 1}
+	bodyBytes, _ := json.Marshal(payload)
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/admin/petition/autosave", bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	for _, c := range allCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
-		t.Fatalf("edit petition: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		t.Fatalf("autosave petition: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+	}
+	json.NewDecoder(rr.Body).Decode(&autosaveRes)
+
+	// Publish to create a version
+	app.Clock.Advance(0)
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	publishForm := url.Values{
+		"csrf_token": {csrfToken2},
+		"body":       {string(docJSON)},
+	}
+	rr2 := postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+	if rr2.Code != http.StatusOK {
+		t.Fatalf("publish petition: status = %d, want 200\nbody: %s", rr2.Code, rr2.Body.String())
 	}
 
 	var versionID int64

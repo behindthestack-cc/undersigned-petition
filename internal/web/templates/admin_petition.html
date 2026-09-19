@@ -3,6 +3,8 @@
 <div class="admin-main">
   <h1 class="admin-page-title">{{$.T "admin.petition.heading"}}</h1>
 
+  <div id="autosave-status" class="text-sm mb-3 hidden"></div>
+
   <section class="bg-white border border-black shadow-card p-5 max-w-[600px] mb-5">
     <h2 class="section-heading">{{$.T "admin.petition.status_heading"}}</h2>
     {{if .PetitionOpen}}
@@ -39,19 +41,44 @@
     </form>
   </section>
 
-  <section class="bg-white border border-black shadow-card p-5 max-w-[600px]">
+  <section class="bg-white border border-black shadow-card p-5 max-w-[680px] mb-5">
     <h2 class="section-heading">{{$.T "admin.petition.body_heading"}}</h2>
     {{if .Saved}}
-    <p class="text-[#166534] text-sm mb-3">{{$.T "admin.petition.body_saved"}}</p>
+    <p class="text-[#166534] text-sm mb-3 save-confirmation">{{$.T "admin.petition.body_saved"}}</p>
     {{end}}
-    <form method="POST" action="/admin/petition">
+
+    {{if .UnpublishedChanges}}
+    <p class="mb-3"><span class="badge badge-dirty">{{$.T "admin.articles.unpublished_changes"}}</span></p>
+    {{end}}
+
+    <form method="POST" action="/admin/petition/publish">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <div class="form-field">
-        <label class="form-label" for="body">{{$.T "admin.petition.body_label"}}</label>
-        <textarea id="body" name="body" rows="10" class="w-full" required>{{.CurrentBody}}</textarea>
+      <input type="text" id="title" name="title" class="hidden" value="">
+
+      <noscript>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+          <p>{{$.T "admin.article_edit.js_required"}}</p>
+        </div>
+      </noscript>
+
+      <div id="flow-editor" class="mb-5" data-document="{{.DocumentJSON}}"></div>
+
+      <textarea id="body" name="body" class="hidden">{{.CurrentBody}}</textarea>
+
+      <div class="flex gap-2 items-center flex-wrap">
+        <button type="submit" class="btn-primary">
+          {{if .UnpublishedChanges}}{{$.T "admin.article_edit.publish_changes"}}{{else}}{{$.T "admin.article_edit.up_to_date"}}{{end}}
+        </button>
       </div>
-      <button type="submit" class="btn-primary">{{$.T "admin.petition.body_save"}}</button>
     </form>
   </section>
 </div>
+
+<div id="autosave-init"
+     data-autosave-url="/admin/petition/autosave"
+     data-rev="{{.Rev}}"
+     data-hash="{{.LastHash}}"
+     data-csrf="{{.CSRFToken}}"></div>
+
+<script type="text/javascript" src="/static/js/flow-editor.js" defer></script>
 {{end}}
