@@ -30,6 +30,9 @@
   var frozen = false;
   var hasChanges = false;
 
+  var recoveryData = null;
+  var menuBlockId = null;
+
   function formatTime() {
     var d = new Date();
     return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
@@ -45,6 +48,27 @@
     statusEl.classList.remove('hidden');
   }
 
+  function injectStyles() {
+    var style = document.createElement('style');
+    style.textContent = [
+      '.flow-block .flow-handle { opacity: 0; transition: opacity 0.15s; cursor: pointer; user-select: none; color: #9ca3af; font-size: 1.125rem; line-height: 1; width: 100%; text-align: center; background: none; border: none; padding: 0; }',
+      '.flow-block:hover .flow-handle, .flow-block:focus-within .flow-handle { opacity: 1; }',
+      '.flow-handle:hover { color: #374151; }',
+      '.flow-menu { display: none; position: absolute; left: 0; top: 100%; margin-top: 2px; background: #fff; border: 1px solid #d1d5db; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 50; min-width: 130px; }',
+      '.flow-menu.open { display: block; }',
+      '.flow-menu-btn { display: block; width: 100%; text-align: left; padding: 6px 12px; font-size: 0.875rem; background: none; border: none; cursor: pointer; }',
+      '.flow-menu-btn:hover { background: #f3f4f6; }',
+      '.flow-menu-btn.danger { color: #dc2626; }',
+      '.flow-menu-btn.danger:hover { background: #fef2f2; }',
+      '.flow-recovery-strip { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 4px; font-size: 0.875rem; margin-bottom: 1rem; }',
+      '.flow-recovery-strip .flow-undo-btn { font-weight: 600; color: #2563eb; background: none; border: none; cursor: pointer; padding: 2px 6px; }',
+      '.flow-recovery-strip .flow-undo-btn:hover { text-decoration: underline; }',
+      '.flow-recovery-strip .flow-dismiss-btn { margin-left: auto; color: #6b7280; background: none; border: none; cursor: pointer; font-size: 1.125rem; line-height: 1; padding: 0 4px; }',
+      '.flow-recovery-strip .flow-dismiss-btn:hover { color: #111827; }'
+    ].join(' ');
+    document.head.appendChild(style);
+  }
+
   function render() {
     var html = '';
 
@@ -57,17 +81,37 @@
       html += renderBlock(b);
     });
 
+    if (recoveryData) {
+      html += renderRecoveryStrip();
+    }
+
     mountEl.innerHTML = html;
     mountEl.className = 'flow-editor max-w-[720px] mx-auto';
 
     bindBlockEvents();
   }
 
+  function getBlockTypeTopOffset(type, level) {
+    switch (type) {
+      case 'rich_text': return '0';
+      case 'heading': return level === 3 ? '4px' : '8px';
+      case 'quote': return '2px';
+      case 'image': return '0';
+      default: return '0';
+    }
+  }
+
   function renderBlock(b) {
     var id = b.id;
     var type = b.type;
     var html = '';
-    var gutterHtml = '<div class="flow-gutter w-8 flex-shrink-0"></div>';
+    var topOffset = getBlockTypeTopOffset(type, b.data.level);
+    var gutterHtml = '<div class="flow-gutter w-8 flex-shrink-0 relative" style="padding-top:' + topOffset + '">'
+      + '<button class="flow-handle" data-block-id="' + id + '" title="Block menu">&#x283F;</button>'
+      + '<div class="flow-menu" data-block-id="' + id + '">'
+      + '<button class="flow-menu-btn" data-action="duplicate" data-block-id="' + id + '">Duplicate</button>'
+      + '<button class="flow-menu-btn danger" data-action="delete" data-block-id="' + id + '">Delete</button>'
+      + '</div></div>';
 
     switch (type) {
       case 'rich_text':
@@ -126,10 +170,235 @@
     return html;
   }
 
+  function renderRecoveryStrip() {
+    if (!recoveryData) return '';
+    var msg = recoveryData.message || 'Block removed';
+    return '<div class="flow-recovery-strip" data-recovery="1">'
+      + '<span>' + escapeHtml(msg) + '</span>'
+      + '<button class="flow-undo-btn">Undo</button>'
+      + '<button class="flow-dismiss-btn">&times;</button>'
+      + '</div>';
+  }
+
   function bindBlockEvents() {
     mountEl.querySelectorAll('[contenteditable="true"]').forEach(function(el) {
-      el.addEventListener('input', scheduleSave);
+      el.addEventListener('input', onContentInput);
+      el.addEventListener('keydown', onContentKeydown);
     });
+
+    mountEl.addEventListener('click', function(e) {
+      var handle = e.target.closest('.flow-handle');
+      if (handle) {
+        e.stopPropagation();
+        toggleMenu(handle.getAttribute('data-block-id'));
+        return;
+      }
+
+      var menuBtn = e.target.closest('.flow-menu-btn');
+      if (menuBtn) {
+        e.stopPropagation();
+        var action = menuBtn.getAttribute('data-action');
+        var blockId = menuBtn.getAttribute('data-block-id');
+        if (action === 'duplicate') {
+          duplicateBlock(blockId);
+        } else if (action === 'delete') {
+          deleteBlock(blockId);
+        }
+        closeMenu();
+        return;
+      }
+
+      var undoBtn = e.target.closest('.flow-undo-btn');
+      if (undoBtn) {
+        e.stopPropagation();
+        undoDelete();
+        return;
+      }
+
+      var dismissBtn = e.target.closest('.flow-dismiss-btn');
+      if (dismissBtn) {
+        e.stopPropagation();
+        dismissRecoveryStrip();
+        return;
+      }
+
+      closeMenu();
+    });
+
+    document.addEventListener('click', function() {
+      closeMenu();
+    });
+  }
+
+  function onContentInput(e) {
+    dismissRecoveryStrip();
+    scheduleSave();
+  }
+
+  function onContentKeydown(e) {
+    if (e.key === 'Backspace') {
+      var el = e.target;
+      if (!el.isContentEditable) return;
+      var text = el.textContent.trim();
+      var inner = el.innerHTML.trim();
+      if (text !== '' && inner !== '' && inner !== '<br>') return;
+
+      e.preventDefault();
+      var blockEl = el.closest('.flow-block');
+      if (!blockEl) return;
+      var blockId = blockEl.getAttribute('data-block-id');
+      handleEmptyBackspace(blockId, blockEl);
+    }
+  }
+
+  function handleEmptyBackspace(blockId, blockEl) {
+    var blockIdx = -1;
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].id === blockId) { blockIdx = i; break; }
+    }
+    if (blockIdx < 0) return;
+
+    var prevBlockEl = blockEl.previousElementSibling;
+    while (prevBlockEl && !prevBlockEl.classList.contains('flow-block')) {
+      prevBlockEl = prevBlockEl.previousElementSibling;
+    }
+
+    var typeLabel = blockTypeLabel(blocks[blockIdx]);
+    showRecoveryStrip(blocks[blockIdx], 'Deleted ' + typeLabel);
+
+    blocks.splice(blockIdx, 1);
+    hasChanges = true;
+
+    render();
+
+    if (prevBlockEl) {
+      var prevId = prevBlockEl.getAttribute('data-block-id');
+      focusBlockContent(prevId);
+    }
+  }
+
+  function toggleMenu(blockId) {
+    if (menuBlockId === blockId) {
+      closeMenu();
+      return;
+    }
+    closeMenu();
+    menuBlockId = blockId;
+    var menuEl = mountEl.querySelector('.flow-menu[data-block-id="' + blockId + '"]');
+    if (menuEl) menuEl.classList.add('open');
+  }
+
+  function closeMenu() {
+    if (menuBlockId) {
+      var prev = mountEl.querySelector('.flow-menu[data-block-id="' + menuBlockId + '"]');
+      if (prev) prev.classList.remove('open');
+      menuBlockId = null;
+    }
+  }
+
+  function duplicateBlock(blockId) {
+    var blockIdx = -1;
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].id === blockId) { blockIdx = i; break; }
+    }
+    if (blockIdx < 0) return;
+
+    var orig = blocks[blockIdx];
+    var copy = {
+      id: crypto.randomUUID(),
+      type: orig.type,
+      data: JSON.parse(JSON.stringify(orig.data))
+    };
+    copy.data.id = copy.id;
+
+    blocks.splice(blockIdx + 1, 0, copy);
+    hasChanges = true;
+
+    var typeLabel = blockTypeLabel(orig);
+    showRecoveryStrip(copy, 'Duplicated ' + typeLabel);
+
+    render();
+
+    scheduleSave();
+  }
+
+  function deleteBlock(blockId) {
+    var blockIdx = -1;
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].id === blockId) { blockIdx = i; break; }
+    }
+    if (blockIdx < 0) return;
+
+    var typeLabel = blockTypeLabel(blocks[blockIdx]);
+    showRecoveryStrip(blocks[blockIdx], 'Deleted ' + typeLabel);
+
+    blocks.splice(blockIdx, 1);
+    hasChanges = true;
+
+    render();
+
+    scheduleSave();
+  }
+
+  function blockTypeLabel(b) {
+    switch (b.type) {
+      case 'rich_text': return 'text';
+      case 'heading': return 'heading';
+      case 'quote': return 'quote';
+      case 'image': return 'image';
+      default: return 'block';
+    }
+  }
+
+  function showRecoveryStrip(blockData, message) {
+    recoveryData = {
+      blockData: JSON.parse(JSON.stringify(blockData)),
+      message: message
+    };
+  }
+
+  function dismissRecoveryStrip() {
+    if (!recoveryData) return;
+    recoveryData = null;
+    var strip = mountEl.querySelector('.flow-recovery-strip');
+    if (strip) strip.remove();
+  }
+
+  function undoDelete() {
+    if (!recoveryData) return;
+    var restored = recoveryData.blockData;
+
+    blocks.push({
+      id: restored.id,
+      type: restored.type,
+      data: JSON.parse(JSON.stringify(restored.data))
+    });
+
+    recoveryData = null;
+    hasChanges = true;
+
+    render();
+
+    focusBlockContent(restored.id);
+
+    scheduleSave();
+  }
+
+  function focusBlockContent(blockId) {
+    var blockEl = mountEl.querySelector('.flow-block[data-block-id="' + blockId + '"]');
+    if (!blockEl) return;
+    var editable = blockEl.querySelector('[contenteditable="true"]');
+    if (editable) {
+      editable.focus();
+      try {
+        var sel = window.getSelection();
+        var range = document.createRange();
+        range.selectNodeContents(editable);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch(e) {}
+    }
   }
 
   function escapeHtml(s) {
@@ -320,5 +589,6 @@
     });
   });
 
+  injectStyles();
   render();
 })();
