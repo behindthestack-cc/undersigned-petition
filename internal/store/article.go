@@ -126,6 +126,7 @@ func (s *PetitionStore) resolveArticleDocument(id int64, slug string, requestedL
 // Published Copy fields (PublishedTitle, PublishedBody, PublishedImagePath)
 // are snapshots promoted on Publish. Public queries return the Published Copy.
 // Title and Body are decoded from content_documents at read time.
+// DocumentJSON is the raw JSON of the working document, set only on read.
 type Article struct {
 	ID           int64
 	Title        string
@@ -141,6 +142,8 @@ type Article struct {
 	PublishedBody      string
 	PublishedImagePath string
 	LastPublishedAt    *time.Time
+
+	DocumentJSON string
 
 	// ResolvedLocale is the locale that won resolution in GetArticleBySlug.
 	// Empty for admin read paths.
@@ -317,6 +320,7 @@ func (s *PetitionStore) readArticle(id int64, slug string, stage string) (*Artic
 	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
 
 	if docJSON.Valid {
+		a.DocumentJSON = docJSON.String
 		a.Title, a.Body = decodeArticleDocument(docJSON.String)
 	}
 

@@ -267,6 +267,7 @@ admin.article_edit.discard_confirm: "Discard unpublished changes?"
 admin.article_edit.image_keep: "Keep current image"
 admin.article_edit.image_label: "Featured image:"
 admin.article_edit.upload_image: "Upload image"
+admin.article_edit.js_required: "The Flow editor requires JavaScript. Please enable JavaScript or use a modern browser."
 
 admin.purge.page_title: "Purge PII — Admin"
 admin.purge.heading: "Purge PII"

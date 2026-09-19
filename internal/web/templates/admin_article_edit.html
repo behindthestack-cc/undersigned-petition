@@ -25,21 +25,18 @@
         <label class="form-label" for="title">{{$.T "admin.article_edit.title_label"}}</label>
         <input type="text" id="title" name="title" required value="{{if .Article}}{{.Article.Title}}{{end}}" class="w-full">
       </div>
-      <div class="form-field">
-        <label class="form-label" for="body">{{$.T "admin.article_edit.body_label"}}</label>
-        <div id="editor-toolbar" class="border border-[#aaa] border-b-0 p-1 bg-gray-100">
-          <button type="button" onclick="document.execCommand('bold')"><strong>B</strong></button>
-          <button type="button" onclick="document.execCommand('italic')"><em>I</em></button>
-          <button type="button" onclick="document.execCommand('insertUnorderedList')">• List</button>
-          <button type="button" onclick="document.execCommand('insertOrderedList')">1. List</button>
+
+      <noscript>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+          <p>{{$.T "admin.article_edit.js_required"}}</p>
         </div>
-        <div id="editor"
-             contenteditable="true"
-             class="border border-[#aaa] min-h-[200px] p-2 w-full text-sm font-[inherit]">
-          {{if .Article}}{{.Article.Body}}{{end}}
-        </div>
-        <textarea id="body" name="body" class="hidden">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
-      </div>
+      </noscript>
+
+      <div id="flow-editor"
+           class="mb-5"
+           data-document="{{if .Article}}{{.Article.DocumentJSON}}{{end}}"></div>
+
+      <textarea id="body" name="body" class="hidden">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
       {{if not .Article}}
       <div class="form-field" x-data="{ fileName: '{{$.T "admin.article_edit.image_no_selection"}}' }">
         <label class="form-label">{{$.T "admin.article_edit.image_label_new"}}</label>
@@ -103,184 +100,5 @@
      data-hash="{{.LastHash}}"
      data-csrf="{{.CSRFToken}}"></div>
 
-<script>
-(function() {
-  var initEl = document.getElementById('autosave-init');
-  if (!initEl) return;
-
-  var editor = document.getElementById('editor');
-  var textarea = document.getElementById('body');
-  var titleInput = document.getElementById('title');
-  var statusEl = document.getElementById('autosave-status');
-  var csrfInput = document.querySelector('input[name="csrf_token"]');
-
-  if (!editor || !titleInput || !csrfInput) return;
-
-  var articleId = initEl.getAttribute('data-article-id') || null;
-  var rev = parseInt(initEl.getAttribute('data-rev') || '0', 10);
-  var lastHash = initEl.getAttribute('data-hash') || '';
-
-  var blockId = crypto.randomUUID ? crypto.randomUUID() : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, function(c) { return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16); });
-  var saveTimer = null;
-  var ceilingTimer = null;
-  var IDLE_DELAY = 2000;
-  var CEILING = 15000;
-  var isSaving = false;
-  var frozen = false;
-  var hasChanges = false;
-
-  function formatTime() {
-    var d = new Date();
-    return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
-  }
-
-  function setStatus(type, msg) {
-    if (!statusEl) return;
-    statusEl.className = 'text-sm mb-3';
-    if (type === 'saving') statusEl.className += ' text-blue-600';
-    else if (type === 'saved') statusEl.className += ' text-[#166534]';
-    else if (type === 'error') statusEl.className += ' text-red-600 font-semibold';
-    statusEl.textContent = msg;
-    statusEl.classList.remove('hidden');
-  }
-
-  function buildDocument() {
-    return {
-      schema: 1,
-      title: titleInput.value,
-      blocks: [{id: blockId, type: 'rich_text', html: editor.innerHTML}]
-    };
-  }
-
-  function buildDocStr() {
-    return JSON.stringify(buildDocument());
-  }
-
-  async function sha256(str) {
-    var enc = new TextEncoder();
-    var hash = await crypto.subtle.digest('SHA-256', enc.encode(str));
-    return Array.from(new Uint8Array(hash)).map(function(b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
-  }
-
-  function getCSRFToken() {
-    if (csrfInput) return csrfInput.value;
-    try {
-      var m = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
-      return m ? m[1] : '';
-    } catch(e) { return ''; }
-  }
-
-  async function doSave() {
-    if (isSaving || frozen) return;
-
-    setStatus('saving', 'Saving\u2026');
-    isSaving = true;
-
-    var docStr = buildDocStr();
-    var bodyObj = {document: buildDocument(), rev: rev};
-    var csrf = getCSRFToken();
-
-    try {
-      var url = articleId ? '/admin/articles/' + articleId + '/autosave' : '/admin/articles/autosave';
-      var resp = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrf
-        },
-        body: JSON.stringify(bodyObj)
-      });
-
-      if (resp.ok) {
-        var data = await resp.json();
-        if (data.id) {
-          articleId = data.id;
-          initEl.setAttribute('data-article-id', articleId);
-          window.history.replaceState({}, '', '/admin/articles/' + articleId + '/edit');
-          var forms = document.querySelectorAll('form');
-          for (var i = 0; i < forms.length; i++) {
-            var action = forms[i].getAttribute('action') || '';
-            if (action === '/admin/articles') {
-              forms[i].setAttribute('action', '/admin/articles/' + articleId);
-            }
-          }
-        }
-        rev = data.rev;
-        lastHash = data.hash;
-        hasChanges = false;
-        setStatus('saved', 'Saved ' + formatTime());
-        clearTimeout(ceilingTimer);
-        ceilingTimer = null;
-      } else if (resp.status === 409) {
-        var conflict = await resp.json();
-        var clientHash = await sha256(docStr);
-        if (conflict.hash === clientHash) {
-          rev = conflict.rev;
-          lastHash = conflict.hash;
-          hasChanges = false;
-          setStatus('saved', 'Saved ' + formatTime());
-        } else {
-          frozen = true;
-          setStatus('error', 'Save conflict. Someone else saved a different version. Reload to see their changes (yours will be lost).');
-          clearTimeout(saveTimer);
-          clearTimeout(ceilingTimer);
-          ceilingTimer = null;
-        }
-      } else if (resp.status === 403) {
-        setStatus('error', 'Session expired. Please reload the page.');
-        frozen = true;
-      } else {
-        setStatus('error', 'Save failed. Check your connection and try again.');
-      }
-    } catch(e) {
-      setStatus('error', 'Save failed. Check your connection and try again.');
-    }
-    isSaving = false;
-  }
-
-  function scheduleSave() {
-    if (frozen) return;
-    hasChanges = true;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(function() {
-      doSave();
-    }, IDLE_DELAY);
-    if (!ceilingTimer) {
-      ceilingTimer = setTimeout(function() {
-        if (!isSaving) doSave();
-      }, CEILING);
-    }
-  }
-
-  editor.addEventListener('input', scheduleSave);
-  titleInput.addEventListener('input', scheduleSave);
-
-  window.addEventListener('pagehide', function() {
-    if (!hasChanges || frozen) return;
-    var docStr = buildDocStr();
-    var bodyObj = {document: buildDocument(), rev: rev};
-    var csrf = getCSRFToken();
-    var url = articleId ? '/admin/articles/' + articleId + '/autosave' : '/admin/articles/autosave';
-    fetch(url, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
-      body: JSON.stringify(bodyObj),
-      keepalive: true
-    });
-  });
-
-  document.querySelectorAll('form').forEach(function(form) {
-    form.addEventListener('submit', function() {
-      document.querySelectorAll('[name="body"]').forEach(function(el) {
-        el.value = editor.innerHTML;
-      });
-      document.querySelectorAll('[name="title"]').forEach(function(el) {
-        if (el !== titleInput) {
-          el.value = titleInput.value;
-        }
-      });
-    });
-  });
-})();
-</script>
+<script type="text/javascript" src="/static/js/flow-editor.js" defer></script>
 {{end}}

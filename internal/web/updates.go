@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"html/template"
 	"io"
 	"log"
@@ -37,6 +38,7 @@ type adminArticleEditData struct {
 	DefaultLocale      string
 	Rev                int
 	LastHash           string
+	DocumentJSON       string
 }
 
 type newsArticleView struct {
@@ -151,7 +153,7 @@ func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adm
 		return
 	}
 
-	doc := blocks.ArticleBodyToDocument(title, body)
+	doc := formBodyToDocument(title, body)
 	id, err := h.articles.Create(doc, adminEmail)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -209,6 +211,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		DefaultLocale:      i18n.DefaultLocale().Code,
 		Rev:                rev,
 		LastHash:           lastHash,
+		DocumentJSON:       a.DocumentJSON,
 	})
 }
 
@@ -226,7 +229,7 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 		return
 	}
 
-	doc := blocks.ArticleBodyToDocument(title, body)
+	doc := formBodyToDocument(title, body)
 	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -244,6 +247,7 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 		UnpublishedChanges: a.HasUnpublishedChanges(),
 		ActiveAdminNav:     "articles",
 		DefaultLocale:      i18n.DefaultLocale().Code,
+		DocumentJSON:       a.DocumentJSON,
 	})
 }
 
@@ -260,7 +264,7 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
-	doc := blocks.ArticleBodyToDocument(title, body)
+	doc := formBodyToDocument(title, body)
 	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -318,7 +322,7 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	doc := blocks.ArticleBodyToDocument(title, body)
+	doc := formBodyToDocument(title, body)
 	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -483,6 +487,20 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		ResolvedEndonym: resolvedEndonym,
 		Stale:           a.Stale,
 	})
+}
+
+// formBodyToDocument converts a form body value to a blocks.Document.
+// If body is JSON (starts with '{'), it is unmarshalled directly
+// (the title inside the document is authoritative). Otherwise it is
+// treated as HTML body text passed alongside the form title field.
+func formBodyToDocument(title, body string) *blocks.Document {
+	if len(body) > 0 && body[0] == '{' {
+		var doc blocks.Document
+		if err := json.Unmarshal([]byte(body), &doc); err == nil {
+			return &doc
+		}
+	}
+	return blocks.ArticleBodyToDocument(title, body)
 }
 
 // --- helpers ---
