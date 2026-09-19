@@ -185,8 +185,6 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         html += '<div class="flow-block-body flex-1">';
         html += '<div class="flow-rich-text border border-gray-300 min-h-[100px] p-3 text-sm" contenteditable="true">' + content + '</div>';
         html += '</div>';
-        html += '<button class="flow-block-mobile-menu" data-block-id="' + id + '" title="Block menu">&#x22EE;</button>';
-        html += '</div>';
         break;
 
       case 'heading':
@@ -205,8 +203,6 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         html += '<div class="flow-block-body flex-1">';
         html += '<' + tag + ' class="flow-heading border border-transparent hover:border-gray-300 focus:border-gray-300 p-1 -m-1 rounded outline-none" contenteditable="true" data-level="' + level + '">' + escapeHtml(text) + '</' + tag + '>';
         html += '</div>';
-        html += '<button class="flow-block-mobile-menu" data-block-id="' + id + '" title="Block menu">&#x22EE;</button>';
-        html += '</div>';
         break;
 
       case 'quote':
@@ -219,8 +215,6 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         if (attribution !== undefined) {
           html += '<div class="flow-quote-attribution text-xs text-gray-600 mt-1" contenteditable="true">' + escapeHtml(attribution) + '</div>';
         }
-        html += '</div>';
-        html += '<button class="flow-block-mobile-menu" data-block-id="' + id + '" title="Block menu">&#x22EE;</button>';
         html += '</div>';
         break;
 
@@ -235,8 +229,6 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         }
         html += '</figure>';
         html += '</div>';
-        html += '<button class="flow-block-mobile-menu" data-block-id="' + id + '" title="Block menu">&#x22EE;</button>';
-        html += '</div>';
         break;
 
       default:
@@ -249,9 +241,10 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         html +='<pre class="mt-1 p-2 bg-gray-100 rounded overflow-auto max-h-[200px] text-gray-600">' + escapeHtml(rawJson) + '</pre>';
         html += '</details>';
         html += '</div>';
-        html += '<button class="flow-block-mobile-menu" data-block-id="' + id + '" title="Block menu">&#x22EE;</button>';
-        html += '</div>';
     }
+
+    html += '<button class="flow-block-mobile-menu" data-block-id="' + id + '" title="Block menu">&#x22EE;</button>';
+    html += '</div>';
 
     return html;
   }
@@ -297,17 +290,10 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
     });
 
     mountEl.addEventListener('click', function(e) {
-      var handle = e.target.closest('.flow-handle');
-      if (handle) {
+      var menuToggle = e.target.closest('.flow-handle, .flow-block-mobile-menu');
+      if (menuToggle) {
         e.stopPropagation();
-        toggleMenu(handle.getAttribute('data-block-id'));
-        return;
-      }
-
-      var mobileMenuBtn = e.target.closest('.flow-block-mobile-menu');
-      if (mobileMenuBtn) {
-        e.stopPropagation();
-        toggleMenu(mobileMenuBtn.getAttribute('data-block-id'));
+        toggleMenu(menuToggle.getAttribute('data-block-id'));
         return;
       }
 
