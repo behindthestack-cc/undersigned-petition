@@ -92,6 +92,10 @@ install: css ## go install the binary into $$GOBIN / $$GOPATH/bin
 test: ## Run all Go tests
 	go test ./...
 
+.PHONY: test-js
+test-js: ## Run JS tests with node --test
+	node --test internal/web/static/js/paste-splitter.test.js
+
 .PHONY: vet
 vet: ## Run go vet
 	go vet ./...
@@ -101,7 +105,7 @@ fmt: ## Format Go code
 	go fmt ./...
 
 .PHONY: check
-check: fmt vet test css-check ## Run fmt, vet, tests, and the stale-CSS check
+check: fmt vet test-js test css-check ## Run fmt, vet, JS tests, Go tests, and the stale-CSS check
 
 ##@ Admin / DB
 
