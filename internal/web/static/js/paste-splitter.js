@@ -43,25 +43,8 @@
     return '<' + node.tag + attrs + '>' + getInnerHTML(node) + '</' + node.tag + '>';
   }
 
-  var blockContainers = { p: true, div: true, h1: true, h2: true, h3: true, h4: true, h5: true, h6: true, blockquote: true,
-    ul: true, ol: true, li: true, pre: true, table: true, hr: true, figure: true, section: true, article: true,
-    nav: true, aside: true, header: true, footer: true, main: true, address: true, dl: true, dt: true, dd: true,
-    form: true, fieldset: true, details: true, figcaption: true };
-
-  var inlineElements = { b: true, i: true, strong: true, em: true, a: true, span: true, u: true, s: true, strike: true,
-    del: true, ins: true, sub: true, sup: true, small: true, mark: true, code: true, br: true, img: true, abbr: true,
-    cite: true, dfn: true, kbd: true, q: true, samp: true, time: true, var: true, wbr: true, tt: true };
-
   var voidElements = { br: true, hr: true, img: true, input: true, meta: true, link: true, area: true, base: true,
     col: true, embed: true, source: true, track: true, wbr: true };
-
-  function isBlockTag(tag) {
-    return !!blockContainers[tag];
-  }
-
-  function isInlineTag(tag) {
-    return !!inlineElements[tag];
-  }
 
   function tokenize(html) {
     var tokens = [];
@@ -139,9 +122,7 @@
     for (var i = 0; i < tokens.length; i++) {
       var tok = tokens[i];
       if (tok.type === 'text') {
-        if (tok.text.trim() || stack.length > 0) {
-          stack[stack.length - 1].children.push({ type: 'text', text: tok.text });
-        }
+        stack[stack.length - 1].children.push({ type: 'text', text: tok.text });
       } else if (tok.type === 'open') {
         var node = { type: 'element', tag: tok.tag, attrs: tok.attrs || {}, children: [] };
         stack[stack.length - 1].children.push(node);
@@ -201,27 +182,7 @@
     }
 
     if (tag === 'blockquote') {
-      var attribution = getCiteAttribution(el);
-      var quoteHtml = inner;
-      if (attribution) {
-        var attrTag = '<cite>';
-        var citeIdx = quoteHtml.indexOf(attrTag);
-        if (citeIdx !== -1) {
-          var closeCite = quoteHtml.indexOf('</cite>', citeIdx);
-          if (closeCite !== -1) {
-            quoteHtml = quoteHtml.substring(0, citeIdx) + quoteHtml.substring(closeCite + 7);
-          }
-        }
-        var footerTag = '<footer>';
-        var footerIdx = quoteHtml.indexOf(footerTag);
-        if (footerIdx !== -1) {
-          var closeFooter = quoteHtml.indexOf('</footer>', footerIdx);
-          if (closeFooter !== -1) {
-            quoteHtml = quoteHtml.substring(0, footerIdx) + quoteHtml.substring(closeFooter + 8);
-          }
-        }
-      }
-      return { type: 'quote', data: { text: unescapeHtml(getInnerText(el)).trim(), attribution: attribution ? unescapeHtml(getInnerText({ children: el.children })).trim() : '' } };
+      return { type: 'quote', data: { text: unescapeHtml(getInnerText(el)).trim(), attribution: getCiteAttribution(el) ? unescapeHtml(getInnerText({ children: el.children })).trim() : '' } };
     }
 
     if (tag === 'p' || tag === 'ul' || tag === 'ol') {

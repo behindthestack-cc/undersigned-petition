@@ -175,13 +175,17 @@ var pickerTypes = [
   function isPlainSlot(blockEl) {
     if (!blockEl) return false;
     var type = blockEl.getAttribute('data-block-type');
-    if (type === 'heading') return true;
-    if (type === 'quote') return true;
-    return false;
+    return type === 'heading' || type === 'quote';
   }
 
   function isQuoteAttribution(el) {
     return el.classList.contains('flow-quote-attribution');
+  }
+
+  function insertPlainText(plainText) {
+    if (!plainText) return;
+    document.execCommand('insertText', false, plainText);
+    scheduleSave();
   }
 
   function uploadClipboardFile(file, gapIndex) {
@@ -267,29 +271,20 @@ var pickerTypes = [
     e.preventDefault();
 
     if (!html) {
-      if (plainText) {
-        document.execCommand('insertText', false, plainText);
-        scheduleSave();
-      }
+      insertPlainText(plainText);
       return;
     }
 
     var result = PasteSplitter.parsePastedHTML(html);
     if (result.blocks.length === 0 && result.imagesSkipped === 0) {
-      if (plainText) {
-        document.execCommand('insertText', false, plainText);
-        scheduleSave();
-      }
+      insertPlainText(plainText);
       return;
     }
 
     var blockId = blockEl.getAttribute('data-block-id');
     var blockIdx = findBlockIndex(blockId);
     if (blockIdx < 0) {
-      if (plainText) {
-        document.execCommand('insertText', false, plainText);
-        scheduleSave();
-      }
+      insertPlainText(plainText);
       return;
     }
 
@@ -297,10 +292,7 @@ var pickerTypes = [
     var splitResult = PasteSplitter.splitAtCaret(blocks, blockIdx, caretOffset, result.blocks);
 
     if (splitResult.insertedAt < 0) {
-      if (plainText) {
-        document.execCommand('insertText', false, plainText);
-        scheduleSave();
-      }
+      insertPlainText(plainText);
       return;
     }
 
