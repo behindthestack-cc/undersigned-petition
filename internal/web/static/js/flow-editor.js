@@ -53,9 +53,8 @@
     html += '<p class="text-xs font-mono text-gray-500 mb-4">$.title</p>';
     html += '</div>';
 
-    blocks.forEach(function(b, i) {
-      var blockEl = renderBlock(b, i);
-      html += blockEl;
+    blocks.forEach(function(b) {
+      html += renderBlock(b);
     });
 
     mountEl.innerHTML = html;
@@ -64,7 +63,7 @@
     bindBlockEvents();
   }
 
-  function renderBlock(b, index) {
+  function renderBlock(b) {
     var id = b.id;
     var type = b.type;
     var html = '';
@@ -167,8 +166,6 @@
           data.attribution = atEl ? atEl.textContent : '';
           break;
         case 'image':
-          var imgEl = blockEl.querySelector('img');
-          var captionEl = blockEl.querySelector('figcaption');
           var origBlock = blocks.find(function(b) { return b.id === id; });
           if (origBlock) {
             data.src = origBlock.data.src || '';
