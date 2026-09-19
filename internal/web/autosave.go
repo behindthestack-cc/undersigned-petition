@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -88,6 +89,11 @@ func (h *Handler) adminArticleAutosaveCreate(w http.ResponseWriter, r *http.Requ
 		return nil, http.StatusBadRequest, err
 	}
 
+	// Reject documents with a schema this build does not understand
+	if !blocks.SchemaSupported(&doc) {
+		return nil, http.StatusUnprocessableEntity, fmt.Errorf("document schema %d is not supported by this version", doc.Schema)
+	}
+
 	id, rev, _, err := h.articles.AutosaveCreate(&doc, adminEmail)
 	if err != nil {
 		return nil, http.StatusInternalServerError, err
@@ -116,6 +122,11 @@ func (h *Handler) adminArticleAutosaveEdit(w http.ResponseWriter, r *http.Reques
 	var doc blocks.Document
 	if err := json.Unmarshal(req.Document, &doc); err != nil {
 		return nil, http.StatusBadRequest, err
+	}
+
+	// Reject documents with a schema this build does not understand
+	if !blocks.SchemaSupported(&doc) {
+		return nil, http.StatusUnprocessableEntity, fmt.Errorf("document schema %d is not supported by this version", doc.Schema)
 	}
 
 	newRev, conflict, err := h.articles.AutosaveEdit(id, &doc, req.Rev, hash, adminEmail)

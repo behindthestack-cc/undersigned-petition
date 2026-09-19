@@ -11,7 +11,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// NewBlockID generates a new unique block ID.
+// SchemaSupported returns true if the document's schema version is no higher
+// than this build's CurrentSchema. Documents with a newer schema cannot be
+// safely edited because the envelope structure may have changed.
+func SchemaSupported(doc *Document) bool {
+	return doc.Schema <= CurrentSchema
+}
+
+// SchemaSupportedInt is the same check for an integer schema value.
+func SchemaSupportedInt(schema int) bool {
+	return schema <= CurrentSchema
+}
+
 func NewBlockID() string {
 	return uuid.New().String()
 }

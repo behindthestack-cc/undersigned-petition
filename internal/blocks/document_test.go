@@ -668,6 +668,42 @@ func TestFill_UnknownBlockType_PassThrough(t *testing.T) {
 	}
 }
 
+func TestSchemaSupported_Current(t *testing.T) {
+	if !SchemaSupportedInt(1) {
+		t.Error("Schema 1 should be supported")
+	}
+	doc := &Document{Schema: 1}
+	if !SchemaSupported(doc) {
+		t.Error("Schema 1 document should be supported")
+	}
+}
+
+func TestSchemaSupported_Zero(t *testing.T) {
+	if !SchemaSupportedInt(0) {
+		t.Error("Schema 0 should be supported (old default)")
+	}
+}
+
+func TestSchemaSupported_Older(t *testing.T) {
+	doc := &Document{Schema: 0}
+	if !SchemaSupported(doc) {
+		t.Error("Schema 0 document should be supported")
+	}
+}
+
+func TestSchemaSupported_Newer(t *testing.T) {
+	if SchemaSupportedInt(2) {
+		t.Error("Schema 2 should NOT be supported")
+	}
+	if SchemaSupportedInt(99) {
+		t.Error("Schema 99 should NOT be supported")
+	}
+	doc := &Document{Schema: 2}
+	if SchemaSupported(doc) {
+		t.Error("Schema 2 document should NOT be supported")
+	}
+}
+
 func strPtr(s string) *string { return &s }
 
 func fullDocument() *Document {

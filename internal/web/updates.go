@@ -35,6 +35,7 @@ type adminArticleEditData struct {
 	Article            *store.Article
 	Saved              bool
 	UnpublishedChanges bool
+	ReadOnly           bool
 	DefaultLocale      string
 	Rev                int
 	LastHash           string
@@ -200,6 +201,19 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		lastHash = revInfo.Hash
 	}
 
+	// Detect if the document schema is newer than this build supports
+	readOnly := false
+	if a.DocumentJSON != "" {
+		var docRaw struct {
+			Schema int `json:"schema"`
+		}
+		if err := json.Unmarshal([]byte(a.DocumentJSON), &docRaw); err == nil {
+			if !blocks.SchemaSupportedInt(docRaw.Schema) {
+				readOnly = true
+			}
+		}
+	}
+
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
 		Loc:                loc,
 		AdminEmail:         adminEmail,
@@ -207,6 +221,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		BypassActive:       h.bypassActive(),
 		Article:            a,
 		UnpublishedChanges: a.HasUnpublishedChanges(),
+		ReadOnly:           readOnly,
 		ActiveAdminNav:     "articles",
 		DefaultLocale:      i18n.DefaultLocale().Code,
 		Rev:                rev,

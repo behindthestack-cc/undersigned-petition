@@ -268,6 +268,8 @@ admin.article_edit.image_keep: "Conserver l'image actuelle"
 admin.article_edit.image_label: "Image à la une :"
 admin.article_edit.upload_image: "Télécharger une image"
 admin.article_edit.js_required: "L'éditeur Flow nécessite JavaScript. Veuillez activer JavaScript ou utiliser un navigateur moderne."
+admin.article_edit.schema_unsupported_heading: "Lecture seule : schéma plus récent"
+admin.article_edit.schema_unsupported_body: "Ce document a été écrit par une version plus récente du site. L'édition et la sauvegarde sont désactivées pour éviter la perte de données. La page publique affiche toujours ce qui peut être rendu."
 
 admin.purge.page_title: "Purger les données personnelles — Admin"
 admin.purge.heading: "Purger les données personnelles"

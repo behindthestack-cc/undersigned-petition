@@ -464,3 +464,93 @@ func TestAutosave_CSRFMissingFromHeader(t *testing.T) {
 		t.Errorf("missing CSRF header: status = %d, want 403\nbody: %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestAutosave_rejectsUnsupportedSchema(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+
+	// Schema 2 is newer than CurrentSchema (1)
+	doc := &blocks.Document{
+		Schema: 2,
+		Blocks: []blocks.Block{{
+			ID:       blocks.NewBlockID(),
+			Type:     blocks.BlockTypeRichText,
+			RichText: &blocks.RichTextFields{HTML: "<p>body</p>"},
+		}},
+	}
+	docJSON, _ := json.Marshal(doc)
+	payload := autosavePayload{Document: json.RawMessage(docJSON), Rev: 0}
+	body, _ := json.Marshal(payload)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/admin/articles/autosave", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	for _, c := range allCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("unsupported schema: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestAutosave_editRejectsUnsupportedSchema(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+
+	// Create a valid article first
+	doc1 := blocks.ArticleBodyToDocument("Schema Test", "<p>Body</p>")
+	doc1JSON, _ := json.Marshal(doc1)
+	payload1 := autosavePayload{Document: json.RawMessage(doc1JSON), Rev: 0}
+	body1, _ := json.Marshal(payload1)
+
+	rr1 := httptest.NewRecorder()
+	req1 := httptest.NewRequest("POST", "/admin/articles/autosave", bytes.NewReader(body1))
+	req1.Header.Set("Content-Type", "application/json")
+	req1.Header.Set("X-CSRF-Token", csrfToken)
+	for _, c := range allCookies {
+		req1.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr1, req1)
+	if rr1.Code != http.StatusOK {
+		t.Fatalf("create: status = %d", rr1.Code)
+	}
+	var createResp struct {
+		ID  int64 `json:"id"`
+		Rev int   `json:"rev"`
+	}
+	json.NewDecoder(rr1.Body).Decode(&createResp)
+
+	// Now edit with unsupported schema (2)
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	doc2 := &blocks.Document{
+		Schema: 2,
+		Blocks: []blocks.Block{{
+			ID:       blocks.NewBlockID(),
+			Type:     blocks.BlockTypeRichText,
+			RichText: &blocks.RichTextFields{HTML: "<p>new body</p>"},
+		}},
+	}
+	doc2JSON, _ := json.Marshal(doc2)
+	payload2 := autosavePayload{Document: json.RawMessage(doc2JSON), Rev: createResp.Rev}
+	body2, _ := json.Marshal(payload2)
+
+	rr2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/autosave", createResp.ID), bytes.NewReader(body2))
+	req2.Header.Set("Content-Type", "application/json")
+	req2.Header.Set("X-CSRF-Token", csrfToken2)
+	for _, c := range allCookies2 {
+		req2.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr2, req2)
+
+	if rr2.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("edit with unsupported schema: status = %d, want 422\nbody: %s", rr2.Code, rr2.Body.String())
+	}
+}
