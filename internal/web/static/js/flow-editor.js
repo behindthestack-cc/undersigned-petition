@@ -284,7 +284,7 @@ html += '<div class="flex items-center gap-2 mb-1">';
       else if (blockType === 'heading') { targetTypes = ['rich_text', 'quote']; }
       else if (blockType === 'quote') { targetTypes = ['rich_text', 'heading']; }
       targetTypes.forEach(function(t) {
-        var label = t === 'rich_text' ? 'Text' : t.charAt(0).toUpperCase() + t.slice(1);
+        var label = blockDisplayLabel(t);
         items += '<button class="flow-menu-btn" data-action="convert" data-block-id="' + blockId + '" data-target-type="' + t + '">Turn into ' + label + '</button>';
       });
     }
@@ -540,6 +540,13 @@ html += '<div class="flex items-center gap-2 mb-1">';
       case 'image': return 'image';
       default: return 'block';
     }
+  }
+
+  function blockDisplayLabel(type) {
+    for (var i = 0; i < pickerTypes.length; i++) {
+      if (pickerTypes[i].type === type) return pickerTypes[i].label;
+    }
+    return '';
   }
 
   function showRecoveryStrip(blockData, message, index) {
@@ -799,7 +806,7 @@ function bindGapEvents() {
       return;
     }
     if (pickerReplaceBlockId) {
-      replaceBlock(pickerReplaceBlockId, blockType);
+      convertBlock(pickerReplaceBlockId, blockType);
     } else if (pickerGapIndex >= 0) {
       insertBlockAt(pickerGapIndex, blockType);
     }
@@ -820,16 +827,6 @@ function bindGapEvents() {
     focusBlock(newBlock.id);
   }
 
-  function replaceBlock(blockId, type) {
-    var idx = -1;
-    for (var i = 0; i < blocks.length; i++) {
-      if (blocks[i].id === blockId) { idx = i; break; }
-    }
-    if (idx < 0) return;
-
-    convertBlock(blockId, type);
-  }
-
   function convertBlock(blockId, targetType) {
     var blockIdx = findBlockIndex(blockId);
     if (blockIdx < 0) return;
@@ -837,7 +834,7 @@ function bindGapEvents() {
     var block = blocks[blockIdx];
     var losses = blockUtils.computeLoss(block, targetType);
 
-    var targetLabel = targetType === 'rich_text' ? 'Text' : targetType.charAt(0).toUpperCase() + targetType.slice(1);
+    var targetLabel = blockDisplayLabel(targetType);
 
     if (losses.length > 0) {
       showRecoveryStrip(block, blockUtils.lossMessage(targetLabel, losses), blockIdx);
