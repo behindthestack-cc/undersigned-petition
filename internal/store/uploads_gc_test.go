@@ -23,9 +23,10 @@ func TestUploadsGarbageCollect(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// Set mtime to 8 days ago
 		eightDaysAgo := clock.Now().Add(-8 * 24 * time.Hour)
-		os.Chtimes(orphanFile, eightDaysAgo, eightDaysAgo)
+		if err := os.Chtimes(orphanFile, eightDaysAgo, eightDaysAgo); err != nil {
+			t.Fatal(err)
+		}
 
 		orphans, err := UploadsGarbageCollect(db, uploadDir, clock.Now(), true)
 		if err != nil {
@@ -38,7 +39,6 @@ func TestUploadsGarbageCollect(t *testing.T) {
 			t.Errorf("orphan filename = %q, want %q", orphans[0], "deadbeef.jpg")
 		}
 
-		// File should still exist
 		if _, err := os.Stat(orphanFile); os.IsNotExist(err) {
 			t.Error("dry run should not delete files, but file is gone")
 		}
@@ -57,11 +57,14 @@ func TestUploadsGarbageCollect(t *testing.T) {
 		}
 
 		eightDaysAgo := clock.Now().Add(-8 * 24 * time.Hour)
-		os.Chtimes(orphanFile, eightDaysAgo, eightDaysAgo)
-		os.Chtimes(keepFile, eightDaysAgo, eightDaysAgo)
+		if err := os.Chtimes(orphanFile, eightDaysAgo, eightDaysAgo); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(keepFile, eightDaysAgo, eightDaysAgo); err != nil {
+			t.Fatal(err)
+		}
 
-		// Reference keepFile in a content document
-		seedDocumentWithImage(t, db, blocks.BlockTypeImage, &blocks.ImageFields{
+		seedDocumentWithImage(t, db, &blocks.ImageFields{
 			Src:        "/uploads/referenced.jpg",
 			Alt:        "alt text",
 			Decorative: false,
@@ -78,11 +81,9 @@ func TestUploadsGarbageCollect(t *testing.T) {
 			t.Errorf("orphan filename = %q, want %q", orphans[0], "deadbeef.jpg")
 		}
 
-		// Orphan file should be deleted
 		if _, err := os.Stat(orphanFile); !os.IsNotExist(err) {
 			t.Error("apply should delete orphan files")
 		}
-		// Referenced file should still exist
 		if _, err := os.Stat(keepFile); os.IsNotExist(err) {
 			t.Error("referenced file should not be deleted")
 		}
@@ -97,9 +98,10 @@ func TestUploadsGarbageCollect(t *testing.T) {
 			t.Fatal(err)
 		}
 		eightDaysAgo := clock.Now().Add(-8 * 24 * time.Hour)
-		os.Chtimes(germanFile, eightDaysAgo, eightDaysAgo)
+		if err := os.Chtimes(germanFile, eightDaysAgo, eightDaysAgo); err != nil {
+			t.Fatal(err)
+		}
 
-		// Insert into content_documents as 'published', locale 'de'
 		doc := &blocks.Document{
 			Schema: 1,
 			Blocks: []blocks.Block{{
@@ -137,9 +139,11 @@ func TestUploadsGarbageCollect(t *testing.T) {
 			t.Fatal(err)
 		}
 		eightDaysAgo := clock.Now().Add(-8 * 24 * time.Hour)
-		os.Chtimes(workingFile, eightDaysAgo, eightDaysAgo)
+		if err := os.Chtimes(workingFile, eightDaysAgo, eightDaysAgo); err != nil {
+			t.Fatal(err)
+		}
 
-		seedDocumentWithImage(t, db, blocks.BlockTypeImage, &blocks.ImageFields{
+		seedDocumentWithImage(t, db, &blocks.ImageFields{
 			Src:        "/uploads/working.jpg",
 			Alt:        "alt",
 			Decorative: false,
@@ -163,7 +167,9 @@ func TestUploadsGarbageCollect(t *testing.T) {
 			t.Fatal(err)
 		}
 		eightDaysAgo := clock.Now().Add(-8 * 24 * time.Hour)
-		os.Chtimes(heroFile, eightDaysAgo, eightDaysAgo)
+		if err := os.Chtimes(heroFile, eightDaysAgo, eightDaysAgo); err != nil {
+			t.Fatal(err)
+		}
 
 		id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Hero Article", "<p>Body</p>"), "admin@example.com", clock.Now())
 		if err != nil {
@@ -191,7 +197,9 @@ func TestUploadsGarbageCollect(t *testing.T) {
 			t.Fatal(err)
 		}
 		eightDaysAgo := clock.Now().Add(-8 * 24 * time.Hour)
-		os.Chtimes(pubHeroFile, eightDaysAgo, eightDaysAgo)
+		if err := os.Chtimes(pubHeroFile, eightDaysAgo, eightDaysAgo); err != nil {
+			t.Fatal(err)
+		}
 
 		id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Published Hero", "<p>Body</p>"), "admin@example.com", clock.Now())
 		if err != nil {
@@ -200,7 +208,6 @@ func TestUploadsGarbageCollect(t *testing.T) {
 		s.UpdateImagePath(id, "/uploads/pubhero.jpg")
 		s.PublishArticle(id, "pub-hero", "admin@example.com", clock.Now())
 
-		// Remove the working copy image path — only published should reference it
 		s.UpdateImagePath(id, "")
 
 		orphans, err := UploadsGarbageCollect(db, uploadDir, clock.Now(), true)
@@ -220,9 +227,10 @@ func TestUploadsGarbageCollect(t *testing.T) {
 		if err := os.WriteFile(youngFile, []byte("data"), 0644); err != nil {
 			t.Fatal(err)
 		}
-		// 6 days ago — younger than 7 day threshold
 		sixDaysAgo := clock.Now().Add(-6 * 24 * time.Hour)
-		os.Chtimes(youngFile, sixDaysAgo, sixDaysAgo)
+		if err := os.Chtimes(youngFile, sixDaysAgo, sixDaysAgo); err != nil {
+			t.Fatal(err)
+		}
 
 		orphans, err := UploadsGarbageCollect(db, uploadDir, clock.Now(), true)
 		if err != nil {
@@ -241,13 +249,14 @@ func TestUploadsGarbageCollect(t *testing.T) {
 		if err := os.MkdirAll(subDir, 0755); err != nil {
 			t.Fatal(err)
 		}
-		// File inside subdirectory
 		subFile := filepath.Join(subDir, "nested.jpg")
 		if err := os.WriteFile(subFile, []byte("data"), 0644); err != nil {
 			t.Fatal(err)
 		}
 		eightDaysAgo := clock.Now().Add(-8 * 24 * time.Hour)
-		os.Chtimes(subFile, eightDaysAgo, eightDaysAgo)
+		if err := os.Chtimes(subFile, eightDaysAgo, eightDaysAgo); err != nil {
+			t.Fatal(err)
+		}
 
 		orphans, err := UploadsGarbageCollect(db, uploadDir, clock.Now(), true)
 		if err != nil {
@@ -279,13 +288,13 @@ func newUploadGCTestStore(t *testing.T) (*PetitionStore, *sql.DB, *fakeClock) {
 }
 
 // seedDocumentWithImage inserts a content_document row with an image block using the given fields.
-func seedDocumentWithImage(t *testing.T, db *sql.DB, blockType blocks.BlockType, image *blocks.ImageFields) {
+func seedDocumentWithImage(t *testing.T, db *sql.DB, image *blocks.ImageFields) {
 	t.Helper()
 	doc := &blocks.Document{
 		Schema: 1,
 		Blocks: []blocks.Block{{
 			ID:    blocks.NewBlockID(),
-			Type:  blockType,
+			Type:  blocks.BlockTypeImage,
 			Image: image,
 		}},
 	}

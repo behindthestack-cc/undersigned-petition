@@ -11,8 +11,6 @@ import (
 	"petition/internal/blocks"
 )
 
-// uploadAgeThreshold is the minimum age of an unreferenced upload before it
-// can be deleted by garbage collection. Set to 7 days.
 const uploadAgeThreshold = 7 * 24 * time.Hour
 
 // UploadsGarbageCollect finds orphaned upload files in uploadDir that are not
@@ -40,7 +38,6 @@ func UploadsGarbageCollect(db *sql.DB, uploadDir string, now time.Time, dryRun b
 		}
 		name := entry.Name()
 
-		// Skip files in referenced set
 		if refs[name] {
 			continue
 		}
@@ -74,7 +71,6 @@ func UploadsGarbageCollect(db *sql.DB, uploadDir string, now time.Time, dryRun b
 func collectReferencedPaths(db *sql.DB) (map[string]bool, error) {
 	refs := make(map[string]bool)
 
-	// Collect from content_documents — all stages, all locales
 	rows, err := db.Query(`SELECT document FROM content_documents`)
 	if err != nil {
 		return nil, fmt.Errorf("query content_documents: %w", err)
@@ -95,7 +91,6 @@ func collectReferencedPaths(db *sql.DB) (map[string]bool, error) {
 		return nil, fmt.Errorf("rows iteration: %w", err)
 	}
 
-	// Collect from articles — working and published image paths
 	aRows, err := db.Query(`SELECT COALESCE(image_path,''), COALESCE(published_image_path,'') FROM articles`)
 	if err != nil {
 		return nil, fmt.Errorf("query articles: %w", err)
