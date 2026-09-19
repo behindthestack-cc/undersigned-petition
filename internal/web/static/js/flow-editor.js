@@ -48,6 +48,24 @@
     statusEl.classList.remove('hidden');
   }
 
+  function escapeHtml(s) {
+    if (!s) return '';
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
+  }
+
+  function escapeAttr(s) {
+    if (!s) return '';
+    return s.replace(/&/g, '&amp;').replace(/\"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function headingTag(level) {
+    return level === 3 ? 'h3' : 'h2';
+  }
+
+  function headingLabel(level) {
+    return level === 3 ? 'H3' : 'H2';
+  }
+
   function render() {
     var html = '';
 
@@ -85,8 +103,8 @@
       case 'heading':
         var level = b.data.level || 2;
         var text = b.data.text || '';
-        var tag = level === 3 ? 'h3' : 'h2';
-        var levelLabel = level === 3 ? 'H3' : 'H2';
+        var tag = headingTag(level);
+        var levelLabel = headingLabel(level);
         html += '<div class="flow-block flex mb-4" data-block-id="' + id + '" data-block-type="' + type + '">';
         html += '<div class="flow-gutter w-8 flex-shrink-0 flex flex-col items-center pt-1">';
         html += '<button type="button" class="flow-heading-level text-xs font-mono text-gray-400 hover:text-gray-700 focus:text-gray-700 cursor-pointer bg-transparent border border-gray-200 hover:border-gray-400 rounded px-1 py-0.5 leading-tight" title="Toggle heading level">' + levelLabel + '</button>';
@@ -145,7 +163,7 @@
         if (!headingEl) return;
         var currentLevel = parseInt(headingEl.getAttribute('data-level') || '2', 10);
         var newLevel = currentLevel === 2 ? 3 : 2;
-        var newTag = newLevel === 3 ? 'h3' : 'h2';
+        var newTag = headingTag(newLevel);
         var text = headingEl.textContent || '';
         var newEl = document.createElement(newTag);
         newEl.className = headingEl.className;
@@ -153,7 +171,7 @@
         newEl.setAttribute('data-level', '' + newLevel);
         newEl.textContent = text;
         headingEl.parentNode.replaceChild(newEl, headingEl);
-        btn.textContent = newLevel === 3 ? 'H3' : 'H2';
+        btn.textContent = headingLabel(newLevel);
         newEl.addEventListener('input', scheduleSave);
         newEl.focus();
         scheduleSave();
@@ -165,7 +183,7 @@
     if (toolbarEl) return;
     toolbarEl = document.createElement('div');
     toolbarEl.id = 'flow-floating-toolbar';
-    toolbarEl.className = 'flow-toolbar hidden fixed z-50 bg-white border border-gray-300 rounded-md shadow-lg px-1 py-1 flex gap-0.5';
+    toolbarEl.className = 'flow-toolbar fixed z-50 bg-white border border-gray-300 rounded-md shadow-lg px-1 py-1 flex gap-0.5';
     toolbarEl.style.display = 'none';
     toolbarEl.innerHTML =
       '<button type="button" class="flow-toolbar-btn px-2 py-1 text-sm font-bold hover:bg-gray-100 rounded cursor-pointer" data-cmd="bold" title="Bold">B</button>' +
