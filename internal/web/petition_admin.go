@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"petition/internal/blocks"
 	"petition/internal/web/i18n"
 )
 
@@ -60,7 +61,8 @@ func (h *Handler) adminPetitionSubmit(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
-	if err := h.svc.EditBody(body, adminEmail); err != nil {
+	doc := blocks.PetitionBodyToDocument(body)
+	if err := h.svc.EditBody(doc, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}

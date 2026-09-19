@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"petition/internal/blocks"
 	"petition/internal/domain"
 )
 
@@ -221,7 +222,7 @@ func TestCreateSessionWithAudit(t *testing.T) {
 func TestCreatePetitionVersion_targetID(t *testing.T) {
 	s, db := newTestStore(t)
 
-	versionID, err := s.CreatePetitionVersion("new body text", "admin@example.com", testNow)
+	versionID, err := s.CreatePetitionVersion(blocks.PetitionBodyToDocument("new body text"), "admin@example.com", testNow)
 	if err != nil {
 		t.Fatalf("CreatePetitionVersion: %v", err)
 	}

@@ -29,7 +29,7 @@ type PublicData struct {
 
 // CreatePetitionVersion inserts a new immutable PetitionVersion row, writes both
 // content_documents rows (working and published), and records an audit entry.
-func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time) (versionID int64, err error) {
+func (s *PetitionStore) CreatePetitionVersion(doc *blocks.Document, actor string, now time.Time) (versionID int64, err error) {
 	var petitionID int64
 	if err := s.db.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID); err != nil {
 		return 0, fmt.Errorf("get petition id: %w", err)
@@ -48,7 +48,6 @@ func (s *PetitionStore) CreatePetitionVersion(body, actor string, now time.Time)
 			return AuditEntry{}, err
 		}
 
-		doc := blocks.PetitionBodyToDocument(body)
 		docJSON, err := json.Marshal(doc)
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)

@@ -3,6 +3,7 @@ package service
 import (
 	"time"
 
+	"petition/internal/blocks"
 	"petition/internal/domain"
 	"petition/internal/store"
 )
@@ -11,7 +12,7 @@ import (
 type petitionStore interface {
 	PublicData() (store.PublicData, error)
 	PublicDataByLocale(requestedLocale string, chain []string) (store.PublicData, error)
-	CreatePetitionVersion(body, actor string, now time.Time) (int64, error)
+	CreatePetitionVersion(doc *blocks.Document, actor string, now time.Time) (int64, error)
 	SetPetitionGoal(goal *int64, actor string, now time.Time) error
 	SetPetitionOpen(open bool, actor string, now time.Time) error
 	FailedEmailJobsCount() (int, error)
@@ -73,9 +74,10 @@ func (s *PetitionService) IsPetitionOpen() (bool, error) {
 	return d.Open, nil
 }
 
-// EditBody creates a new immutable Petition Version and advances the current pointer.
-func (s *PetitionService) EditBody(body, actor string) error {
-	_, err := s.store.CreatePetitionVersion(body, actor, s.clock.Now())
+// EditBody creates a new immutable Petition Version from a Block Document and
+// advances the current pointer.
+func (s *PetitionService) EditBody(doc *blocks.Document, actor string) error {
+	_, err := s.store.CreatePetitionVersion(doc, actor, s.clock.Now())
 	return err
 }
 
