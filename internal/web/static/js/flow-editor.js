@@ -95,8 +95,10 @@ var pickerTypes = [
   function injectStyles() {
     var style = document.createElement('style');
     style.textContent = [
-      '.flow-handle { cursor: grab; user-select: none; color: #9ca3af; font-size: 1.125rem; line-height: 1; width: 100%; text-align: center; background: none; border: none; padding: 0; }',
+      '.flow-handle { opacity: 0; transition: opacity 0.15s; cursor: grab; user-select: none; color: #9ca3af; font-size: 1.125rem; line-height: 1; width: 100%; text-align: center; background: none; border: none; padding: 0; }',
+      '.flow-block:hover .flow-handle, .flow-block:focus-within .flow-handle { opacity: 1; }',
       '.flow-handle:active { cursor: grabbing; }',
+      '.flow-handle:hover { color: #374151; }',
       '.flow-gap.drop-active .flow-gap-rule { background: #7c3aed; height: 4px; }',
       '.flow-block.drag-source { opacity: 0.4; }',
       '.flow-block.dragging { transform: scale(1.02); box-shadow: 0 8px 24px rgba(0,0,0,0.15); z-index: 100; position: relative; background: white; }',
