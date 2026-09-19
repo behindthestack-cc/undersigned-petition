@@ -162,6 +162,154 @@ var pickerTypes = [
       '</div>';
   }
 
+  function getCaretOffset(el) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return -1;
+    var range = sel.getRangeAt(0);
+    var pre = range.cloneRange();
+    pre.selectNodeContents(el);
+    pre.setEnd(range.endContainer, range.endOffset);
+    return pre.toString().length;
+  }
+
+  function isPlainSlot(blockEl) {
+    if (!blockEl) return false;
+    var type = blockEl.getAttribute('data-block-type');
+    return type === 'heading' || type === 'quote';
+  }
+
+  function isQuoteAttribution(el) {
+    return el.classList.contains('flow-quote-attribution');
+  }
+
+  function insertPlainText(plainText) {
+    if (!plainText) return;
+    document.execCommand('insertText', false, plainText);
+    scheduleSave();
+  }
+
+  function uploadClipboardFile(file, gapIndex) {
+    setStatus('saving', 'Uploading image\u2026');
+    var formData = new FormData();
+    formData.append('csrf_token', getCSRFToken());
+    formData.append('file', file);
+    fetch('/admin/uploads', {
+      method: 'POST',
+      body: formData
+    }).then(function(resp) {
+      if (!resp.ok) return resp.text().then(function(text) { throw new Error(text); });
+      return resp.json();
+    }).then(function(data) {
+      var defaultData = { src: data.path, alt: '', title: '', caption: '', decorative: false };
+      var newBlock = { id: crypto.randomUUID(), type: 'image' };
+      for (var key in defaultData) newBlock[key] = defaultData[key];
+      var idx = gapIndex >= 0 ? gapIndex : blocks.length;
+      blocks.splice(idx, 0, { id: newBlock.id, type: 'image', data: newBlock });
+      hasChanges = true;
+      render();
+      scheduleSave();
+      setStatus('saved', 'Image pasted');
+    }).catch(function(err) {
+      setStatus('error', 'Upload failed: ' + err.message);
+    });
+  }
+
+  function onPaste(e) {
+    var target = e.target;
+    if (!target.isContentEditable && target !== titleInput) return;
+
+    var html = e.clipboardData.getData('text/html');
+    var plainText = e.clipboardData.getData('text/plain');
+    var items = Array.from(e.clipboardData.items || []);
+
+    // Clipboard image file (screenshot), only when no HTML
+    if (!html) {
+      for (var ci = 0; ci < items.length; ci++) {
+        if (items[ci].type.startsWith('image/')) {
+          var file = items[ci].getAsFile();
+          if (file) {
+            e.preventDefault();
+            var blockEl = target.closest('.flow-block');
+            var idx = blockEl ? parseInt(blockEl.getAttribute('data-gap-index') || '-1', 10) : -1;
+            if (idx < 0) {
+              for (var gi = 0; gi <= blocks.length; gi++) {
+                var gapEl = mountEl.querySelector('.flow-gap[data-gap-index="' + gi + '"]');
+                if (gapEl) { idx = gi; break; }
+              }
+            }
+            uploadClipboardFile(file, idx >= 0 ? idx : blocks.length);
+            return;
+          }
+        }
+      }
+    }
+
+    if (target === titleInput) {
+      e.preventDefault();
+      var text = plainText || html || '';
+      text = PasteSplitter.flattenToPlainText(text);
+      document.execCommand('insertText', false, text);
+      scheduleSave();
+      return;
+    }
+
+    var blockEl = target.closest('.flow-block');
+    if (!blockEl) return;
+
+    if (isPlainSlot(blockEl) || isQuoteAttribution(target)) {
+      e.preventDefault();
+      var text = plainText || html || '';
+      text = PasteSplitter.flattenToPlainText(text);
+      document.execCommand('insertText', false, text);
+      scheduleSave();
+      return;
+    }
+
+    var type = blockEl.getAttribute('data-block-type');
+    if (type !== 'rich_text') return;
+
+    e.preventDefault();
+
+    if (!html) {
+      insertPlainText(plainText);
+      return;
+    }
+
+    var result = PasteSplitter.parsePastedHTML(html);
+    if (result.blocks.length === 0 && result.imagesSkipped === 0) {
+      insertPlainText(plainText);
+      return;
+    }
+
+    var blockId = blockEl.getAttribute('data-block-id');
+    var blockIdx = findBlockIndex(blockId);
+    if (blockIdx < 0) {
+      insertPlainText(plainText);
+      return;
+    }
+
+    var caretOffset = getCaretOffset(target);
+    var splitResult = PasteSplitter.splitAtCaret(blocks, blockIdx, caretOffset, result.blocks);
+
+    if (splitResult.insertedAt < 0) {
+      insertPlainText(plainText);
+      return;
+    }
+
+    blocks = splitResult.blocks;
+    hasChanges = true;
+
+    var msg = 'Pasted ' + result.blocks.length + ' block' + (result.blocks.length > 1 ? 's' : '');
+    if (result.imagesSkipped > 0) {
+      msg += ' \u00b7 ' + result.imagesSkipped + ' image' + (result.imagesSkipped > 1 ? 's' : '') + ' skipped';
+    }
+
+    dismissRecoveryStrip();
+    showRecoveryStrip(blocks[splitResult.insertedAt >= blocks.length ? blockIdx : splitResult.insertedAt], msg);
+    render();
+    scheduleSave();
+  }
+
   function getBlockTypeTopOffset(type, level) {
     switch (type) {
       case 'rich_text': return '0';
@@ -416,6 +564,8 @@ html += '<div class="flex items-center gap-2 mb-1">';
       block.addEventListener('touchmove', onBlockTouchMove, { passive: false });
       block.addEventListener('touchend', onBlockTouchEnd);
     });
+
+    mountEl.addEventListener('paste', onPaste);
   }
 
   function onContentInput(e) {

@@ -93,7 +93,7 @@ test: js-test ## Run all Go tests
 	go test ./...
 
 .PHONY: js-test
-js-test: ## Run JS unit tests (block-utils)
+js-test: ## Run JS unit tests (all *.test.js)
 	node --test internal/web/static/js/*.test.js
 
 .PHONY: vet
@@ -105,7 +105,7 @@ fmt: ## Format Go code
 	go fmt ./...
 
 .PHONY: check
-check: fmt vet test css-check ## Run fmt, vet, tests, and the stale-CSS check
+check: fmt vet test-js test css-check ## Run fmt, vet, JS tests, Go tests, and the stale-CSS check
 
 ##@ Admin / DB
 
