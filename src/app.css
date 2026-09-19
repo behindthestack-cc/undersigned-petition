@@ -290,12 +290,17 @@
     top: 50%;
     height: 2px;
     background: transparent;
-    transition: background 0.15s;
+    transition: background 0.15s, height 0.15s;
     pointer-events: none;
   }
 
   .flow-gap:hover .flow-gap-rule {
     background: #d1d5db;
+  }
+
+  .flow-gap.drop-active .flow-gap-rule {
+    background: #7c3aed;
+    height: 4px;
   }
 
   .flow-gap-plus {

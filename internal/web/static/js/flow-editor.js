@@ -44,6 +44,8 @@
   var savedRange = null;
   var recoveryData = null;
   var menuBlockId = null;
+  var dragBlockId = null;
+  var touchState = null;
 
   function formatTime() {
     var d = new Date();
@@ -95,9 +97,13 @@ var pickerTypes = [
   function injectStyles() {
     var style = document.createElement('style');
     style.textContent = [
-      '.flow-block .flow-handle { opacity: 0; transition: opacity 0.15s; cursor: pointer; user-select: none; color: #9ca3af; font-size: 1.125rem; line-height: 1; width: 100%; text-align: center; background: none; border: none; padding: 0; }',
+      '.flow-handle { opacity: 0; transition: opacity 0.15s; cursor: grab; user-select: none; color: #9ca3af; font-size: 1.125rem; line-height: 1; width: 100%; text-align: center; background: none; border: none; padding: 0; }',
       '.flow-block:hover .flow-handle, .flow-block:focus-within .flow-handle { opacity: 1; }',
+      '.flow-handle:active { cursor: grabbing; }',
       '.flow-handle:hover { color: #374151; }',
+      '.flow-gap.drop-active .flow-gap-rule { background: #7c3aed; height: 4px; }',
+      '.flow-block.drag-source { opacity: 0.4; }',
+      '.flow-block.dragging { transform: scale(1.02); box-shadow: 0 8px 24px rgba(0,0,0,0.15); z-index: 100; position: relative; background: white; }',
       '.flow-menu { display: none; position: absolute; left: 0; top: 100%; margin-top: 2px; background: #fff; border: 1px solid #d1d5db; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 50; min-width: 130px; }',
       '.flow-menu.open { display: block; }',
       '.flow-menu-btn { display: block; width: 100%; text-align: left; padding: 6px 12px; font-size: 0.875rem; background: none; border: none; cursor: pointer; }',
@@ -172,7 +178,7 @@ var pickerTypes = [
     var html = '';
 var topOffset = getBlockTypeTopOffset(type, b.data.level);
     var gutterHtml = '<div class="flow-gutter w-8 flex-shrink-0 relative" style="padding-top:' + topOffset + '">'
-      + '<button class="flow-handle" data-block-id="' + id + '" title="Block menu">&#x283F;</button>'
+      + '<button class="flow-handle" draggable="true" data-block-id="' + id + '" title="Block menu">&#x283F;</button>'
       + '<div class="flow-menu" data-block-id="' + id + '">'
       + '<button class="flow-menu-btn" data-action="duplicate" data-block-id="' + id + '">Duplicate</button>'
       + '<button class="flow-menu-btn danger" data-action="delete" data-block-id="' + id + '">Delete</button>'
@@ -196,7 +202,7 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         html += '<div class="flow-block flex mb-4" data-block-id="' + id + '" data-block-type="' + type + '">';
         html += '<div class="flow-gutter w-8 flex-shrink-0 relative" style="padding-top:' + topOffset + '">'
           + '<button type="button" class="flow-heading-level text-xs font-mono text-gray-400 hover:text-gray-700 focus:text-gray-700 cursor-pointer bg-transparent border border-gray-200 hover:border-gray-400 rounded px-1 py-0.5 leading-tight" title="Toggle heading level">' + levelLabel + '</button>'
-          + '<button class="flow-handle" data-block-id="' + id + '" title="Block menu">&#x283F;</button>'
+          + '<button class="flow-handle" draggable="true" data-block-id="' + id + '" title="Block menu">&#x283F;</button>'
           + '<div class="flow-menu" data-block-id="' + id + '">'
           + '<button class="flow-menu-btn" data-action="duplicate" data-block-id="' + id + '">Duplicate</button>'
           + '<button class="flow-menu-btn danger" data-action="delete" data-block-id="' + id + '">Delete</button>'
@@ -371,6 +377,24 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
     document.addEventListener('click', function() {
       closeMenu();
     });
+
+    mountEl.querySelectorAll('.flow-handle').forEach(function(handle) {
+      handle.addEventListener('dragstart', onHandleDragStart);
+    });
+
+    mountEl.querySelectorAll('.flow-gap').forEach(function(gap) {
+      gap.addEventListener('dragover', onGapDragOver);
+      gap.addEventListener('dragleave', onGapDragLeave);
+      gap.addEventListener('drop', onGapDrop);
+    });
+
+    document.addEventListener('dragend', clearDragStyles);
+
+    mountEl.querySelectorAll('.flow-block').forEach(function(block) {
+      block.addEventListener('touchstart', onBlockTouchStart, { passive: true });
+      block.addEventListener('touchmove', onBlockTouchMove, { passive: false });
+      block.addEventListener('touchend', onBlockTouchEnd);
+    });
   }
 
   function onContentInput(e) {
@@ -379,6 +403,19 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
   }
 
   function onContentKeydown(e) {
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      var blockEl = e.target.closest('.flow-block');
+      if (!blockEl) return;
+      var blockId = blockEl.getAttribute('data-block-id');
+      var currentIdx = findBlockIndex(blockId);
+      if (currentIdx < 0) return;
+      var isUp = e.key === 'ArrowUp';
+      if (isUp ? currentIdx === 0 : currentIdx === blocks.length - 1) return;
+      reorderBlock(blockId, isUp ? currentIdx : currentIdx + 2);
+      return;
+    }
+
     if (e.key === 'Backspace') {
       var el = e.target;
       if (!el.isContentEditable) return;
@@ -945,6 +982,125 @@ function bindGapEvents() {
     savedRange = range.cloneRange();
     showToolbar();
     positionToolbar(range);
+  }
+
+  function reorderBlock(blockId, targetGapIndex) {
+    var currentIdx = findBlockIndex(blockId);
+    if (currentIdx < 0) return;
+    if (targetGapIndex === currentIdx || targetGapIndex === currentIdx + 1) return;
+    var block = blocks[currentIdx];
+    blocks.splice(currentIdx, 1);
+    var insertIdx = targetGapIndex > currentIdx ? targetGapIndex - 1 : targetGapIndex;
+    blocks.splice(insertIdx, 0, block);
+    hasChanges = true;
+    render();
+    focusBlockContent(blockId);
+    scheduleSave();
+  }
+
+  function onHandleDragStart(e) {
+    dragBlockId = e.target.getAttribute('data-block-id');
+    e.dataTransfer.setData('text/plain', dragBlockId);
+    e.dataTransfer.effectAllowed = 'move';
+    var blockEl = mountEl.querySelector('.flow-block[data-block-id="' + dragBlockId + '"]');
+    if (blockEl) blockEl.classList.add('drag-source');
+  }
+
+  function onGapDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    e.currentTarget.classList.add('drop-active');
+  }
+
+  function onGapDragLeave(e) {
+    e.currentTarget.classList.remove('drop-active');
+  }
+
+  function onGapDrop(e) {
+    e.preventDefault();
+    e.currentTarget.classList.remove('drop-active');
+    var blockId = e.dataTransfer.getData('text/plain');
+    var gapIndex = parseInt(e.currentTarget.getAttribute('data-gap-index'), 10);
+    if (blockId && !isNaN(gapIndex)) {
+      reorderBlock(blockId, gapIndex);
+    }
+    clearDragStyles();
+  }
+
+  function clearDragStyles() {
+    mountEl.querySelectorAll('.flow-block.drag-source').forEach(function(el) { el.classList.remove('drag-source'); });
+    mountEl.querySelectorAll('.flow-gap.drop-active').forEach(function(el) { el.classList.remove('drop-active'); });
+    dragBlockId = null;
+  }
+
+  function onBlockTouchStart(e) {
+    var blockEl = e.currentTarget;
+    var blockId = blockEl.getAttribute('data-block-id');
+    var editable = blockEl.querySelector('[contenteditable="true"]');
+    if (editable && document.activeElement === editable) return;
+    var touch = e.touches[0];
+    touchState = {
+      blockId: blockId,
+      blockEl: blockEl,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      dragging: false,
+      timer: setTimeout(function() {
+        if (!touchState || touchState.dragging) return;
+        touchState.dragging = true;
+        touchState.blockEl.classList.add('dragging');
+        if (navigator.vibrate) navigator.vibrate(15);
+      }, 350)
+    };
+  }
+
+  function onBlockTouchMove(e) {
+    if (!touchState || touchState.blockId === null) return;
+    var touch = e.touches[0];
+    var dx = touch.clientX - touchState.startX;
+    var dy = touch.clientY - touchState.startY;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (!touchState.dragging) {
+      if (dist > 8) {
+        clearTouchState();
+      }
+      return;
+    }
+
+    e.preventDefault();
+    var gaps = mountEl.querySelectorAll('.flow-gap');
+    var touchY = touch.clientY;
+    var nearestGap = null;
+    var nearestDist = Infinity;
+    gaps.forEach(function(gap) {
+      var rect = gap.getBoundingClientRect();
+      var gapCenterY = rect.top + rect.height / 2;
+      var d = Math.abs(touchY - gapCenterY);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestGap = gap;
+      }
+    });
+    mountEl.querySelectorAll('.flow-gap.drop-active').forEach(function(g) { g.classList.remove('drop-active'); });
+    if (nearestGap) nearestGap.classList.add('drop-active');
+    touchState.targetGapIndex = nearestGap ? parseInt(nearestGap.getAttribute('data-gap-index'), 10) : -1;
+  }
+
+  function onBlockTouchEnd(e) {
+    if (!touchState) return;
+    if (touchState.dragging && touchState.targetGapIndex >= 0) {
+      reorderBlock(touchState.blockId, touchState.targetGapIndex);
+    }
+    clearTouchState();
+  }
+
+  function clearTouchState() {
+    if (!touchState) return;
+    if (touchState.timer) clearTimeout(touchState.timer);
+    mountEl.querySelectorAll('.flow-block.dragging').forEach(function(el) { el.classList.remove('dragging'); });
+    mountEl.querySelectorAll('.flow-gap.drop-active').forEach(function(el) { el.classList.remove('drop-active'); });
+    touchState = null;
   }
 
   function buildDocument() {

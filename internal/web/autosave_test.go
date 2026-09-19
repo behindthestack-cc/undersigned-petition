@@ -498,6 +498,99 @@ func TestAutosave_rejectsUnsupportedSchema(t *testing.T) {
 	}
 }
 
+func TestAutosave_reorderedBlocksSurviveRoundTrip(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+
+	// Create article with blocks [A, B, C]
+	doc := &blocks.Document{
+		Schema: 1,
+		Blocks: []blocks.Block{
+			{ID: blocks.NewBlockID(), Type: blocks.BlockTypeRichText, RichText: &blocks.RichTextFields{HTML: "<p>Block A</p>"}},
+			{ID: blocks.NewBlockID(), Type: blocks.BlockTypeRichText, RichText: &blocks.RichTextFields{HTML: "<p>Block B</p>"}},
+			{ID: blocks.NewBlockID(), Type: blocks.BlockTypeHeading, Heading: &blocks.HeadingFields{Text: "Block C", Level: 2}},
+		},
+	}
+	docJSON, _ := json.Marshal(doc)
+	payload := autosavePayload{Document: json.RawMessage(docJSON), Rev: 0}
+	body, _ := json.Marshal(payload)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/admin/articles/autosave", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	for _, c := range allCookies {
+		req.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("create: status = %d\nbody: %s", rr.Code, rr.Body.String())
+	}
+	var createResp struct {
+		ID  int64 `json:"id"`
+		Rev int   `json:"rev"`
+	}
+	json.NewDecoder(rr.Body).Decode(&createResp)
+
+	// Send reordered blocks [B, A, C] (simulating what client sends after drag-reorder)
+	reorderedDoc := &blocks.Document{
+		Schema: 1,
+		Blocks: []blocks.Block{
+			doc.Blocks[1], // B
+			doc.Blocks[0], // A
+			doc.Blocks[2], // C
+		},
+	}
+	reorderedJSON, _ := json.Marshal(reorderedDoc)
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	payload2 := autosavePayload{Document: json.RawMessage(reorderedJSON), Rev: createResp.Rev}
+	body2, _ := json.Marshal(payload2)
+
+	rr2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d/autosave", createResp.ID), bytes.NewReader(body2))
+	req2.Header.Set("Content-Type", "application/json")
+	req2.Header.Set("X-CSRF-Token", csrfToken2)
+	for _, c := range allCookies2 {
+		req2.AddCookie(c)
+	}
+	app.Handler.ServeHTTP(rr2, req2)
+	if rr2.Code != http.StatusOK {
+		t.Fatalf("reorder autosave: status = %d, want 200\nbody: %s", rr2.Code, rr2.Body.String())
+	}
+
+	// Verify stored document has blocks in reordered order [B, A, C]
+	var storedJSON string
+	app.DB.QueryRow(`SELECT document FROM content_documents WHERE entity_type='article' AND entity_id=? AND stage='working' AND locale='en'`, createResp.ID).Scan(&storedJSON)
+	var storedDoc blocks.Document
+	if err := json.Unmarshal([]byte(storedJSON), &storedDoc); err != nil {
+		t.Fatalf("unmarshal stored document: %v", err)
+	}
+	if len(storedDoc.Blocks) != 3 {
+		t.Fatalf("stored blocks count = %d, want 3", len(storedDoc.Blocks))
+	}
+	if storedDoc.Blocks[0].ID != doc.Blocks[1].ID {
+		t.Errorf("block[0].id = %q, want %q (Block B)", storedDoc.Blocks[0].ID, doc.Blocks[1].ID)
+	}
+	if storedDoc.Blocks[1].ID != doc.Blocks[0].ID {
+		t.Errorf("block[1].id = %q, want %q (Block A)", storedDoc.Blocks[1].ID, doc.Blocks[0].ID)
+	}
+	if storedDoc.Blocks[2].ID != doc.Blocks[2].ID {
+		t.Errorf("block[2].id = %q, want %q (Block C)", storedDoc.Blocks[2].ID, doc.Blocks[2].ID)
+	}
+	// Verify content is preserved per block
+	if storedDoc.Blocks[0].RichText == nil || storedDoc.Blocks[0].RichText.HTML != "<p>Block B</p>" {
+		t.Errorf("block[0] content mismatch")
+	}
+	if storedDoc.Blocks[1].RichText == nil || storedDoc.Blocks[1].RichText.HTML != "<p>Block A</p>" {
+		t.Errorf("block[1] content mismatch")
+	}
+	if storedDoc.Blocks[2].Heading == nil || storedDoc.Blocks[2].Heading.Text != "Block C" {
+		t.Errorf("block[2] content mismatch")
+	}
+}
+
 func TestAutosave_editRejectsUnsupportedSchema(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
