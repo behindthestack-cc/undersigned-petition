@@ -30,6 +30,9 @@
   var frozen = false;
   var hasChanges = false;
 
+  var toolbarEl = null;
+  var savedRange = null;
+
   function formatTime() {
     var d = new Date();
     return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
@@ -58,22 +61,22 @@
     });
 
     mountEl.innerHTML = html;
-    mountEl.className = 'flow-editor max-w-[720px] mx-auto';
+    mountEl.className = 'flow-editor max-w-[720px] mx-auto relative';
 
     bindBlockEvents();
+    initToolbar();
   }
 
   function renderBlock(b) {
     var id = b.id;
     var type = b.type;
     var html = '';
-    var gutterHtml = '<div class="flow-gutter w-8 flex-shrink-0"></div>';
 
     switch (type) {
       case 'rich_text':
         var content = b.data.html || '';
         html += '<div class="flow-block flex mb-4" data-block-id="' + id + '" data-block-type="' + type + '">';
-        html += gutterHtml;
+        html += '<div class="flow-gutter w-8 flex-shrink-0"></div>';
         html += '<div class="flow-block-body flex-1">';
         html += '<div class="flow-rich-text border border-gray-300 min-h-[100px] p-3 text-sm" contenteditable="true">' + content + '</div>';
         html += '</div></div>';
@@ -83,8 +86,11 @@
         var level = b.data.level || 2;
         var text = b.data.text || '';
         var tag = level === 3 ? 'h3' : 'h2';
+        var levelLabel = level === 3 ? 'H3' : 'H2';
         html += '<div class="flow-block flex mb-4" data-block-id="' + id + '" data-block-type="' + type + '">';
-        html += gutterHtml;
+        html += '<div class="flow-gutter w-8 flex-shrink-0 flex flex-col items-center pt-1">';
+        html += '<button type="button" class="flow-heading-level text-xs font-mono text-gray-400 hover:text-gray-700 focus:text-gray-700 cursor-pointer bg-transparent border border-gray-200 hover:border-gray-400 rounded px-1 py-0.5 leading-tight" title="Toggle heading level">' + levelLabel + '</button>';
+        html += '</div>';
         html += '<div class="flow-block-body flex-1">';
         html += '<' + tag + ' class="flow-heading border border-transparent hover:border-gray-300 focus:border-gray-300 p-1 -m-1 rounded outline-none" contenteditable="true" data-level="' + level + '">' + escapeHtml(text) + '</' + tag + '>';
         html += '</div></div>';
@@ -94,7 +100,7 @@
         var quoteText = b.data.text || '';
         var attribution = b.data.attribution || '';
         html += '<div class="flow-block flex mb-4" data-block-id="' + id + '" data-block-type="' + type + '">';
-        html += gutterHtml;
+        html += '<div class="flow-gutter w-8 flex-shrink-0"></div>';
         html += '<div class="flow-block-body flex-1 border-l-4 border-gray-400 pl-4">';
         html += '<div class="flow-quote-text text-sm italic" contenteditable="true">' + escapeHtml(quoteText) + '</div>';
         if (attribution !== undefined) {
@@ -105,7 +111,7 @@
 
       case 'image':
         html += '<div class="flow-block flex mb-4" data-block-id="' + id + '" data-block-type="' + type + '">';
-        html += gutterHtml;
+        html += '<div class="flow-gutter w-8 flex-shrink-0"></div>';
         html += '<div class="flow-block-body flex-1">';
         html += '<figure>';
         html += '<img src="' + escapeAttr(b.data.src || '') + '" alt="' + escapeAttr(b.data.alt || '') + '" class="max-w-full h-auto border border-gray-300">';
@@ -118,7 +124,7 @@
 
       default:
         html += '<div class="flow-block flex mb-4 text-gray-400 text-xs italic" data-block-id="' + id + '">';
-        html += gutterHtml;
+        html += '<div class="flow-gutter w-8 flex-shrink-0"></div>';
         html += '<div class="flow-block-body flex-1 p-2">Unknown block type: ' + type + '</div>';
         html += '</div>';
     }
@@ -130,16 +136,126 @@
     mountEl.querySelectorAll('[contenteditable="true"]').forEach(function(el) {
       el.addEventListener('input', scheduleSave);
     });
+
+    mountEl.querySelectorAll('.flow-heading-level').forEach(function(btn) {
+      btn.addEventListener('click', function(e) {
+        var blockEl = e.currentTarget.closest('.flow-block');
+        if (!blockEl) return;
+        var headingEl = blockEl.querySelector('.flow-heading');
+        if (!headingEl) return;
+        var currentLevel = parseInt(headingEl.getAttribute('data-level') || '2', 10);
+        var newLevel = currentLevel === 2 ? 3 : 2;
+        var newTag = newLevel === 3 ? 'h3' : 'h2';
+        var text = headingEl.textContent || '';
+        var newEl = document.createElement(newTag);
+        newEl.className = headingEl.className;
+        newEl.setAttribute('contenteditable', 'true');
+        newEl.setAttribute('data-level', '' + newLevel);
+        newEl.textContent = text;
+        headingEl.parentNode.replaceChild(newEl, headingEl);
+        btn.textContent = newLevel === 3 ? 'H3' : 'H2';
+        newEl.addEventListener('input', scheduleSave);
+        newEl.focus();
+        scheduleSave();
+      });
+    });
   }
 
-  function escapeHtml(s) {
-    if (!s) return '';
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  function initToolbar() {
+    if (toolbarEl) return;
+    toolbarEl = document.createElement('div');
+    toolbarEl.id = 'flow-floating-toolbar';
+    toolbarEl.className = 'flow-toolbar hidden fixed z-50 bg-white border border-gray-300 rounded-md shadow-lg px-1 py-1 flex gap-0.5';
+    toolbarEl.style.display = 'none';
+    toolbarEl.innerHTML =
+      '<button type="button" class="flow-toolbar-btn px-2 py-1 text-sm font-bold hover:bg-gray-100 rounded cursor-pointer" data-cmd="bold" title="Bold">B</button>' +
+      '<button type="button" class="flow-toolbar-btn px-2 py-1 text-sm italic hover:bg-gray-100 rounded cursor-pointer" data-cmd="italic" title="Italic">I</button>' +
+      '<button type="button" class="flow-toolbar-btn px-2 py-1 text-sm hover:bg-gray-100 rounded cursor-pointer line-through" data-cmd="strikeThrough" title="Strikethrough">S</button>' +
+      '<span class="w-px bg-gray-200 mx-0.5 self-stretch"></span>' +
+      '<button type="button" class="flow-toolbar-btn px-2 py-1 text-sm hover:bg-gray-100 rounded cursor-pointer" data-cmd="createLink" title="Link">\u2197</button>' +
+      '<span class="w-px bg-gray-200 mx-0.5 self-stretch"></span>' +
+      '<button type="button" class="flow-toolbar-btn px-2 py-1 text-sm hover:bg-gray-100 rounded cursor-pointer" data-cmd="insertUnorderedList" title="Bullet list">\u2022</button>' +
+      '<button type="button" class="flow-toolbar-btn px-2 py-1 text-sm hover:bg-gray-100 rounded cursor-pointer" data-cmd="insertOrderedList" title="Numbered list">1.</button>';
+
+    document.body.appendChild(toolbarEl);
+
+    toolbarEl.addEventListener('mousedown', function(e) {
+      e.preventDefault();
+    });
+
+    toolbarEl.addEventListener('click', function(e) {
+      var btn = e.target.closest('.flow-toolbar-btn');
+      if (!btn) return;
+      var cmd = btn.getAttribute('data-cmd');
+
+      if (savedRange) {
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(savedRange);
+      }
+
+      if (cmd === 'createLink') {
+        var url = prompt('Enter link URL:', 'https://');
+        if (url && url.trim()) {
+          document.execCommand('createLink', false, url.trim());
+        }
+      } else {
+        document.execCommand(cmd, false, null);
+      }
+
+      scheduleSave();
+      hideToolbar();
+    });
   }
 
-  function escapeAttr(s) {
-    if (!s) return '';
-    return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function showToolbar() {
+    if (!toolbarEl) return;
+    toolbarEl.style.display = 'flex';
+  }
+
+  function hideToolbar() {
+    if (!toolbarEl) return;
+    toolbarEl.style.display = 'none';
+    savedRange = null;
+  }
+
+  function positionToolbar(range) {
+    if (!toolbarEl || !range) return;
+    var rect = range.getBoundingClientRect();
+    if (!rect || rect.width === 0) return;
+    toolbarEl.style.left = Math.max(8, rect.left + rect.width / 2 - toolbarEl.offsetWidth / 2) + 'px';
+    toolbarEl.style.top = Math.max(8, rect.top - toolbarEl.offsetHeight - 8) + 'px';
+  }
+
+  function getRichTextBlock(el) {
+    while (el) {
+      if (el.classList && el.classList.contains('flow-rich-text')) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function onSelectionChange() {
+    if (!toolbarEl) return;
+    var sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      hideToolbar();
+      return;
+    }
+    var range = sel.getRangeAt(0);
+    var rtEl = getRichTextBlock(range.commonAncestorContainer);
+    if (!rtEl) {
+      hideToolbar();
+      return;
+    }
+    var text = sel.toString().trim();
+    if (!text) {
+      hideToolbar();
+      return;
+    }
+    savedRange = range.cloneRange();
+    showToolbar();
+    positionToolbar(range);
   }
 
   function buildDocument() {
@@ -291,6 +407,14 @@
   }
 
   titleInput.addEventListener('input', scheduleSave);
+
+  document.addEventListener('selectionchange', onSelectionChange);
+
+  document.addEventListener('mousedown', function(e) {
+    if (toolbarEl && !toolbarEl.contains(e.target)) {
+      hideToolbar();
+    }
+  });
 
   window.addEventListener('pagehide', function() {
     if (!hasChanges || frozen) return;
