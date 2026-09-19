@@ -266,6 +266,7 @@ admin.article_edit.discard_confirm: "Nicht veröffentlichte Änderungen verwerfe
 admin.article_edit.image_keep: "Aktuelles Bild behalten"
 admin.article_edit.image_label: "Beitragsbild:"
 admin.article_edit.upload_image: "Bild hochladen"
+admin.article_edit.js_required: "Der Flow-Editor benötigt JavaScript. Bitte aktivieren Sie JavaScript oder verwenden Sie einen modernen Browser."
 
 admin.purge.page_title: "PII löschen — Admin"
 admin.purge.heading: "PII löschen"

@@ -147,7 +147,8 @@ func TestArticles_publish(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Published Article"},
+		"body":       {"<p>This is now live</p>"},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("POST /admin/articles/%d/publish: status = %d, want 303\nbody: %s", id, rr.Code, rr.Body.String())
@@ -178,7 +179,8 @@ func TestArticles_slugFrozenOnPublish(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Slug Test Article"},
+		"body":       {"<p>Content</p>"},
 	}, allCookies)
 
 	var slug string
@@ -200,7 +202,8 @@ func TestArticles_slugFrozenOnPublish(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"2"},
+		"title":      {"Different Title Now"},
+		"body":       {"<p>Updated content</p>"},
 	}, allCookies)
 
 	var slugAfterEdit string
@@ -228,7 +231,8 @@ func TestArticles_publicIndexShowsPublished(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Public News"},
+		"body":       {"<p>Something happened</p>"},
 	}, allCookies)
 
 	rr := adminGetPage(t, app, "/en/news", nil)
@@ -259,7 +263,8 @@ func TestArticles_publicIndexShowsExcerpt(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Excerpt Test"},
+		"body":       {longBody},
 	}, allCookies)
 
 	rr := adminGetPage(t, app, "/en/news", nil)
@@ -309,7 +314,8 @@ func TestArticles_publicDetail(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Detail Test"},
+		"body":       {"<p>Article body text</p>"},
 	}, allCookies)
 
 	var slug string
@@ -346,7 +352,8 @@ func TestArticles_publicDetail_articleBodyTypography(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Typography Test"},
+		"body":       {"<p>Article body text</p>"},
 	}, allCookies)
 
 	var slug string
@@ -385,7 +392,8 @@ func TestArticles_sanitizationStripsScript(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"XSS Test"},
+		"body":       {xssBody},
 	}, allCookies)
 
 	var slug string
@@ -428,7 +436,8 @@ func TestArticles_auditLog(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Audit Article"},
+		"body":       {"<p>Audited</p>"},
 	}, allCookies)
 
 	var publishCount int
@@ -606,13 +615,12 @@ func TestArticles_saveEmptyBodyRejected(t *testing.T) {
 	}
 }
 
-// TestArticles_publishEmptyBodyRejected verifies that publishing with an empty working
-// copy body (no visible text) fails with 422.
 func TestArticles_publishEmptyBodyRejected(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
+	// Create article through the API
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles", url.Values{
 		"csrf_token": {csrfToken},
@@ -629,20 +637,14 @@ func TestArticles_publishEmptyBodyRejected(t *testing.T) {
 		t.Fatal("article not created")
 	}
 
-	// Replace the working copy document with one that has no visible text
-	emptyDoc := `{"schema":1,"title":"Empty Publish","blocks":[{"id":"empty-block","type":"rich_text","html":""}]}`
-	app.DB.Exec(`UPDATE content_documents SET document = ?, rev = rev + 1 WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, emptyDoc, id) //nolint:errcheck
-
-	var currentRev int
-	app.DB.QueryRow(`SELECT rev FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&currentRev) //nolint:errcheck
-
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr = postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {itoa(int64(currentRev))},
+		"title":      {"Empty Publish"},
+		"body":       {""},
 	}, allCookies)
 	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("publish with empty body in working copy: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+		t.Errorf("publish with empty body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
 	}
 
 	var status string
@@ -693,26 +695,19 @@ func TestArticles_publishCommitsEditorContent(t *testing.T) {
 	}
 
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	// First save the edited content to the working copy
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
 		"title":      {"Original Title"},
 		"body":       {"<p>Editor content typed just before publish</p>"},
-	}, allCookies)
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"rev":        {"2"},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 
-	// Publish promotes the working copy as-is
-	var storedBody = getArticleBodyHTML(app.DB, id, "published")
+	// Check body from working content_document (the editor content was saved before publish)
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
 	if storedBody != "<p>Editor content typed just before publish</p>" {
-		t.Errorf("publish did not promote working copy: published body = %q, want %q",
+		t.Errorf("publish did not commit editor content: body = %q, want %q",
 			storedBody, "<p>Editor content typed just before publish</p>")
 	}
 
@@ -723,7 +718,7 @@ func TestArticles_publishCommitsEditorContent(t *testing.T) {
 	}
 }
 
-func TestArticles_publishRejectsStaleRev(t *testing.T) {
+func TestArticles_publishRejectsEmptyBody(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
@@ -738,33 +733,24 @@ func TestArticles_publishRejectsStaleRev(t *testing.T) {
 	var id int64
 	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Valid Title'`).Scan(&id) //nolint:errcheck
 
-	// Bump the working copy rev via a save (simulating another tab editing)
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Valid Title"},
-		"body":       {"<p>Updated body</p>"},
-	}, allCookies)
-
-	// Try to publish with stale rev (rev=1, but it's now rev=2 after the edit)
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Valid Title"},
+		"body":       {""},
 	}, allCookies)
-	if rr.Code != http.StatusInternalServerError {
-		t.Errorf("publish with stale rev: status = %d, want 500\nbody: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Errorf("publish with empty body: status = %d, want 422", rr.Code)
 	}
 
-	// Status should remain unchanged
-	var status string
-	app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status) //nolint:errcheck
-	if status != "draft" {
-		t.Errorf("article status = %q, want 'draft' after stale-rev rejection", status)
+	// Body should remain unchanged
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
+	if storedBody != "<p>Valid body</p>" {
+		t.Errorf("body changed after rejected publish: got %q, want %q", storedBody, "<p>Valid body</p>")
 	}
 }
 
-func TestArticles_imageUploadDoesNotChangeBody(t *testing.T) {
+func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
@@ -786,6 +772,8 @@ func TestArticles_imageUploadDoesNotChangeBody(t *testing.T) {
 	imgContent := []byte("fake-png-bytes")
 	body, contentType, _ := multipartFileUpload("image", "photo.png", imgContent, url.Values{
 		"csrf_token": {csrfToken},
+		"title":      {"Image Upload Test"},
+		"body":       {"<p>Editor content typed just before image upload</p>"},
 	})
 
 	rr := httptest.NewRecorder()
@@ -799,11 +787,10 @@ func TestArticles_imageUploadDoesNotChangeBody(t *testing.T) {
 		t.Fatalf("image upload: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 
-	// Body should remain unchanged (image upload no longer commits editor content)
-var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>Original body</p>" {
-		t.Errorf("image upload changed body: body = %q, want %q",
-			storedBody, "<p>Original body</p>")
+	var storedBody = getArticleBodyHTML(app.DB, id, "working")
+	if storedBody != "<p>Editor content typed just before image upload</p>" {
+		t.Errorf("image upload did not commit editor content: body = %q, want %q",
+			storedBody, "<p>Editor content typed just before image upload</p>")
 	}
 }
 
@@ -944,7 +931,8 @@ func TestArticles_staging_editAfterPublishDoesNotChangePublicView(t *testing.T) 
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Original Published"},
+		"body":       {"<p>Original body</p>"},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish: status = %d, want 303", rr.Code)
@@ -1009,7 +997,8 @@ func TestArticles_staging_publishChangesPromotesWorkingCopy(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"First Publish"},
+		"body":       {"<p>First body</p>"},
 	}, allCookies)
 
 	// Edit working copy
@@ -1024,7 +1013,8 @@ func TestArticles_staging_publishChangesPromotesWorkingCopy(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"2"},
+		"title":      {"Updated Title"},
+		"body":       {"<p>Updated body</p>"},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("re-publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
@@ -1066,7 +1056,8 @@ func TestArticles_staging_promotionIsWholeContent(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Original T"},
+		"body":       {"<p>Original B</p>"},
 	}, allCookies)
 
 	// Edit: change title but NOT body
@@ -1081,7 +1072,8 @@ func TestArticles_staging_promotionIsWholeContent(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"2"},
+		"title":      {"New Title"},
+		"body":       {"<p>Original B</p>"},
 	}, allCookies)
 
 	// Both title and body should be promoted atomically — check via published document
@@ -1132,7 +1124,8 @@ func TestArticles_staging_firstPublishedAtFrozen(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Frozen Time"},
+		"body":       {"<p>Body</p>"},
 	}, allCookies)
 
 	var firstPublishedAt time.Time
@@ -1146,7 +1139,8 @@ func TestArticles_staging_firstPublishedAtFrozen(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Frozen Time"},
+		"body":       {"<p>Updated body</p>"},
 	}, allCookies)
 
 	var afterRePublish time.Time
@@ -1184,7 +1178,8 @@ func TestArticles_staging_listShowsUnpublishedMarker(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Dirty Article"},
+		"body":       {"<p>Original</p>"},
 	}, allCookies)
 
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
@@ -1222,7 +1217,8 @@ func TestArticles_staging_listNoMarkerForCleanPublished(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Clean Article"},
+		"body":       {"<p>Clean</p>"},
 	}, allCookies)
 
 	rr := adminGetPage(t, app, "/admin/articles", cookies)
@@ -1275,7 +1271,8 @@ func TestArticles_staging_editScreenShowsBadgeForDirty(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Dirty Edit"},
+		"body":       {"<p>Original</p>"},
 	}, allCookies)
 
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
@@ -1316,7 +1313,8 @@ func TestArticles_staging_editScreenUpToDate(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Clean Edit"},
+		"body":       {"<p>Clean</p>"},
 	}, allCookies)
 
 	rr := adminGetPage(t, app, "/admin/articles/"+itoa(id)+"/edit", cookies)
@@ -1378,7 +1376,8 @@ func TestArticles_staging_discardResetsWorkingCopy(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Discard Test"},
+		"body":       {"<p>Original body</p>"},
 	}, allCookies)
 
 	// Edit working copy
@@ -1400,7 +1399,6 @@ func TestArticles_staging_discardResetsWorkingCopy(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"2"},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("discard: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
@@ -1450,7 +1448,6 @@ func TestArticles_staging_discardOnDraftFails(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
 	}, allCookies)
 	if rr.Code != http.StatusInternalServerError {
 		t.Errorf("discard on draft: status = %d, want 500\nbody: %s", rr.Code, rr.Body.String())

@@ -67,7 +67,7 @@ func TestArticleStaging_firstPublishCopiesWorkingToPublished(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	if err := s.PublishArticle(id, 1, "first-title", "admin@example.com", now); err != nil {
+	if err := s.PublishArticle(id, "first-title", "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -104,7 +104,7 @@ func TestArticleStaging_rePublishUpdatesPublishedCopyOnly(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	if err := s.PublishArticle(id, 1, "frozen-slug", "admin@example.com", now); err != nil {
+	if err := s.PublishArticle(id, "frozen-slug", "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -115,7 +115,7 @@ func TestArticleStaging_rePublishUpdatesPublishedCopyOnly(t *testing.T) {
 		t.Fatalf("EditArticle: %v", err)
 	}
 
-	if err := s.PublishArticle(id, 2, "frozen-slug", "admin@example.com", later); err != nil {
+	if err := s.PublishArticle(id, "frozen-slug", "admin@example.com", later); err != nil {
 		t.Fatalf("PublishArticle (re-publish): %v", err)
 	}
 
@@ -150,7 +150,7 @@ func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	if err := s.PublishArticle(id, 1, "my-slug", "admin@example.com", now); err != nil {
+	if err := s.PublishArticle(id, "my-slug", "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -208,11 +208,11 @@ func TestArticleStaging_listPublishedOrderByFirstPublishedAt(t *testing.T) {
 	}
 
 	// Publish second first, then first — order should be by first-published-at, not creation order.
-	if err := s.PublishArticle(id2, 1, "second", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id2, "second", "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle id2: %v", err)
 	}
 	clock.t = clock.t.Add(30 * time.Minute)
-	if err := s.PublishArticle(id1, 1, "first", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id1, "first", "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle id1: %v", err)
 	}
 
@@ -247,14 +247,14 @@ func TestArticleStaging_rePublishDoesNotChangeNewsOrder(t *testing.T) {
 	}
 
 	now1 := clock.Now()
-	s.PublishArticle(id1, 1, "article-a", "admin@example.com", now1)
+	s.PublishArticle(id1, "article-a", "admin@example.com", now1)
 	clock.t = clock.t.Add(1 * time.Hour)
 	now2 := clock.Now()
-	s.PublishArticle(id2, 1, "article-b", "admin@example.com", now2)
+	s.PublishArticle(id2, "article-b", "admin@example.com", now2)
 
 	// Re-publish id1
 	clock.t = clock.t.Add(1 * time.Hour)
-	if err := s.PublishArticle(id1, 1, "article-a", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id1, "article-a", "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("re-publish article A: %v", err)
 	}
 
@@ -275,7 +275,7 @@ func TestArticleStaging_publishRejectsEmptySlug(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	err = s.PublishArticle(id, 1, "", "admin@example.com", clock.Now())
+	err = s.PublishArticle(id, "", "admin@example.com", clock.Now())
 	if err == nil {
 		t.Fatal("PublishArticle with empty slug should fail")
 	}
@@ -289,7 +289,7 @@ func TestArticleStaging_getBySlugRequiresPublished(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	if err := s.PublishArticle(id, 1, "draft-slug", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id, "draft-slug", "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -318,7 +318,7 @@ func TestArticleStaging_imagePathUpdateWorksOnWorkingCopy(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	s.PublishArticle(id, 1, "image-test", "admin@example.com", clock.Now())
+	s.PublishArticle(id, "image-test", "admin@example.com", clock.Now())
 
 	if err := s.UpdateImagePath(id, "/uploads/1.jpg"); err != nil {
 		t.Fatalf("UpdateImagePath: %v", err)
@@ -346,7 +346,7 @@ func TestArticleStaging_publishPromotesImagePath(t *testing.T) {
 
 	s.UpdateImagePath(id, "/uploads/1.jpg")
 
-	if err := s.PublishArticle(id, 1, "image-promote", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id, "image-promote", "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -484,7 +484,7 @@ func TestArticleStaging_discardResetsWorkingCopyToPublishedCopy(t *testing.T) {
 	}
 	s.UpdateImagePath(id, "/uploads/orig.jpg")
 
-	if err := s.PublishArticle(id, 1, "original", "admin@example.com", now); err != nil {
+	if err := s.PublishArticle(id, "original", "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -505,7 +505,7 @@ func TestArticleStaging_discardResetsWorkingCopyToPublishedCopy(t *testing.T) {
 	}
 
 	// Discard changes
-	if err := s.DiscardArticleChanges(id, 2, "admin@example.com", later); err != nil {
+	if err := s.DiscardArticleChanges(id, "admin@example.com", later); err != nil {
 		t.Fatalf("DiscardArticleChanges: %v", err)
 	}
 
@@ -536,7 +536,7 @@ func TestArticleStaging_discardOnDraftFails(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	err = s.DiscardArticleChanges(id, 1, "admin@example.com", now)
+	err = s.DiscardArticleChanges(id, "admin@example.com", now)
 	if err == nil {
 		t.Fatal("DiscardArticleChanges on a draft should return an error")
 	}
@@ -556,13 +556,13 @@ func TestArticleStaging_discardAuditEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateArticle: %v", err)
 	}
-	s.PublishArticle(id, 1, "audit-discard", "admin@example.com", now)
+	s.PublishArticle(id, "audit-discard", "admin@example.com", now)
 
 	clock.t = clock.t.Add(1 * time.Hour)
 	later := clock.Now()
 	s.EditArticle(id, blocks.ArticleBodyToDocument("Changed Title", "<p>Changed body</p>"), "admin@example.com", later)
 
-	if err := s.DiscardArticleChanges(id, 2, "admin@example.com", later); err != nil {
+	if err := s.DiscardArticleChanges(id, "admin@example.com", later); err != nil {
 		t.Fatalf("DiscardArticleChanges: %v", err)
 	}
 
@@ -581,7 +581,7 @@ func TestArticleStaging_discardOnCleanPublishFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateArticle: %v", err)
 	}
-	s.PublishArticle(id, 1, "clean-publish", "admin@example.com", now)
+	s.PublishArticle(id, "clean-publish", "admin@example.com", now)
 
 	a, err := s.GetArticleByID(id)
 	if err != nil {
@@ -591,7 +591,7 @@ func TestArticleStaging_discardOnCleanPublishFails(t *testing.T) {
 		t.Fatal("article should be clean immediately after publish")
 	}
 
-	err = s.DiscardArticleChanges(id, 1, "admin@example.com", now)
+	err = s.DiscardArticleChanges(id, "admin@example.com", now)
 	if err == nil {
 		t.Fatal("DiscardArticleChanges on a clean published article should return an error")
 	}
@@ -649,7 +649,7 @@ func TestArticleStaging_auditLogOnPublish(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	s.PublishArticle(id, 1, "audit-publish", "admin@example.com", clock.Now())
+	s.PublishArticle(id, "audit-publish", "admin@example.com", clock.Now())
 
 	var publishCount int
 	db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
@@ -657,7 +657,7 @@ func TestArticleStaging_auditLogOnPublish(t *testing.T) {
 		t.Errorf("audit_log article_published count = %d, want 1", publishCount)
 	}
 
-	s.PublishArticle(id, 1, "audit-publish", "admin@example.com", clock.Now())
+	s.PublishArticle(id, "audit-publish", "admin@example.com", clock.Now())
 
 	db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
 	if publishCount != 2 {
@@ -673,7 +673,7 @@ func TestArticleStaging_unpublishedChangesDetection(t *testing.T) {
 		t.Fatalf("CreateArticle: %v", err)
 	}
 
-	s.PublishArticle(id, 1, "original", "admin@example.com", clock.Now())
+	s.PublishArticle(id, "original", "admin@example.com", clock.Now())
 
 	a, err := s.GetArticleByID(id)
 	if err != nil {

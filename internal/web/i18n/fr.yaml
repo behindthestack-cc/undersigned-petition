@@ -267,6 +267,7 @@ admin.article_edit.discard_confirm: "Annuler les modifications non publiées ?"
 admin.article_edit.image_keep: "Conserver l'image actuelle"
 admin.article_edit.image_label: "Image à la une :"
 admin.article_edit.upload_image: "Télécharger une image"
+admin.article_edit.js_required: "L'éditeur Flow nécessite JavaScript. Veuillez activer JavaScript ou utiliser un navigateur moderne."
 
 admin.purge.page_title: "Purger les données personnelles — Admin"
 admin.purge.heading: "Purger les données personnelles"

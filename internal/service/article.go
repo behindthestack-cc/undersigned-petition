@@ -18,8 +18,8 @@ type articleStore interface {
 	EditArticle(id int64, doc *blocks.Document, actor string, now time.Time) error
 	CreateArticleContent(doc *blocks.Document, actor string, now time.Time) (id int64, rev int, hash string, err error)
 	EditArticleContent(id int64, doc *blocks.Document, rev int, hash string, actor string, now time.Time) (newRev int, conflict *store.RevInfo, err error)
-	PublishArticle(id int64, rev int, slug, actor string, now time.Time) error
-	DiscardArticleChanges(id int64, rev int, actor string, now time.Time) error
+	PublishArticle(id int64, slug, actor string, now time.Time) error
+	DiscardArticleChanges(id int64, actor string, now time.Time) error
 	GetArticleByID(id int64) (*store.Article, error)
 	GetArticleBySlug(slug string, requestedLocale string, chain []string) (*store.Article, error)
 	ListPublishedArticles(page, perPage int, requestedLocale string, chain []string) ([]store.Article, int, error)
@@ -73,8 +73,7 @@ func (s *ArticleService) GetContentDocumentRev(id int64) (*store.RevInfo, error)
 }
 
 // Publish publishes an Article, generating and freezing its slug on first publish.
-// rev must match the current working copy rev or the operation is refused.
-func (s *ArticleService) Publish(id int64, rev int, actor string) error {
+func (s *ArticleService) Publish(id int64, actor string) error {
 	a, err := s.store.GetArticleByID(id)
 	if err != nil {
 		return err
@@ -91,7 +90,7 @@ func (s *ArticleService) Publish(id int64, rev int, actor string) error {
 			return err
 		}
 	}
-	return s.store.PublishArticle(id, rev, slug, actor, s.clock.Now())
+	return s.store.PublishArticle(id, slug, actor, s.clock.Now())
 }
 
 // GetBySlug returns a published Article by its frozen slug,
@@ -122,11 +121,10 @@ func (s *ArticleService) SetImagePath(id int64, imagePath string) error {
 }
 
 // Discard resets the Working Copy to equal the Published Copy for a published Article
-// that has unpublished changes. rev must match the current working copy rev or the
-// operation is refused. Returns an error if the Article is not found, is a draft,
+// that has unpublished changes. Returns an error if the Article is not found, is a draft,
 // or has no unpublished changes.
-func (s *ArticleService) Discard(id int64, rev int, actor string) error {
-	return s.store.DiscardArticleChanges(id, rev, actor, s.clock.Now())
+func (s *ArticleService) Discard(id int64, actor string) error {
+	return s.store.DiscardArticleChanges(id, actor, s.clock.Now())
 }
 
 // AvailableLocales returns the locale codes that have a published content_document

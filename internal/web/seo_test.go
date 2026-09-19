@@ -55,7 +55,8 @@ func TestSEO_articlePageHasOGTags(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"OG Test Article"},
+		"body":       {"<p>Article about OG tags</p>"},
 	}, allCookies)
 
 	var slug string
@@ -131,7 +132,8 @@ func TestSEO_sitemapContainsPetitionAndNews(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"rev":        {"1"},
+		"title":      {"Sitemap Test Article"},
+		"body":       {"<p>For sitemap</p>"},
 	}, allCookies)
 
 	var slug string
