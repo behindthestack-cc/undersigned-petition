@@ -73,6 +73,9 @@ func Migrate(db *sql.DB) error {
 	if err := migrateArticlesSourceLocale(db); err != nil {
 		return fmt.Errorf("migrate articles source locale: %w", err)
 	}
+	if err := migrateContentDocumentsHash(db); err != nil {
+		return fmt.Errorf("migrate content documents hash: %w", err)
+	}
 	return nil
 }
 
@@ -346,6 +349,15 @@ func migrateArticlesSourceLocale(db *sql.DB) error {
 	_, err := db.Exec(`ALTER TABLE articles ADD COLUMN source_locale TEXT NOT NULL DEFAULT 'en'`)
 	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		return fmt.Errorf("add articles.source_locale: %w", err)
+	}
+	return nil
+}
+
+// migrateContentDocumentsHash adds the last_saved_hash column to content_documents idempotently.
+func migrateContentDocumentsHash(db *sql.DB) error {
+	_, err := db.Exec(`ALTER TABLE content_documents ADD COLUMN last_saved_hash TEXT`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		return fmt.Errorf("add content_documents.last_saved_hash: %w", err)
 	}
 	return nil
 }

@@ -10,9 +10,14 @@ import (
 	"petition/internal/store"
 )
 
+// RevInfo alias for use by the web layer without importing store.
+type RevInfo = store.RevInfo
+
 type articleStore interface {
 	CreateArticle(doc *blocks.Document, actor string, now time.Time) (int64, error)
 	EditArticle(id int64, doc *blocks.Document, actor string, now time.Time) error
+	CreateArticleContent(doc *blocks.Document, actor string, now time.Time) (id int64, rev int, hash string, err error)
+	EditArticleContent(id int64, doc *blocks.Document, rev int, hash string, actor string, now time.Time) (newRev int, conflict *store.RevInfo, err error)
 	PublishArticle(id int64, slug, actor string, now time.Time) error
 	DiscardArticleChanges(id int64, actor string, now time.Time) error
 	GetArticleByID(id int64) (*store.Article, error)
@@ -45,6 +50,19 @@ func (s *ArticleService) Create(doc *blocks.Document, actor string) (int64, erro
 // Edit updates the document of an existing Article from a Block Document.
 func (s *ArticleService) Edit(id int64, doc *blocks.Document, actor string) error {
 	return s.store.EditArticle(id, doc, actor, s.clock.Now())
+}
+
+// AutosaveCreate creates a new draft Article from a Block Document without an audit entry.
+// Returns id, rev, hash. Used by the autosave protocol for the first save from /admin/articles/new.
+func (s *ArticleService) AutosaveCreate(doc *blocks.Document, actor string) (int64, int, string, error) {
+	return s.store.CreateArticleContent(doc, actor, s.clock.Now())
+}
+
+// AutosaveEdit updates the working copy of an existing Article without an audit entry.
+// Returns the new rev on success, or conflict info on rev mismatch.
+// Used by the autosave protocol for subsequent saves.
+func (s *ArticleService) AutosaveEdit(id int64, doc *blocks.Document, rev int, hash string, actor string) (int, *store.RevInfo, error) {
+	return s.store.EditArticleContent(id, doc, rev, hash, actor, s.clock.Now())
 }
 
 // Publish publishes an Article, generating and freezing its slug on first publish.

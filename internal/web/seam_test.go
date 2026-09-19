@@ -96,6 +96,65 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 	}
 }
 
+// TestSeam_adminJSON_authAndCSRF asserts that every adminJSON-decorated POST route
+// enforces auth (no session → 303) and CSRF via X-CSRF-Token header (bad/missing → 403).
+func TestSeam_adminJSON_authAndCSRF(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+	_, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+
+	// Create an article for the {id}/autosave route
+	articleID := seedDraftArticle(t, app, cookies)
+
+	jsonRoutes := []struct {
+		name string
+		path string
+	}{
+		{name: "autosave_create", path: "/admin/articles/autosave"},
+		{name: "autosave_edit", path: fmt.Sprintf("/admin/articles/%d/autosave", articleID)},
+	}
+
+	for _, rt := range jsonRoutes {
+		t.Run(rt.name+"/no_session", func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", rt.path, nil)
+			req.Header.Set("Content-Type", "application/json")
+			app.Handler.ServeHTTP(rr, req)
+			if rr.Code != http.StatusSeeOther {
+				t.Errorf("no session: status = %d, want 303", rr.Code)
+			}
+		})
+
+		t.Run(rt.name+"/bad_csrf_header", func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", rt.path, nil)
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-CSRF-Token", "wrong-token")
+			for _, c := range allCookies {
+				req.AddCookie(c)
+			}
+			app.Handler.ServeHTTP(rr, req)
+			if rr.Code != http.StatusForbidden {
+				t.Errorf("bad CSRF header: status = %d, want 403", rr.Code)
+			}
+		})
+
+		t.Run(rt.name+"/missing_csrf_header", func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", rt.path, nil)
+			req.Header.Set("Content-Type", "application/json")
+			for _, c := range allCookies {
+				req.AddCookie(c)
+			}
+			app.Handler.ServeHTTP(rr, req)
+			if rr.Code != http.StatusForbidden {
+				t.Errorf("missing CSRF header: status = %d, want 403", rr.Code)
+			}
+		})
+	}
+}
+
 // seedDraftArticle creates a draft article and returns its ID.
 func seedDraftArticle(t *testing.T, app *testhelper.App, cookies []*http.Cookie) int64 {
 	t.Helper()

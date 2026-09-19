@@ -646,6 +646,122 @@ func (s *PetitionStore) AvailableLocales(entityType string, entityID int64, stag
 	return locales, rows.Err()
 }
 
+// RevInfo holds the current revision metadata for a content document.
+type RevInfo struct {
+	Rev     int
+	Hash    string
+	SavedBy string
+	SavedAt time.Time
+}
+
+// GetContentDocumentRev fetches the current revision info for an article's working copy.
+// Returns nil if no working copy exists.
+func (s *PetitionStore) GetContentDocumentRev(id int64) (*RevInfo, error) {
+	var info RevInfo
+	var hash, savedBy sql.NullString
+	var savedAt sql.NullTime
+	err := s.db.QueryRow(
+		`SELECT rev, last_saved_hash, last_saved_by, last_saved_at
+		 FROM content_documents
+		 WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`,
+		id,
+	).Scan(&info.Rev, &hash, &savedBy, &savedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get content document rev: %w", err)
+	}
+	if hash.Valid {
+		info.Hash = hash.String
+	}
+	if savedBy.Valid {
+		info.SavedBy = savedBy.String
+	}
+	if savedAt.Valid {
+		info.SavedAt = savedAt.Time
+	}
+	return &info, nil
+}
+
+// CreateArticleContent creates a new draft Article and its working copy in one
+// transaction. No audit entry is written. The returned hash is the digest of the
+// canonicalized document bytes.
+func (s *PetitionStore) CreateArticleContent(doc *blocks.Document, actor string, now time.Time) (id int64, rev int, hash string, err error) {
+	docJSON, err := json.Marshal(doc)
+	if err != nil {
+		return 0, 0, "", fmt.Errorf("marshal document: %w", err)
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, 0, "", err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.Exec(
+		`INSERT INTO articles (title, status, created_at) VALUES (?, 'draft', ?)`,
+		blocks.DocumentTitle(doc), now,
+	)
+	if err != nil {
+		return 0, 0, "", fmt.Errorf("create article: %w", err)
+	}
+	id, err = res.LastInsertId()
+	if err != nil {
+		return 0, 0, "", err
+	}
+
+	h := blocks.DocumentDigest(docJSON)
+	if _, err := tx.Exec(`
+		INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, last_saved_hash, last_saved_by, last_saved_at, updated_at)
+		VALUES (?, ?, ?, 'en', ?, 1, ?, ?, ?, ?)`,
+		"article", id, "working", string(docJSON), h, actor, now, now,
+	); err != nil {
+		return 0, 0, "", fmt.Errorf("insert content_document: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, 0, "", err
+	}
+
+	return id, 1, h, nil
+}
+
+// EditArticleContent updates the working copy document only if the rev matches.
+// On success, returns (newRev, nil, nil). On rev conflict, returns (0, conflictInfo, nil).
+func (s *PetitionStore) EditArticleContent(id int64, doc *blocks.Document, rev int, hash string, actor string, now time.Time) (newRev int, conflict *RevInfo, err error) {
+	docJSON, err := json.Marshal(doc)
+	if err != nil {
+		return 0, nil, fmt.Errorf("marshal document: %w", err)
+	}
+
+	res, err := s.db.Exec(`
+		UPDATE content_documents
+		SET document = ?, rev = rev + 1, last_saved_hash = ?, last_saved_by = ?, last_saved_at = ?, updated_at = ?
+		WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en' AND rev = ?`,
+		string(docJSON), hash, actor, now, now, id, rev,
+	)
+	if err != nil {
+		return 0, nil, fmt.Errorf("edit content_document: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, nil, fmt.Errorf("rows affected: %w", err)
+	}
+	if n == 0 {
+		conflict, err = s.GetContentDocumentRev(id)
+		if err != nil {
+			return 0, nil, err
+		}
+		if conflict == nil {
+			return 0, nil, fmt.Errorf("article %d has no working copy", id)
+		}
+		return 0, conflict, nil
+	}
+
+	return rev + 1, nil, nil
+}
+
 var ErrArticleNotFound = fmt.Errorf("article not found")
 
 func nullTimeToPointer(nt sql.NullTime) *time.Time {

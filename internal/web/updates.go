@@ -87,11 +87,13 @@ func (h *Handler) registerArticleRoutes() {
 	h.mux.HandleFunc("GET /admin/articles", h.adminArticleList)
 	h.mux.HandleFunc("GET /admin/articles/new", h.adminArticleNew)
 	h.mux.HandleFunc("POST /admin/articles", h.adminPost(h.adminArticleCreate))
+	h.mux.HandleFunc("POST /admin/articles/autosave", h.adminJSON(h.adminArticleAutosaveCreate))
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
 	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
 	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
 	h.mux.HandleFunc("POST /admin/articles/{id}/discard", h.adminPost(h.adminArticleDiscard))
 	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminArticleImage)
+	h.mux.HandleFunc("POST /admin/articles/{id}/autosave", h.adminJSON(h.adminArticleAutosaveEdit))
 	// Public routes
 	h.mux.HandleFunc("GET /news", h.publicNewsIndex)
 	h.mux.HandleFunc("GET /news/{slug}", h.publicArticleDetail)
