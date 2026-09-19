@@ -58,8 +58,7 @@ func setupMultilingualArticle(t *testing.T, app *testhelper.App, chain string, d
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr = postForm(app, fmt.Sprintf("/admin/articles/%d/publish", id), url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {title},
-		"body":       {body},
+		"rev":        {"1"},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish article: status = %d, want 303", rr.Code)
@@ -148,8 +147,7 @@ func setupStaleArticle(t *testing.T, app *testhelper.App, chain string, sourceDo
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr = postForm(app, fmt.Sprintf("/admin/articles/%d/publish", id), url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {enTitle},
-		"body":       {enBody},
+		"rev":        {"1"},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish stale article: status = %d, want 303", rr.Code)
@@ -419,8 +417,7 @@ func TestArticleLocale_xDefaultFallsBack(t *testing.T) {
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, fmt.Sprintf("/admin/articles/%d/publish", id), url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {"Test Article"},
-		"body":       {"<p>Content</p>"},
+		"rev":        {"1"},
 	}, allCookies)
 
 	// Replace published docs: delete English, insert German and French

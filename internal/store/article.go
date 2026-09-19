@@ -237,13 +237,31 @@ func (s *PetitionStore) EditArticle(id int64, doc *blocks.Document, actor string
 // On first publish (slug empty) it also sets status='published', freezes slug,
 // and sets published_at (first-published-at). On re-publish it updates only the
 // Published Copy fields and last_published_at; the slug and first-published-at
-// remain frozen.
-func (s *PetitionStore) PublishArticle(id int64, slug, actor string, now time.Time) error {
+// remain frozen. rev must match the current working copy rev or the function
+// returns an error (stale-rev guard).
+func (s *PetitionStore) PublishArticle(id int64, rev int, slug, actor string, now time.Time) error {
 	if slug == "" {
 		return fmt.Errorf("publish article: slug is required")
 	}
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		_, err := tx.Exec(`
+		// Check rev against working copy
+		var currentRev int
+		err := tx.QueryRow(`
+			SELECT rev FROM content_documents
+			WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`,
+			id,
+		).Scan(&currentRev)
+		if err == sql.ErrNoRows {
+			return AuditEntry{}, fmt.Errorf("article %d has no working copy", id)
+		}
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("get working rev: %w", err)
+		}
+		if currentRev != rev {
+			return AuditEntry{}, fmt.Errorf("stale rev: working copy rev=%d, request rev=%d", currentRev, rev)
+		}
+
+		_, err = tx.Exec(`
 			UPDATE articles SET
 				status = CASE WHEN slug IS NULL OR slug = '' THEN 'published' ELSE status END,
 				slug  = CASE WHEN slug IS NULL OR slug = '' THEN ? ELSE slug END,
@@ -523,21 +541,24 @@ func (s *PetitionStore) SlugExists(slug string, excludeID int64) (bool, error) {
 
 // DiscardArticleChanges resets the Working Copy document to equal the Published
 // Copy document for a published Article that has unpublished changes.
-// Returns an error if the Article is not found, is a draft, or has no unpublished changes.
-func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.Time) error {
+// rev must match the current working copy rev or the function returns an error
+// (stale-rev guard). Returns an error if the Article is not found, is a draft,
+// or has no unpublished changes.
+func (s *PetitionStore) DiscardArticleChanges(id int64, rev int, actor string, now time.Time) error {
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		var status, imagePath, pubImagePath string
 		var title, body, pubTitle, pubBody string
 		var wDocJSON, pDocJSON sql.NullString
+		var currentRev int
 
 		err := tx.QueryRow(
 			`SELECT COALESCE(a.status,''), COALESCE(a.image_path,''), COALESCE(a.published_image_path,''),
-			        wd.document, pd.document
+			        wd.document, pd.document, COALESCE(wd.rev, 0)
 			 FROM articles a
 			 LEFT JOIN content_documents wd ON wd.entity_type = 'article' AND wd.entity_id = a.id AND wd.stage = 'working' AND wd.locale = 'en'
 			 LEFT JOIN content_documents pd ON pd.entity_type = 'article' AND pd.entity_id = a.id AND pd.stage = 'published' AND pd.locale = 'en'
 			 WHERE a.id = ?`, id,
-		).Scan(&status, &imagePath, &pubImagePath, &wDocJSON, &pDocJSON)
+		).Scan(&status, &imagePath, &pubImagePath, &wDocJSON, &pDocJSON, &currentRev)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrArticleNotFound
 		}
@@ -546,6 +567,10 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 		}
 		if status != "published" {
 			return AuditEntry{}, fmt.Errorf("discard article changes: article %d is not published (status=%q)", id, status)
+		}
+
+		if currentRev != rev {
+			return AuditEntry{}, fmt.Errorf("stale rev: working copy rev=%d, request rev=%d", currentRev, rev)
 		}
 
 		if wDocJSON.Valid {

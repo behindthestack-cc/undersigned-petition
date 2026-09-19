@@ -253,20 +253,33 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
+	revStr := r.FormValue("rev")
+	rev, err := strconv.Atoi(revStr)
+	if err != nil {
+		http.Error(w, "invalid rev", http.StatusBadRequest)
 		return
 	}
 
-	doc := blocks.ArticleBodyToDocument(title, body)
-	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
+	a, err := h.articles.GetByID(id)
+	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
+	if a == nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
 
-	if err := h.articles.Publish(id, adminEmail); err != nil {
+	if strings.TrimSpace(a.Title) == "" {
+		http.Error(w, "title is required", http.StatusUnprocessableEntity)
+		return
+	}
+	if strings.TrimSpace(blocks.PlainText(a.Body)) == "" {
+		http.Error(w, "body must have visible text", http.StatusUnprocessableEntity)
+		return
+	}
+
+	if err := h.articles.Publish(id, rev, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -279,7 +292,14 @@ func (h *Handler) adminArticleDiscard(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
-	if err := h.articles.Discard(id, adminEmail); err != nil {
+	revStr := r.FormValue("rev")
+	rev, err := strconv.Atoi(revStr)
+	if err != nil {
+		http.Error(w, "invalid rev", http.StatusBadRequest)
+		return
+	}
+
+	if err := h.articles.Discard(id, rev, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -287,7 +307,7 @@ func (h *Handler) adminArticleDiscard(w http.ResponseWriter, r *http.Request, ad
 }
 
 func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
+	_, ok := h.requireAdmin(w, r)
 	if !ok {
 		return
 	}
@@ -308,19 +328,6 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
-		return
-	}
-
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
-	}
-
-	doc := blocks.ArticleBodyToDocument(title, body)
-	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
