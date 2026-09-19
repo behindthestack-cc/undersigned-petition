@@ -71,4 +71,11 @@ func knownFieldsForType(t BlockType) map[string]bool {
 	return fields
 }
 
-const envelopeTitleField = "title"
+const (
+	envelopeTitleField = "title"
+
+	// CurrentSchema is the schema version this build understands.
+	// Raisable on a schema change; old documents with lower schema still
+	// open, documents with higher schema are refused for writes.
+	CurrentSchema = 1
+)

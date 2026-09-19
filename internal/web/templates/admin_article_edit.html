@@ -5,6 +5,13 @@
 
   <div id="autosave-status" class="text-sm mb-3 hidden"></div>
 
+  {{if .ReadOnly}}
+  <div class="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded mb-4">
+    <p class="font-semibold">{{$.T "admin.article_edit.schema_unsupported_heading"}}</p>
+    <p class="text-sm">{{$.T "admin.article_edit.schema_unsupported_body"}}</p>
+  </div>
+  {{end}}
+
   {{if .Saved}}
   <p class="text-[#166534] text-sm mb-3 save-confirmation">{{$.T "admin.article_edit.saved"}}</p>
   {{end}}
@@ -23,7 +30,7 @@
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <div class="form-field">
         <label class="form-label" for="title">{{$.T "admin.article_edit.title_label"}}</label>
-        <input type="text" id="title" name="title" required value="{{if .Article}}{{.Article.Title}}{{end}}" class="w-full">
+        <input type="text" id="title" name="title" required value="{{if .Article}}{{.Article.Title}}{{end}}" class="w-full"{{if .ReadOnly}} readonly{{end}}>
       </div>
 
       <noscript>
@@ -47,11 +54,13 @@
         </div>
       </div>
       {{end}}
+      {{if not .ReadOnly}}
       <button type="submit" class="btn">{{$.T "admin.article_edit.save_draft"}}</button>
+      {{end}}
     </form>
   </div>
 
-  {{if .Article}}
+  {{if and .Article (not .ReadOnly)}}
   <div class="flex gap-2 items-center flex-wrap mb-4">
     <!-- Publish form -->
     <form method="POST" action="/admin/articles/{{.Article.ID}}/publish">

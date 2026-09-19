@@ -24,6 +24,20 @@ func FuzzDocument(f *testing.F) {
 			}
 		}
 
+		// P4: a document containing an unknown block type survives
+		// decode->encode byte-identically for that block.
+		for i, b := range doc.Blocks {
+			if !isRegisteredType(b.Type) && b.Raw != nil {
+				blockOut, err := json.Marshal(b)
+				if err != nil {
+					t.Fatalf("P4 marshal unknown block %d: %v", i, err)
+				}
+				if string(blockOut) != string(b.Raw) {
+					t.Fatalf("P4: unknown block %d bytes differ:\nwant: %s\ngot:  %s", i, string(b.Raw), string(blockOut))
+				}
+			}
+		}
+
 		slots := Extract(&doc)
 
 		reSlots := Extract(&doc)

@@ -15,6 +15,12 @@
   var lastHash = initEl.getAttribute('data-hash') || '';
   var rawDoc = mountEl.getAttribute('data-document') || '';
 
+  var frozen = false;
+  var hasChanges = false;
+  var saveTimer = null;
+  var ceilingTimer = null;
+  var isSaving = false;
+
   var doc = rawDoc ? JSON.parse(rawDoc) : { schema: 1, title: '', blocks: [] };
   if (!doc.blocks) doc.blocks = [];
   if (doc.blocks.length === 0) {
@@ -22,13 +28,11 @@
     doc.blocks.push({ id: crypto.randomUUID(), type: 'rich_text', html: '' });
   }
 
-  var blocks = doc.blocks.map(function(b) { return { id: b.id, type: b.type, data: b }; });
+  if (doc.schema && doc.schema > 1) {
+    frozen = true;
+  }
 
-  var saveTimer = null;
-  var ceilingTimer = null;
-  var isSaving = false;
-  var frozen = false;
-  var hasChanges = false;
+  var blocks = doc.blocks.map(function(b) { return { id: b.id, type: b.type, data: b }; });
 
 // Picker state
   var pickerActive = false;
@@ -228,10 +232,15 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         break;
 
       default:
-        html += '<div class="flow-block flex mb-4 text-gray-400 text-xs italic" data-block-id="' + id + '">';
+        var rawJson = JSON.stringify(b.data, null, 2);
+        html += '<div class="flow-block flex mb-4" data-block-id="' + id + '" data-block-type="' + type + '">';
         html += gutterHtml;
-        html += '<div class="flow-block-body flex-1 p-2">Unknown block type: ' + type + '</div>';
-        html += '</div>';
+        html += '<div class="flow-block-body flex-1 border border-dashed border-gray-400 rounded p-3 bg-gray-50">';
+        html += '<p class="text-sm font-semibold text-gray-700 mb-1">Unknown block, type: ' + escapeHtml(type) + ', preserved, not editable</p>';
+        html += '<details class="text-xs"><summary class="cursor-pointer text-gray-500 hover:text-gray-700">Raw JSON</summary>';
+        html +='<pre class="mt-1 p-2 bg-gray-100 rounded overflow-auto max-h-[200px] text-gray-600">' + escapeHtml(rawJson) + '</pre>';
+        html += '</details>';
+        html += '</div></div>';
     }
 
     return html;
