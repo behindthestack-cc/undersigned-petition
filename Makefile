@@ -89,8 +89,12 @@ install: css ## go install the binary into $$GOBIN / $$GOPATH/bin
 ##@ Quality
 
 .PHONY: test
-test: ## Run all Go tests
+test: js-test ## Run all Go tests
 	go test ./...
+
+.PHONY: js-test
+js-test: ## Run JS unit tests (block-utils)
+	node --test internal/web/static/js/*.test.js
 
 .PHONY: vet
 vet: ## Run go vet
