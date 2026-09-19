@@ -121,11 +121,6 @@ func TestAutosave_editArticleContentHappyPath(t *testing.T) {
 	if a.Title != "Edited Title" {
 		t.Errorf("title = %q, want 'Edited Title'", a.Title)
 	}
-
-	// Verify no audit entry
-	var auditCount int
-	t.Log("audit check not performed in this test")
-	_ = auditCount
 }
 
 func TestAutosave_editArticleContentConflict(t *testing.T) {

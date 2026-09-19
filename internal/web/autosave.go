@@ -66,7 +66,7 @@ func (h *Handler) adminJSON(next func(w http.ResponseWriter, r *http.Request, ad
 		}
 		if result != nil {
 			if err := json.NewEncoder(w).Encode(result); err != nil {
-				log.Printf("encode autosave response: %v", err)
+				log.Printf("encode JSON response: %v", err)
 			}
 		}
 	}
