@@ -24,7 +24,7 @@
   </p>
   {{end}}
 
-  <div class="bg-white border border-black shadow-card p-5 max-w-[680px] mb-5">
+  <div class="bg-white border border-black shadow-card p-5 max-w-[680px] mb-5 max-sm:border-x-0 max-sm:shadow-none max-sm:max-w-none max-sm:-mx-6 max-sm:px-4">
     <!-- Save form -->
     <form method="POST" action="{{if .Article}}/admin/articles/{{.Article.ID}}{{else}}/admin/articles{{end}}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
