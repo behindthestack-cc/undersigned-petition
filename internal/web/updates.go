@@ -1,15 +1,14 @@
 package web
 
 import (
-	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -164,7 +163,7 @@ func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adm
 	}
 
 	if _, _, err := r.FormFile("image"); err == nil {
-		if saveErr := h.saveArticleImage(w, r, id); saveErr != nil {
+		if saveErr := h.saveArticleImage(r, id); saveErr != nil {
 			log.Printf("article %d image save failed (best-effort): %v", id, saveErr)
 		}
 	}
@@ -354,10 +353,12 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.saveArticleImage(w, r, id); err != nil {
-		if strings.Contains(err.Error(), "unsupported") ||
-			strings.Contains(err.Error(), "file is empty") ||
-			strings.Contains(err.Error(), "file too large") {
+	if err := h.saveArticleImage(r, id); err != nil {
+		if errors.Is(err, errEmptyFile) || errors.Is(err, errUnsupportedType) {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		if strings.Contains(err.Error(), "file too large") {
 			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
@@ -367,7 +368,7 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
-func (h *Handler) saveArticleImage(w http.ResponseWriter, r *http.Request, id int64) error {
+func (h *Handler) saveArticleImage(r *http.Request, id int64) error {
 	file, _, err := r.FormFile("image")
 	if err != nil {
 		if err == http.ErrMissingFile {
@@ -386,36 +387,11 @@ func (h *Handler) saveArticleImage(w http.ResponseWriter, r *http.Request, id in
 		return err
 	}
 
-	if len(bytes) == 0 {
-		return fmt.Errorf("file is empty")
-	}
-
-	sniffed := http.DetectContentType(bytes)
-	ext, ok := allowedImageTypes[sniffed]
-	if !ok {
-		return fmt.Errorf("unsupported file type: only JPEG, PNG, WebP, and GIF are allowed (%s detected)", sniffed)
-	}
-
-	hash := fmt.Sprintf("%x", sha256.Sum256(bytes))
-	filename := hash + ext
-	dst := filepath.Join(h.uploadDir, filename)
-
-	if err := os.MkdirAll(h.uploadDir, 0755); err != nil {
+	imagePath, err := writeUploadedFile(h.uploadDir, bytes)
+	if err != nil {
 		return err
 	}
 
-	if _, err := os.Stat(dst); os.IsNotExist(err) {
-		f, err := os.Create(dst)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		if _, err := f.Write(bytes); err != nil {
-			return err
-		}
-	}
-
-	imagePath := "/uploads/" + filename
 	return h.articles.SetImagePath(id, imagePath)
 }
 
