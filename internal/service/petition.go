@@ -1,7 +1,6 @@
 package service
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -89,7 +88,7 @@ func (s *PetitionService) EditBody(doc *blocks.Document, actor string) error {
 	if err != nil {
 		return fmt.Errorf("marshal document: %w", err)
 	}
-	hash := fmt.Sprintf("%x", sha256.Sum256(docJSON))
+	hash := blocks.DocumentDigest(docJSON)
 	_, err = s.store.EditPetitionBody(doc, hash, actor, s.clock.Now())
 	return err
 }

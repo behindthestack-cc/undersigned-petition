@@ -21,7 +21,6 @@ type adminPetitionData struct {
 	Saved              bool
 	ActiveAdminNav     string
 	UnpublishedChanges bool
-	ReadOnly           bool
 	Rev                int
 	LastHash           string
 	DocumentJSON       string

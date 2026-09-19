@@ -591,9 +591,6 @@ func TestPetitionAdmin_publishShowsNewVersion(t *testing.T) {
 		"body":       {string(docJSON)},
 	}
 
-	// Write docJSON as the body value
-	publishForm.Set("body", string(docJSON))
-
 	rr2 := postForm(app, "/admin/petition/publish", publishForm, allCookies2)
 	if rr2.Code != http.StatusOK {
 		t.Fatalf("publish: status = %d\nbody: %s", rr2.Code, rr2.Body.String())
