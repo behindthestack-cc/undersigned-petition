@@ -278,6 +278,10 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 	}
 
 	doc := formBodyToDocument(title, body)
+	if err := blocks.ValidatePublish(doc); err != nil {
+		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
 	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

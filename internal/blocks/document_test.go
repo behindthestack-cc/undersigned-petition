@@ -2,6 +2,7 @@ package blocks
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -715,5 +716,77 @@ func fullDocument() *Document {
 			{ID: "block-c", Type: BlockTypeImage, Image: &ImageFields{Src: "/img.jpg", Alt: "alt", Title: "img title", Caption: "caption", Decorative: false}},
 			{ID: "block-d", Type: BlockTypeQuote, Quote: &QuoteFields{Text: "Quote text", Attribution: "Author"}},
 		},
+	}
+}
+
+func TestValidatePublish_nilDocument(t *testing.T) {
+	if err := ValidatePublish(nil); err != nil {
+		t.Errorf("ValidatePublish(nil) = %v, want nil", err)
+	}
+}
+
+func TestValidatePublish_noImageBlocks(t *testing.T) {
+	doc := &Document{
+		Blocks: []Block{
+			{ID: "b1", Type: BlockTypeRichText, RichText: &RichTextFields{HTML: "<p>text</p>"}},
+			{ID: "b2", Type: BlockTypeHeading, Heading: &HeadingFields{Text: "H", Level: 2}},
+		},
+	}
+	if err := ValidatePublish(doc); err != nil {
+		t.Errorf("ValidatePublish(no images) = %v, want nil", err)
+	}
+}
+
+func TestValidatePublish_imageWithAlt(t *testing.T) {
+	doc := &Document{
+		Blocks: []Block{
+			{ID: "b1", Type: BlockTypeImage, Image: &ImageFields{Src: "/img.jpg", Alt: "description", Decorative: false}},
+		},
+	}
+	if err := ValidatePublish(doc); err != nil {
+		t.Errorf("ValidatePublish(with alt) = %v, want nil", err)
+	}
+}
+
+func TestValidatePublish_imageDecorative(t *testing.T) {
+	doc := &Document{
+		Blocks: []Block{
+			{ID: "b1", Type: BlockTypeImage, Image: &ImageFields{Src: "/img.jpg", Alt: "", Decorative: true}},
+		},
+	}
+	if err := ValidatePublish(doc); err != nil {
+		t.Errorf("ValidatePublish(decorative) = %v, want nil", err)
+	}
+}
+
+func TestValidatePublish_imageNoAltNotDecorative(t *testing.T) {
+	doc := &Document{
+		Blocks: []Block{
+			{ID: "img1", Type: BlockTypeImage, Image: &ImageFields{Src: "/img.jpg", Alt: "", Decorative: false}},
+		},
+	}
+	err := ValidatePublish(doc)
+	if err == nil {
+		t.Fatal("ValidatePublish(no alt, not decorative) = nil, want error")
+	}
+	if !strings.Contains(err.Error(), "img1") {
+		t.Errorf("error should name block ID, got: %v", err)
+	}
+}
+
+func TestValidatePublish_mixedBlocksOnlyBadImageFails(t *testing.T) {
+	doc := &Document{
+		Blocks: []Block{
+			{ID: "b1", Type: BlockTypeRichText, RichText: &RichTextFields{HTML: "<p>ok</p>"}},
+			{ID: "img1", Type: BlockTypeImage, Image: &ImageFields{Src: "/img.jpg", Alt: "", Decorative: false}},
+			{ID: "b2", Type: BlockTypeHeading, Heading: &HeadingFields{Text: "ok", Level: 2}},
+		},
+	}
+	err := ValidatePublish(doc)
+	if err == nil {
+		t.Fatal("ValidatePublish(mixed with bad image) = nil, want error")
+	}
+	if !strings.Contains(err.Error(), "img1") {
+		t.Errorf("error should name block ID img1, got: %v", err)
 	}
 }

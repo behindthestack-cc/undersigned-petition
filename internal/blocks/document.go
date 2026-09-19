@@ -11,6 +11,23 @@ import (
 	"github.com/google/uuid"
 )
 
+// ValidatePublish checks a document for publish-readiness:
+// every Image Block must have non-empty alt text or be explicitly decorative.
+// Returns an error naming the first offending block ID.
+func ValidatePublish(doc *Document) error {
+	if doc == nil {
+		return nil
+	}
+	for _, b := range doc.Blocks {
+		if b.Type == BlockTypeImage && b.Image != nil {
+			if b.Image.Alt == "" && !b.Image.Decorative {
+				return fmt.Errorf("image block %s has no alt text and is not marked decorative", b.ID)
+			}
+		}
+	}
+	return nil
+}
+
 // SchemaSupported returns true if the document's schema version is no higher
 // than this build's CurrentSchema. Documents with a newer schema cannot be
 // safely edited because the envelope structure may have changed.

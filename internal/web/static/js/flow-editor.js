@@ -62,6 +62,7 @@
 var pickerTypes = [
     { type: 'rich_text', label: 'Text', defaultData: function() { return { html: '' }; } },
     { type: 'heading', label: 'Heading', defaultData: function() { return { text: '', level: 2 }; } },
+    { type: 'image', label: 'Image', defaultData: function() { return { src: '', alt: '', title: '', caption: '', decorative: false }; } },
     { type: 'quote', label: 'Quote', defaultData: function() { return { text: '', attribution: '' }; } }
   ];
 
@@ -109,7 +110,6 @@ var pickerTypes = [
       '.flow-recovery-strip .flow-dismiss-btn:hover { color: #111827; }'
     ].join(' ');
     document.head.appendChild(style);
-  }
   }
 
   function render() {
@@ -219,15 +219,36 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         break;
 
       case 'image':
+        var src = b.data.src || '';
+        var alt = b.data.alt || '';
+        var decorative = b.data.decorative || false;
+        var caption = b.data.caption || '';
         html += '<div class="flow-block flex mb-4" data-block-id="' + id + '" data-block-type="' + type + '">';
         html += gutterHtml;
         html += '<div class="flow-block-body flex-1">';
-        html += '<figure>';
-        html += '<img src="' + escapeAttr(b.data.src || '') + '" alt="' + escapeAttr(b.data.alt || '') + '" class="max-w-full h-auto border border-gray-300">';
-        if (b.data.caption) {
-          html += '<figcaption class="text-xs text-gray-600 mt-1">' + escapeHtml(b.data.caption) + '</figcaption>';
+        if (src) {
+          html += '<figure>';
+          html += '<img src="' + escapeAttr(src) + '" alt="' + escapeAttr(alt) + '" class="max-w-full h-auto border border-gray-300 mb-2">';
+          if (caption) {
+            html += '<figcaption class="text-xs text-gray-600 mt-1 mb-2">' + escapeHtml(caption) + '</figcaption>';
+          }
+          html += '</figure>';
+        } else {
+          html += '<p class="text-sm text-gray-500 italic mb-2">No image uploaded</p>';
         }
-        html += '</figure>';
+        html += '<div class="flex items-center gap-2 mb-1">';
+        html += '<label class="text-xs font-medium text-gray-700">Alt text:</label>';
+        html += '<input type="text" class="flow-img-alt flex-1 border border-gray-300 px-2 py-1 text-xs" value="' + escapeAttr(alt) + '" data-block-id="' + id + '" placeholder="Describe the image">';
+        html += '</div>';
+        html += '<div class="flex items-center gap-2">';
+        html += '<label class="text-xs font-medium text-gray-700 flex items-center gap-1">';
+        html += '<input type="checkbox" class="flow-img-decorative" data-block-id="' + id + '"' + (decorative ? ' checked' : '') + '>';
+        html += ' Decorative';
+        html += '</label>';
+        html += '<button class="flow-img-replace text-xs text-blue-600 underline cursor-pointer bg-transparent border-none" data-block-id="' + id + '">Replace</button>';
+        html += '</div>';
+        html += '<input type="hidden" class="flow-img-src" data-block-id="' + id + '" value="' + escapeAttr(src) + '">';
+        html += '<input type="hidden" class="flow-img-caption" data-block-id="' + id + '" value="' + escapeAttr(caption) + '">';
         html += '</div></div>';
         break;
 
@@ -262,6 +283,20 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
       el.addEventListener('keydown', onContentKeydown);
     });
 
+    mountEl.querySelectorAll('.flow-img-alt').forEach(function(el) {
+      el.addEventListener('input', function() {
+        dismissRecoveryStrip();
+        scheduleSave();
+      });
+    });
+
+    mountEl.querySelectorAll('.flow-img-decorative').forEach(function(el) {
+      el.addEventListener('change', function() {
+        dismissRecoveryStrip();
+        scheduleSave();
+      });
+    });
+
     mountEl.querySelectorAll('.flow-heading-level').forEach(function(btn) {
       btn.addEventListener('click', function(e) {
         var blockEl = e.currentTarget.closest('.flow-block');
@@ -284,13 +319,20 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         scheduleSave();
       });
     });
-    });
 
     mountEl.addEventListener('click', function(e) {
       var handle = e.target.closest('.flow-handle');
       if (handle) {
         e.stopPropagation();
         toggleMenu(handle.getAttribute('data-block-id'));
+        return;
+      }
+
+      var replaceBtn = e.target.closest('.flow-img-replace');
+      if (replaceBtn) {
+        e.stopPropagation();
+        var blockId = replaceBtn.getAttribute('data-block-id');
+        replaceBlockImage(blockId);
         return;
       }
 
@@ -632,7 +674,57 @@ function bindGapEvents() {
     document.addEventListener('keydown', handler);
   }
 
+  function uploadImageAndInsert() {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp,image/gif';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', function() {
+      var file = input.files[0];
+      if (!file) { document.body.removeChild(input); return; }
+
+      setStatus('saving', 'Uploading image\u2026');
+      var formData = new FormData();
+      formData.append('csrf_token', getCSRFToken());
+      formData.append('file', file);
+
+      fetch('/admin/uploads', {
+        method: 'POST',
+        body: formData
+      }).then(function(resp) {
+        if (!resp.ok) {
+          return resp.text().then(function(text) { throw new Error(text); });
+        }
+        return resp.json();
+      }).then(function(data) {
+        var defaultData = { src: data.path, alt: '', title: '', caption: '', decorative: false };
+        var newBlock = { id: crypto.randomUUID(), type: 'image' };
+        for (var k in defaultData) {
+          newBlock[k] = defaultData[k];
+        }
+        var gapIndex = pickerGapIndex >= 0 ? pickerGapIndex : blocks.length;
+        blocks.splice(gapIndex, 0, { id: newBlock.id, type: 'image', data: newBlock });
+        hasChanges = true;
+        render();
+        scheduleSave();
+        setStatus('saved', 'Image uploaded');
+      }).catch(function(err) {
+        setStatus('error', 'Upload failed: ' + err.message);
+      }).finally(function() {
+        document.body.removeChild(input);
+      });
+    });
+    input.click();
+  }
+
   function pickerSelect(blockType) {
+    if (blockType === 'image') {
+      // Image requires file upload before inserting the block
+      closePicker();
+      uploadImageAndInsert();
+      return;
+    }
     if (pickerReplaceBlockId) {
       replaceBlock(pickerReplaceBlockId, blockType);
     } else if (pickerGapIndex >= 0) {
@@ -713,6 +805,50 @@ function bindGapEvents() {
     }
   }
 
+  function replaceBlockImage(blockId) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp,image/gif';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', function() {
+      var file = input.files[0];
+      if (!file) {
+        document.body.removeChild(input);
+        return;
+      }
+      setStatus('saving', 'Uploading image\u2026');
+      var formData = new FormData();
+      formData.append('csrf_token', getCSRFToken());
+      formData.append('file', file);
+      fetch('/admin/uploads', {
+        method: 'POST',
+        body: formData
+      }).then(function(resp) {
+        if (!resp.ok) {
+          return resp.text().then(function(text) { throw new Error(text); });
+        }
+        return resp.json();
+      }).then(function(data) {
+        var idx = findBlockIndex(blockId);
+        if (idx >= 0) {
+          blocks[idx].data.src = data.path;
+          blocks[idx].data.alt = '';
+          blocks[idx].data.decorative = false;
+          hasChanges = true;
+          render();
+          scheduleSave();
+          setStatus('saved', 'Image replaced');
+        }
+      }).catch(function(err) {
+        setStatus('error', 'Upload failed: ' + err.message);
+      }).finally(function() {
+        document.body.removeChild(input);
+      });
+    });
+    input.click();
+  }
+
   function initToolbar() {
     if (toolbarEl) return;
     toolbarEl = document.createElement('div');
@@ -758,7 +894,6 @@ function bindGapEvents() {
       scheduleSave();
       hideToolbar();
     });
-  }
   }
 
   function showToolbar() {
@@ -835,13 +970,14 @@ function bindGapEvents() {
           data.attribution = atEl ? atEl.textContent : '';
           break;
         case 'image':
-          var origBlock = blocks.find(function(b) { return b.id === id; });
-          if (origBlock) {
-            data.src = origBlock.data.src || '';
-            data.alt = origBlock.data.alt || '';
-            data.caption = origBlock.data.caption || '';
-            data.decorative = origBlock.data.decorative || false;
-          }
+          var srcInput = blockEl.querySelector('.flow-img-src');
+          var altInput = blockEl.querySelector('.flow-img-alt');
+          var decCheck = blockEl.querySelector('.flow-img-decorative');
+          var capInput = blockEl.querySelector('.flow-img-caption');
+          data.src = srcInput ? srcInput.value : '';
+          data.alt = altInput ? altInput.value : '';
+          data.decorative = decCheck ? decCheck.checked : false;
+          data.caption = capInput ? capInput.value : '';
           break;
         default:
           var orig = blocks.find(function(b) { return b.id === id; });

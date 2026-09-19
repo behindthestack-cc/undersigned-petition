@@ -151,7 +151,7 @@ func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.Signi
 		loginEmailLimiter: ratelimit.New(clock, rlConfig.LoginEmailWindow, rlConfig.LoginEmailLimit),
 	}
 	h.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
-	h.mux.Handle("GET /uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir(h.uploadDir))))
+	h.mux.Handle("GET /uploads/", http.StripPrefix("/uploads/", nosniffMiddleware(http.FileServer(http.Dir(h.uploadDir)))))
 	h.mux.HandleFunc("GET /", h.publicPage)
 	h.mux.HandleFunc("GET /count", h.handleCount)
 	h.mux.HandleFunc("GET /robots.txt", h.handleRobots)
@@ -168,6 +168,7 @@ func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.Signi
 	h.registerBypassRoutes()
 	h.registerPetitionAdminRoutes()
 	h.registerArticleRoutes()
+	h.registerUploadRoutes()
 	h.registerPurgeRoutes()
 	h.registerSettingsRoutes()
 	h.root = withLocale(h.mux)
@@ -722,4 +723,13 @@ func dict(values ...interface{}) (map[string]interface{}, error) {
 		m[key] = values[i+1]
 	}
 	return m, nil
+}
+
+// nosniffMiddleware wraps an http.Handler to set X-Content-Type-Options: nosniff
+// on every response.
+func nosniffMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
 }

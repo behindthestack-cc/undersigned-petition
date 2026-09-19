@@ -1497,6 +1497,64 @@ func TestArticles_staging_multiBlockDocumentRenders(t *testing.T) {
 	}
 }
 
+func TestArticles_publishRejectsImageBlockWithoutAltOrDecorative(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Image Alt Gate"},
+		"body":       {"<p>test</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Image Alt Gate'`).Scan(&id) //nolint:errcheck
+	if id == 0 {
+		t.Fatal("article not created")
+	}
+
+	// Publish with an image block that has no alt and is not decorative — should fail
+	badJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img1","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":false,"title":"","caption":""}]}`
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken2},
+		"title":      {"Image Alt Gate"},
+		"body":       {badJSON},
+	}, allCookies2)
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("publish with bad image: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "img1") {
+		t.Errorf("response should name the offending block (img1), got: %s", rr.Body.String())
+	}
+
+	// Publish with decorative=true should work
+	decorativeJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img2","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":true,"title":"","caption":""}]}`
+	csrfToken3, allCookies3 := getCSRFTokenWithCookies(t, app, cookies)
+	rr2 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken3},
+		"title":      {"Image Alt Gate"},
+		"body":       {decorativeJSON},
+	}, allCookies3)
+	if rr2.Code != http.StatusSeeOther {
+		t.Fatalf("publish with decorative image: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
+	}
+
+	// Publish with alt text should work
+	altJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img3","type":"image","src":"/uploads/abc.jpg","alt":"Description","decorative":false,"title":"","caption":""}]}`
+	csrfToken4, allCookies4 := getCSRFTokenWithCookies(t, app, cookies)
+	rr3 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken4},
+		"title":      {"Image Alt Gate"},
+		"body":       {altJSON},
+	}, allCookies4)
+	if rr3.Code != http.StatusSeeOther {
+		t.Fatalf("publish with alt text: status = %d, want 303\nbody: %s", rr3.Code, rr3.Body.String())
+	}
+}
+
 func TestArticles_staging_discardOnDraftFails(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
