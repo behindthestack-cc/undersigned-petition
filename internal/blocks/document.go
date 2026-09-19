@@ -533,25 +533,6 @@ func ExtractSlotText(doc *Document, path SlotPath) string {
 	return ""
 }
 
-// BodyHasVisibleText reports whether doc has any extractable text content
-// after stripping markup. Unknown Blocks contribute no slots and therefore
-// no visible text. A document of only whitespace or empty Blocks returns false.
-func BodyHasVisibleText(doc *Document) bool {
-	if doc == nil {
-		return false
-	}
-	for _, s := range Extract(doc) {
-		text := s.Text
-		if s.Markup {
-			text = PlainText(text)
-		}
-		if strings.TrimSpace(text) != "" {
-			return true
-		}
-	}
-	return false
-}
-
 // SourceHashForSlot computes the tokenize-hash of the text in the given slot
 // of doc. Returns "" if the slot cannot be resolved.
 func SourceHashForSlot(doc *Document, path SlotPath) string {
