@@ -5,13 +5,14 @@ import (
 	"strings"
 	"time"
 
+	"petition/internal/blocks"
 	"petition/internal/domain"
 	"petition/internal/store"
 )
 
 type articleStore interface {
-	CreateArticle(title, body, actor string, now time.Time) (int64, error)
-	EditArticle(id int64, title, body, actor string, now time.Time) error
+	CreateArticle(doc *blocks.Document, actor string, now time.Time) (int64, error)
+	EditArticle(id int64, doc *blocks.Document, actor string, now time.Time) error
 	PublishArticle(id int64, slug, actor string, now time.Time) error
 	DiscardArticleChanges(id int64, actor string, now time.Time) error
 	GetArticleByID(id int64) (*store.Article, error)
@@ -34,15 +35,16 @@ func NewArticleService(s articleStore, clock domain.Clock) *ArticleService {
 	return &ArticleService{store: s, clock: clock}
 }
 
-// Create creates a new draft Article. Body is written verbatim — the
-// canonicalizer runs on decode, so no sanitization is needed at write time.
-func (s *ArticleService) Create(title, body, actor string) (int64, error) {
-	return s.store.CreateArticle(title, body, actor, s.clock.Now())
+// Create creates a new draft Article from a Block Document. The document is
+// written verbatim — the canonicalizer runs on decode, so no sanitization is
+// needed at write time.
+func (s *ArticleService) Create(doc *blocks.Document, actor string) (int64, error) {
+	return s.store.CreateArticle(doc, actor, s.clock.Now())
 }
 
-// Edit updates the title and body of an existing Article (body verbatim).
-func (s *ArticleService) Edit(id int64, title, body, actor string) error {
-	return s.store.EditArticle(id, title, body, actor, s.clock.Now())
+// Edit updates the document of an existing Article from a Block Document.
+func (s *ArticleService) Edit(id int64, doc *blocks.Document, actor string) error {
+	return s.store.EditArticle(id, doc, actor, s.clock.Now())
 }
 
 // Publish publishes an Article, generating and freezing its slug on first publish.

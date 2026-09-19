@@ -166,7 +166,8 @@ func decodeArticleDocument(docJSON string) (title, body string) {
 }
 
 // CreateArticle inserts a new draft Article and writes an audit entry.
-func (s *PetitionStore) CreateArticle(title, body, actor string, now time.Time) (id int64, err error) {
+func (s *PetitionStore) CreateArticle(doc *blocks.Document, actor string, now time.Time) (id int64, err error) {
+	title := blocks.DocumentTitle(doc)
 	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		res, err := tx.Exec(
 			`INSERT INTO articles (title, status, created_at) VALUES (?, 'draft', ?)`,
@@ -180,7 +181,6 @@ func (s *PetitionStore) CreateArticle(title, body, actor string, now time.Time) 
 			return AuditEntry{}, err
 		}
 
-		doc := blocks.ArticleBodyToDocument(title, body)
 		docJSON, err := json.Marshal(doc)
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)
@@ -199,7 +199,8 @@ func (s *PetitionStore) CreateArticle(title, body, actor string, now time.Time) 
 }
 
 // EditArticle edits an existing Article's title and body regardless of status.
-func (s *PetitionStore) EditArticle(id int64, title, body, actor string, now time.Time) error {
+func (s *PetitionStore) EditArticle(id int64, doc *blocks.Document, actor string, now time.Time) error {
+	title := blocks.DocumentTitle(doc)
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		res, err := tx.Exec(
 			`UPDATE articles SET title = ? WHERE id = ?`,
@@ -212,7 +213,6 @@ func (s *PetitionStore) EditArticle(id int64, title, body, actor string, now tim
 			return AuditEntry{}, ErrArticleNotFound
 		}
 
-		doc := blocks.ArticleBodyToDocument(title, body)
 		docJSON, err := json.Marshal(doc)
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)

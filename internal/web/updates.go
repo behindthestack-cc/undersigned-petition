@@ -147,7 +147,8 @@ func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adm
 		return
 	}
 
-	id, err := h.articles.Create(title, body, adminEmail)
+	doc := blocks.ArticleBodyToDocument(title, body)
+	id, err := h.articles.Create(doc, adminEmail)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -210,7 +211,8 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 		return
 	}
 
-	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
+	doc := blocks.ArticleBodyToDocument(title, body)
+	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -243,7 +245,8 @@ func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, ad
 		return
 	}
 
-	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
+	doc := blocks.ArticleBodyToDocument(title, body)
+	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -300,7 +303,8 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.articles.Edit(id, title, body, adminEmail); err != nil {
+	doc := blocks.ArticleBodyToDocument(title, body)
+	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
