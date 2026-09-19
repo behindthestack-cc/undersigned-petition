@@ -112,5 +112,5 @@ func writeUploadedFile(uploadDir string, bytes []byte) (string, error) {
 		}
 	}
 
-	return "/uploads/" + filename, nil
+return "/uploads/" + filename, nil
 }
