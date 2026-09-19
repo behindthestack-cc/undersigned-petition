@@ -725,8 +725,6 @@ func dict(values ...interface{}) (map[string]interface{}, error) {
 	return m, nil
 }
 
-// nosniffMiddleware wraps an http.Handler to set X-Content-Type-Options: nosniff
-// on every response.
 func nosniffMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

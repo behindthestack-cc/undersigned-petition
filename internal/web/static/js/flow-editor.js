@@ -700,8 +700,8 @@ function bindGapEvents() {
       }).then(function(data) {
         var defaultData = { src: data.path, alt: '', title: '', caption: '', decorative: false };
         var newBlock = { id: crypto.randomUUID(), type: 'image' };
-        for (var k in defaultData) {
-          newBlock[k] = defaultData[k];
+        for (var key in defaultData) {
+          newBlock[key] = defaultData[key];
         }
         var gapIndex = pickerGapIndex >= 0 ? pickerGapIndex : blocks.length;
         blocks.splice(gapIndex, 0, { id: newBlock.id, type: 'image', data: newBlock });
@@ -736,8 +736,8 @@ function bindGapEvents() {
   function insertBlockAt(gapIndex, type) {
     var defaultData = getDefaultData(type);
     var newBlock = { id: crypto.randomUUID(), type: type };
-    for (var k in defaultData) {
-      newBlock[k] = defaultData[k];
+    for (var key in defaultData) {
+      newBlock[key] = defaultData[key];
     }
 
     blocks.splice(gapIndex, 0, { id: newBlock.id, type: type, data: newBlock });
@@ -756,8 +756,8 @@ function bindGapEvents() {
 
     var defaultData = getDefaultData(type);
     var newData = { id: blockId, type: type };
-    for (var k in defaultData) {
-      newData[k] = defaultData[k];
+    for (var key in defaultData) {
+      newData[key] = defaultData[key];
     }
 
     blocks[idx] = { id: blockId, type: type, data: newData };
