@@ -208,9 +208,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 			Schema int `json:"schema"`
 		}
 		if err := json.Unmarshal([]byte(a.DocumentJSON), &docRaw); err == nil {
-			if !blocks.SchemaSupportedInt(docRaw.Schema) {
-				readOnly = true
-			}
+			readOnly = !blocks.SchemaSupportedInt(docRaw.Schema)
 		}
 	}
 

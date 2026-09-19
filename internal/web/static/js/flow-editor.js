@@ -15,6 +15,12 @@
   var lastHash = initEl.getAttribute('data-hash') || '';
   var rawDoc = mountEl.getAttribute('data-document') || '';
 
+  var frozen = false;
+  var hasChanges = false;
+  var saveTimer = null;
+  var ceilingTimer = null;
+  var isSaving = false;
+
   var doc = rawDoc ? JSON.parse(rawDoc) : { schema: 1, title: '', blocks: [] };
   if (!doc.blocks) doc.blocks = [];
   if (doc.blocks.length === 0) {
@@ -22,19 +28,11 @@
     doc.blocks.push({ id: crypto.randomUUID(), type: 'rich_text', html: '' });
   }
 
-  // Detect unsupported schema -- the editor becomes read-only
-  var schemaUnsupported = doc.schema && doc.schema > 1;
-  if (schemaUnsupported) {
+  if (doc.schema && doc.schema > 1) {
     frozen = true;
   }
 
   var blocks = doc.blocks.map(function(b) { return { id: b.id, type: b.type, data: b }; });
-
-  var saveTimer = null;
-  var ceilingTimer = null;
-  var isSaving = false;
-  var frozen = false;
-  var hasChanges = false;
 
   function formatTime() {
     var d = new Date();

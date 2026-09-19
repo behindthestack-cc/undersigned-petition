@@ -15,10 +15,9 @@ import (
 // than this build's CurrentSchema. Documents with a newer schema cannot be
 // safely edited because the envelope structure may have changed.
 func SchemaSupported(doc *Document) bool {
-	return doc.Schema <= CurrentSchema
+	return SchemaSupportedInt(doc.Schema)
 }
 
-// SchemaSupportedInt is the same check for an integer schema value.
 func SchemaSupportedInt(schema int) bool {
 	return schema <= CurrentSchema
 }
