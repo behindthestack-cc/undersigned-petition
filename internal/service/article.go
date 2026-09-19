@@ -28,6 +28,7 @@ type articleStore interface {
 	UpdateImagePath(id int64, imagePath string) error
 	AvailableLocales(entityType string, entityID int64, stage string) ([]string, error)
 	BulkAvailableLocales(entityType string, entityIDs []int64, stage string) (map[int64][]string, error)
+	GetContentDocumentRev(id int64) (*store.RevInfo, error)
 }
 
 // ArticleService manages the Article lifecycle.
@@ -63,6 +64,12 @@ func (s *ArticleService) AutosaveCreate(doc *blocks.Document, actor string) (int
 // Used by the autosave protocol for subsequent saves.
 func (s *ArticleService) AutosaveEdit(id int64, doc *blocks.Document, rev int, hash string, actor string) (int, *store.RevInfo, error) {
 	return s.store.EditArticleContent(id, doc, rev, hash, actor, s.clock.Now())
+}
+
+// GetContentDocumentRev returns the current revision info for an article's working copy.
+// Returns nil if no working copy exists.
+func (s *ArticleService) GetContentDocumentRev(id int64) (*store.RevInfo, error) {
+	return s.store.GetContentDocumentRev(id)
 }
 
 // Publish publishes an Article, generating and freezing its slug on first publish.

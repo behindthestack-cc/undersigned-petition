@@ -35,6 +35,8 @@ type adminArticleEditData struct {
 	Saved              bool
 	UnpublishedChanges bool
 	DefaultLocale      string
+	Rev                int
+	LastHash           string
 }
 
 type newsArticleView struct {
@@ -187,6 +189,15 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := h.ensureCSRFCookie(w, r)
+
+	revInfo, _ := h.articles.GetContentDocumentRev(id)
+	var rev int
+	var lastHash string
+	if revInfo != nil {
+		rev = revInfo.Rev
+		lastHash = revInfo.Hash
+	}
+
 	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
 		Loc:                loc,
 		AdminEmail:         adminEmail,
@@ -196,6 +207,8 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		UnpublishedChanges: a.HasUnpublishedChanges(),
 		ActiveAdminNav:     "articles",
 		DefaultLocale:      i18n.DefaultLocale().Code,
+		Rev:                rev,
+		LastHash:           lastHash,
 	})
 }
 
