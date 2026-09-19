@@ -184,8 +184,8 @@ func TestAutosave_editArticleContentEmptyTitle(t *testing.T) {
 		Schema: 1,
 		Title:  &emptyTitle,
 		Blocks: []blocks.Block{{
-			ID:   blocks.NewBlockID(),
-			Type: blocks.BlockTypeRichText,
+			ID:       blocks.NewBlockID(),
+			Type:     blocks.BlockTypeRichText,
 			RichText: &blocks.RichTextFields{HTML: "<p>Body</p>"},
 		}},
 	}

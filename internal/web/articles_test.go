@@ -1430,6 +1430,73 @@ func TestArticles_staging_discardResetsWorkingCopy(t *testing.T) {
 	}
 }
 
+func TestArticles_staging_multiBlockDocumentRenders(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	postForm(app, "/admin/articles", url.Values{
+		"csrf_token": {csrfToken},
+		"title":      {"Multi-Block Article"},
+		"body":       {"<p>Initial</p>"},
+	}, allCookies)
+
+	var id int64
+	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Multi-Block Article'`).Scan(&id) //nolint:errcheck
+	if id == 0 {
+		t.Fatal("article not created")
+	}
+
+	// Publish with a multi-block JSON document containing rich_text, heading, and quote blocks
+	multiBlockJSON := `{"schema":1,"title":"Multi-Block Article","blocks":[{"id":"rb1","type":"rich_text","html":"<p>First paragraph text.</p>"},{"id":"hb1","type":"heading","text":"Section Heading","level":2},{"id":"qb1","type":"quote","text":"A memorable quote.","attribution":"Author Name"}]}`
+
+	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken2},
+		"title":      {"Multi-Block Article"},
+		"body":       {multiBlockJSON},
+	}, allCookies2)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish multi-block: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+
+	// Verify the stored document has all blocks
+	var workingDocJSON string
+	app.DB.QueryRow(`SELECT document FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'published' AND locale = 'en'`, id).Scan(&workingDocJSON) //nolint:errcheck
+	if !strings.Contains(workingDocJSON, "First paragraph text.") {
+		t.Error("published document missing rich_text block content")
+	}
+	if !strings.Contains(workingDocJSON, "Section Heading") {
+		t.Error("published document missing heading block content")
+	}
+	if !strings.Contains(workingDocJSON, "A memorable quote.") {
+		t.Error("published document missing quote block content")
+	}
+
+	// Public page should render every block type
+	var slug string
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+
+	rr = adminGetPage(t, app, "/en/news/"+slug, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "First paragraph text.") {
+		t.Errorf("public page missing rich_text content\ngot: %s", body)
+	}
+	if !strings.Contains(body, "Section Heading") {
+		t.Errorf("public page missing heading content\ngot: %s", body)
+	}
+	if !strings.Contains(body, "A memorable quote.") {
+		t.Errorf("public page missing quote content\ngot: %s", body)
+	}
+	if !strings.Contains(body, "Author Name") {
+		t.Errorf("public page missing quote attribution\ngot: %s", body)
+	}
+}
+
 func TestArticles_staging_discardOnDraftFails(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)

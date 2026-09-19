@@ -15,7 +15,7 @@ import (
 // autosavePayload is the JSON struct sent by the client.
 type autosavePayload struct {
 	Document json.RawMessage `json:"document"`
-	Rev      int            `json:"rev"`
+	Rev      int             `json:"rev"`
 }
 
 func TestAutosave_createArticle(t *testing.T) {

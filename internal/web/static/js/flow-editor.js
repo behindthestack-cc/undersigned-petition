@@ -30,6 +30,12 @@
   var frozen = false;
   var hasChanges = false;
 
+  // Picker state
+  var pickerActive = false;
+  var pickerGapIndex = -1;
+  var pickerReplaceBlockId = null;
+  var pickerFilter = '';
+
   function formatTime() {
     var d = new Date();
     return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
@@ -45,6 +51,12 @@
     statusEl.classList.remove('hidden');
   }
 
+  var pickerTypes = [
+    { type: 'rich_text', label: 'Text', defaultData: function() { return { html: '' }; } },
+    { type: 'heading', label: 'Heading', defaultData: function() { return { text: '', level: 2 }; } },
+    { type: 'quote', label: 'Quote', defaultData: function() { return { text: '', attribution: '' }; } }
+  ];
+
   function render() {
     var html = '';
 
@@ -53,14 +65,34 @@
     html += '<p class="text-xs font-mono text-gray-500 mb-4">$.title</p>';
     html += '</div>';
 
-    blocks.forEach(function(b) {
-      html += renderBlock(b);
-    });
+    // Render gaps and blocks
+    for (var i = 0; i <= blocks.length; i++) {
+      html += renderGap(i);
+      if (i < blocks.length) {
+        html += renderBlock(blocks[i]);
+      }
+    }
 
     mountEl.innerHTML = html;
-    mountEl.className = 'flow-editor max-w-[720px] mx-auto';
+    mountEl.className = 'flow-editor max-w-[720px] mx-auto relative';
 
     bindBlockEvents();
+    bindGapEvents();
+    bindPickerDismiss();
+
+    if (pickerActive) {
+      showPickerAt(pickerGapIndex, pickerReplaceBlockId);
+    }
+  }
+
+  function renderGap(index) {
+    var isLast = index >= blocks.length;
+    var label = isLast ? '' : 'Insert block';
+    var extraClass = isLast ? ' flow-gap-last' : '';
+    return '<div class="flow-gap' + extraClass + '" data-gap-index="' + index + '" title="' + label + '">' +
+      '<div class="flow-gap-rule"></div>' +
+      '<button class="flow-gap-plus" data-gap-index="' + index + '">\u2795</button>' +
+      '</div>';
   }
 
   function renderBlock(b) {
@@ -129,7 +161,225 @@
   function bindBlockEvents() {
     mountEl.querySelectorAll('[contenteditable="true"]').forEach(function(el) {
       el.addEventListener('input', scheduleSave);
+      el.addEventListener('keydown', handleBlockKeydown);
     });
+  }
+
+  function bindGapEvents() {
+    mountEl.querySelectorAll('.flow-gap-plus').forEach(function(btn) {
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var idx = parseInt(btn.getAttribute('data-gap-index'), 10);
+        openPicker(idx, null);
+      });
+    });
+
+    // Click on the gap area itself (not on the button) opens picker too
+    mountEl.querySelectorAll('.flow-gap').forEach(function(gap) {
+      gap.addEventListener('click', function(e) {
+        if (e.target.classList.contains('flow-gap-plus')) return;
+        var idx = parseInt(gap.getAttribute('data-gap-index'), 10);
+        openPicker(idx, null);
+      });
+    });
+  }
+
+  function bindPickerDismiss() {
+    document.addEventListener('click', function(e) {
+      if (!pickerActive) return;
+      var pickerEl = mountEl.querySelector('.flow-picker');
+      if (pickerEl && !pickerEl.contains(e.target) && !e.target.closest('.flow-gap-plus') && !e.target.closest('.flow-gap')) {
+        closePicker();
+      }
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (!pickerActive) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closePicker();
+      }
+    });
+  }
+
+  function handleBlockKeydown(e) {
+    var el = e.target;
+    var blockEl = el.closest('.flow-block');
+    if (!blockEl) return;
+    var type = blockEl.getAttribute('data-block-type');
+    var id = blockEl.getAttribute('data-block-id');
+
+    if (type === 'rich_text' && e.key === '/' && !e.ctrlKey && !e.metaKey) {
+      // Check if block is visually empty (no text, just <br> or empty)
+      var text = el.textContent || '';
+      var inner = el.innerHTML || '';
+      var isEmpty = text.trim() === '' && (inner === '' || inner === '<br>' || inner === '<br>');
+      if (isEmpty) {
+        e.preventDefault();
+        openPicker(-1, id);
+      }
+    }
+  }
+
+  function openPicker(gapIndex, replaceBlockId) {
+    closePicker(); // Remove any existing picker
+
+    pickerActive = true;
+    pickerGapIndex = gapIndex;
+    pickerReplaceBlockId = replaceBlockId;
+    pickerFilter = replaceBlockId ? '' : '';
+
+    renderPicker();
+  }
+
+  function renderPicker() {
+    var existing = mountEl.querySelector('.flow-picker');
+    if (existing) existing.remove();
+
+    var filtered = pickerTypes;
+    if (pickerFilter) {
+      var f = pickerFilter.toLowerCase();
+      filtered = pickerTypes.filter(function(pt) { return pt.label.toLowerCase().indexOf(f) === 0; });
+    }
+
+    var html = '<div class="flow-picker" role="listbox">';
+    html += '<div class="flow-picker-arrow"></div>';
+    html += '<div class="flow-picker-menu">';
+    filtered.forEach(function(pt) {
+      html += '<button class="flow-picker-item" data-block-type="' + pt.type + '" role="option">' + escapeHtml(pt.label) + '</button>';
+    });
+    html += '</div>';
+    html += '</div>';
+
+    mountEl.insertAdjacentHTML('beforeend', html);
+
+    var pickerEl = mountEl.querySelector('.flow-picker');
+    pickerEl.querySelectorAll('.flow-picker-item').forEach(function(item) {
+      item.addEventListener('click', function() {
+        var blockType = item.getAttribute('data-block-type');
+        pickerSelect(blockType);
+      });
+    });
+
+    // Highlight first item
+    var firstItem = pickerEl.querySelector('.flow-picker-item');
+    if (firstItem) firstItem.classList.add('flow-picker-item-highlighted');
+
+    // Keyboard nav within picker
+    var handler = function(e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var items = pickerEl.querySelectorAll('.flow-picker-item');
+        var currentIdx = -1;
+        items.forEach(function(item, idx) {
+          if (item.classList.contains('flow-picker-item-highlighted')) currentIdx = idx;
+        });
+        items.forEach(function(item) { item.classList.remove('flow-picker-item-highlighted'); });
+        if (e.key === 'ArrowDown') {
+          currentIdx = (currentIdx + 1) % items.length;
+        } else {
+          currentIdx = (currentIdx - 1 + items.length) % items.length;
+        }
+        if (items[currentIdx]) items[currentIdx].classList.add('flow-picker-item-highlighted');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        var highlighted = pickerEl.querySelector('.flow-picker-item-highlighted');
+        if (highlighted) {
+          var blockType = highlighted.getAttribute('data-block-type');
+          pickerSelect(blockType);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closePicker();
+      }
+    };
+
+    pickerEl._keydownHandler = handler;
+    document.addEventListener('keydown', handler);
+  }
+
+  function pickerSelect(blockType) {
+    if (pickerReplaceBlockId) {
+      // Consume the empty block that summoned the picker
+      replaceBlock(pickerReplaceBlockId, blockType);
+    } else if (pickerGapIndex >= 0) {
+      insertBlockAt(pickerGapIndex, blockType);
+    }
+    closePicker();
+  }
+
+  function insertBlockAt(gapIndex, type) {
+    var defaultData = getDefaultData(type);
+    var newBlock = { id: crypto.randomUUID(), type: type };
+    for (var k in defaultData) {
+      newBlock[k] = defaultData[k];
+    }
+
+    blocks.splice(gapIndex, 0, { id: newBlock.id, type: type, data: newBlock });
+    scheduleSave();
+    render();
+
+    // Focus the new block
+    focusBlock(newBlock.id);
+  }
+
+  function replaceBlock(blockId, type) {
+    var idx = -1;
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].id === blockId) { idx = i; break; }
+    }
+    if (idx < 0) return;
+
+    var defaultData = getDefaultData(type);
+    var newData = { id: blockId, type: type };
+    for (var k in defaultData) {
+      newData[k] = defaultData[k];
+    }
+
+    blocks[idx] = { id: blockId, type: type, data: newData };
+    scheduleSave();
+    render();
+
+    focusBlock(blockId);
+  }
+
+  function getDefaultData(type) {
+    for (var i = 0; i < pickerTypes.length; i++) {
+      if (pickerTypes[i].type === type) {
+        return pickerTypes[i].defaultData();
+      }
+    }
+    return {};
+  }
+
+  function focusBlock(blockId) {
+    var blockEl = mountEl.querySelector('[data-block-id="' + blockId + '"]');
+    if (!blockEl) return;
+    var editable = blockEl.querySelector('[contenteditable="true"]');
+    if (editable) {
+      editable.focus();
+      // Place cursor at end
+      var range = document.createRange();
+      range.selectNodeContents(editable);
+      range.collapse(false);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }
+
+  function closePicker() {
+    pickerActive = false;
+    pickerGapIndex = -1;
+    pickerReplaceBlockId = null;
+
+    var pickerEl = mountEl.querySelector('.flow-picker');
+    if (pickerEl) {
+      if (pickerEl._keydownHandler) {
+        document.removeEventListener('keydown', pickerEl._keydownHandler);
+      }
+      pickerEl.remove();
+    }
   }
 
   function escapeHtml(s) {

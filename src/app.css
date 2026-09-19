@@ -267,4 +267,113 @@
   .article-body ul { list-style: disc; }
   .article-body ol { list-style: decimal; }
   .article-body li::marker { color: #78716c; }
+
+  /* ── FLOW EDITOR INSERTION GAPS ──────────────────────────────────────────── */
+  .flow-gap {
+    position: relative;
+    height: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: height 0.15s;
+  }
+
+  .flow-gap:hover {
+    height: 2rem;
+  }
+
+  .flow-gap-rule {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2px;
+    background: transparent;
+    transition: background 0.15s;
+    pointer-events: none;
+  }
+
+  .flow-gap:hover .flow-gap-rule {
+    background: #d1d5db;
+  }
+
+  .flow-gap-plus {
+    position: relative;
+    z-index: 1;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    border: 2px solid #d1d5db;
+    background: white;
+    color: #9ca3af;
+    font-size: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+    padding: 0;
+    line-height: 1;
+  }
+
+  .flow-gap:hover .flow-gap-plus {
+    opacity: 1;
+  }
+
+  .flow-gap-plus:hover {
+    background: #bfd7ff;
+    color: black;
+    border-color: black;
+  }
+
+  /* ── FLOW EDITOR TYPE PICKER ─────────────────────────────────────────────── */
+  .flow-picker {
+    position: absolute;
+    z-index: 50;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: -0.25rem;
+  }
+
+  .flow-picker-arrow {
+    width: 0;
+    height: 0;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-bottom: 8px solid black;
+    margin: 0 auto;
+  }
+
+  .flow-picker-menu {
+    background: white;
+    border: 2px solid black;
+    box-shadow: 0 1px 3px 0 #0000001f;
+    min-width: 160px;
+    overflow: hidden;
+  }
+
+  .flow-picker-item {
+    display: block;
+    width: 100%;
+    padding: 0.5rem 1rem;
+    text-align: left;
+    font-size: 0.875rem;
+    font-family: inherit;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .flow-picker-item:last-child {
+    border-bottom: none;
+  }
+
+  .flow-picker-item:hover,
+  .flow-picker-item-highlighted {
+    background: #bfd7ff;
+    color: black;
+  }
 }

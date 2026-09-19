@@ -12,7 +12,7 @@ import (
 // autosaveRequest is the JSON body for an autosave.
 type autosaveRequest struct {
 	Document json.RawMessage `json:"document"`
-	Rev      int            `json:"rev"`
+	Rev      int             `json:"rev"`
 }
 
 // autosaveResponse is the JSON response on success.
