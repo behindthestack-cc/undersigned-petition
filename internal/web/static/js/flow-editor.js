@@ -180,8 +180,7 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
     var gutterHtml = '<div class="flow-gutter w-8 flex-shrink-0 relative" style="padding-top:' + topOffset + '">'
       + '<button class="flow-handle" draggable="true" data-block-id="' + id + '" title="Block menu">&#x283F;</button>'
       + '<div class="flow-menu" data-block-id="' + id + '">'
-      + '<button class="flow-menu-btn" data-action="duplicate" data-block-id="' + id + '">Duplicate</button>'
-      + '<button class="flow-menu-btn danger" data-action="delete" data-block-id="' + id + '">Delete</button>'
+      + renderMenuItems(id, type)
       + '</div></div>';
 
     switch (type) {
@@ -204,8 +203,7 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
           + '<button type="button" class="flow-heading-level text-xs font-mono text-gray-400 hover:text-gray-700 focus:text-gray-700 cursor-pointer bg-transparent border border-gray-200 hover:border-gray-400 rounded px-1 py-0.5 leading-tight" title="Toggle heading level">' + levelLabel + '</button>'
           + '<button class="flow-handle" draggable="true" data-block-id="' + id + '" title="Block menu">&#x283F;</button>'
           + '<div class="flow-menu" data-block-id="' + id + '">'
-          + '<button class="flow-menu-btn" data-action="duplicate" data-block-id="' + id + '">Duplicate</button>'
-          + '<button class="flow-menu-btn danger" data-action="delete" data-block-id="' + id + '">Delete</button>'
+          + renderMenuItems(id, type)
           + '</div></div>';
         html += '<div class="flow-block-body flex-1">';
         html += '<' + tag + ' class="flow-heading border border-transparent hover:border-gray-300 focus:border-gray-300 p-1 -m-1 rounded outline-none" contenteditable="true" data-level="' + level + '">' + escapeHtml(text) + '</' + tag + '>';
@@ -275,6 +273,23 @@ html += '<div class="flex items-center gap-2 mb-1">';
     html += '</div>';
 
     return html;
+  }
+
+  function renderMenuItems(blockId, blockType) {
+    var items = '';
+    items += '<button class="flow-menu-btn" data-action="duplicate" data-block-id="' + blockId + '">Duplicate</button>';
+    if (blockUtils.canConvert(blockType)) {
+      var targetTypes = [];
+      if (blockType === 'rich_text') { targetTypes = ['heading', 'quote']; }
+      else if (blockType === 'heading') { targetTypes = ['rich_text', 'quote']; }
+      else if (blockType === 'quote') { targetTypes = ['rich_text', 'heading']; }
+      targetTypes.forEach(function(t) {
+        var label = t === 'rich_text' ? 'Text' : t.charAt(0).toUpperCase() + t.slice(1);
+        items += '<button class="flow-menu-btn" data-action="convert" data-block-id="' + blockId + '" data-target-type="' + t + '">Turn into ' + label + '</button>';
+      });
+    }
+    items += '<button class="flow-menu-btn danger" data-action="delete" data-block-id="' + blockId + '">Delete</button>';
+    return items;
   }
 
   function renderRecoveryStrip() {
@@ -355,6 +370,9 @@ html += '<div class="flex items-center gap-2 mb-1">';
           duplicateBlock(blockId);
         } else if (action === 'delete') {
           deleteBlock(blockId);
+        } else if (action === 'convert') {
+          var targetType = menuBtn.getAttribute('data-target-type');
+          convertBlock(blockId, targetType);
         }
         closeMenu();
         return;
@@ -524,11 +542,14 @@ html += '<div class="flex items-center gap-2 mb-1">';
     }
   }
 
-  function showRecoveryStrip(blockData, message) {
+  function showRecoveryStrip(blockData, message, index) {
     recoveryData = {
       blockData: JSON.parse(JSON.stringify(blockData)),
       message: message
     };
+    if (index !== undefined) {
+      recoveryData.index = index;
+    }
   }
 
   function dismissRecoveryStrip() {
@@ -542,11 +563,19 @@ html += '<div class="flex items-center gap-2 mb-1">';
     if (!recoveryData) return;
     var restored = recoveryData.blockData;
 
-    blocks.push({
-      id: restored.id,
-      type: restored.type,
-      data: JSON.parse(JSON.stringify(restored.data))
-    });
+    if (recoveryData.index !== undefined && recoveryData.index >= 0 && recoveryData.index <= blocks.length) {
+      blocks[recoveryData.index] = {
+        id: restored.id,
+        type: restored.type,
+        data: JSON.parse(JSON.stringify(restored.data))
+      };
+    } else {
+      blocks.push({
+        id: restored.id,
+        type: restored.type,
+        data: JSON.parse(JSON.stringify(restored.data))
+      });
+    }
 
     recoveryData = null;
     hasChanges = true;
@@ -655,6 +684,9 @@ function bindGapEvents() {
     if (existing) existing.remove();
 
     var filtered = pickerTypes;
+    if (pickerReplaceBlockId) {
+      filtered = pickerTypes.filter(function(pt) { return pt.type !== 'image'; });
+    }
     if (pickerFilter) {
       var f = pickerFilter.toLowerCase();
       filtered = pickerTypes.filter(function(pt) { return pt.label.toLowerCase().indexOf(f) === 0; });
@@ -795,16 +827,50 @@ function bindGapEvents() {
     }
     if (idx < 0) return;
 
-    var defaultData = getDefaultData(type);
-    var newData = { id: blockId, type: type };
+    convertBlock(blockId, type);
+  }
+
+  function convertBlock(blockId, targetType) {
+    var blockIdx = findBlockIndex(blockId);
+    if (blockIdx < 0) return;
+
+    var block = blocks[blockIdx];
+    var losses = blockUtils.computeLoss(block, targetType);
+
+    var targetLabel = targetType === 'rich_text' ? 'Text' : targetType.charAt(0).toUpperCase() + targetType.slice(1);
+
+    if (losses.length > 0) {
+      showRecoveryStrip(block, blockUtils.lossMessage(targetLabel, losses), blockIdx);
+    }
+
+    var plainText = blockUtils.extractPlainText(block);
+
+    var defaultData = getDefaultData(targetType);
+    var newData = { id: blockId, type: targetType };
     for (var key in defaultData) {
       newData[key] = defaultData[key];
     }
 
-    blocks[idx] = { id: blockId, type: type, data: newData };
+    switch (targetType) {
+      case 'rich_text':
+        if (block.type === 'rich_text') {
+          newData.html = block.data.html || '';
+        } else if (block.type === 'heading' || block.type === 'quote') {
+          newData.html = '<p>' + escapeHtml(plainText) + '</p>';
+        }
+        break;
+      case 'heading':
+        newData.text = plainText;
+        break;
+      case 'quote':
+        newData.text = plainText;
+        break;
+    }
+
+    blocks[blockIdx] = { id: blockId, type: targetType, data: newData };
+    hasChanges = true;
     scheduleSave();
     render();
-
     focusBlock(blockId);
   }
 
