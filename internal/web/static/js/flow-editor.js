@@ -81,7 +81,7 @@
     bindPickerDismiss();
 
     if (pickerActive) {
-      showPickerAt(pickerGapIndex, pickerReplaceBlockId);
+      renderPicker();
     }
   }
 
@@ -174,7 +174,6 @@
       });
     });
 
-    // Click on the gap area itself (not on the button) opens picker too
     mountEl.querySelectorAll('.flow-gap').forEach(function(gap) {
       gap.addEventListener('click', function(e) {
         if (e.target.classList.contains('flow-gap-plus')) return;
@@ -185,21 +184,31 @@
   }
 
   function bindPickerDismiss() {
-    document.addEventListener('click', function(e) {
+    if (bindPickerDismiss._clickHandler) {
+      document.removeEventListener('click', bindPickerDismiss._clickHandler);
+    }
+    if (bindPickerDismiss._keydownHandler) {
+      document.removeEventListener('keydown', bindPickerDismiss._keydownHandler);
+    }
+
+    bindPickerDismiss._clickHandler = function(e) {
       if (!pickerActive) return;
       var pickerEl = mountEl.querySelector('.flow-picker');
       if (pickerEl && !pickerEl.contains(e.target) && !e.target.closest('.flow-gap-plus') && !e.target.closest('.flow-gap')) {
         closePicker();
       }
-    });
+    };
 
-    document.addEventListener('keydown', function(e) {
+    bindPickerDismiss._keydownHandler = function(e) {
       if (!pickerActive) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         closePicker();
       }
-    });
+    };
+
+    document.addEventListener('click', bindPickerDismiss._clickHandler);
+    document.addEventListener('keydown', bindPickerDismiss._keydownHandler);
   }
 
   function handleBlockKeydown(e) {
@@ -210,10 +219,9 @@
     var id = blockEl.getAttribute('data-block-id');
 
     if (type === 'rich_text' && e.key === '/' && !e.ctrlKey && !e.metaKey) {
-      // Check if block is visually empty (no text, just <br> or empty)
       var text = el.textContent || '';
       var inner = el.innerHTML || '';
-      var isEmpty = text.trim() === '' && (inner === '' || inner === '<br>' || inner === '<br>');
+      var isEmpty = text.trim() === '' && (inner === '' || inner === '<br>');
       if (isEmpty) {
         e.preventDefault();
         openPicker(-1, id);
@@ -222,7 +230,7 @@
   }
 
   function openPicker(gapIndex, replaceBlockId) {
-    closePicker(); // Remove any existing picker
+    closePicker();
 
     pickerActive = true;
     pickerGapIndex = gapIndex;
@@ -265,7 +273,6 @@
     var firstItem = pickerEl.querySelector('.flow-picker-item');
     if (firstItem) firstItem.classList.add('flow-picker-item-highlighted');
 
-    // Keyboard nav within picker
     var handler = function(e) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -300,7 +307,6 @@
 
   function pickerSelect(blockType) {
     if (pickerReplaceBlockId) {
-      // Consume the empty block that summoned the picker
       replaceBlock(pickerReplaceBlockId, blockType);
     } else if (pickerGapIndex >= 0) {
       insertBlockAt(pickerGapIndex, blockType);
@@ -319,7 +325,6 @@
     scheduleSave();
     render();
 
-    // Focus the new block
     focusBlock(newBlock.id);
   }
 
@@ -358,7 +363,6 @@
     var editable = blockEl.querySelector('[contenteditable="true"]');
     if (editable) {
       editable.focus();
-      // Place cursor at end
       var range = document.createRange();
       range.selectNodeContents(editable);
       range.collapse(false);
