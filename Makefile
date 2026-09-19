@@ -105,6 +105,14 @@ check: fmt vet test css-check ## Run fmt, vet, tests, and the stale-CSS check
 
 ##@ Admin / DB
 
+.PHONY: gc-uploads
+gc-uploads: ## List orphaned uploads (dry run, deletes nothing)
+	DB_PATH=$(DB_PATH) go run $(PKG) gc-uploads
+
+.PHONY: gc-uploads-apply
+gc-uploads-apply: ## Delete orphaned uploads older than 7 days
+	DB_PATH=$(DB_PATH) go run $(PKG) gc-uploads --apply
+
 .PHONY: migrate
 migrate: ## Run database migrations and seed, then exit (no HTTP server)
 	DB_PATH=$(DB_PATH) go run $(PKG) migrate

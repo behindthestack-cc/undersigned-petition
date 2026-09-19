@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -31,8 +33,10 @@ func main() {
 		cmdServe()
 	case "migrate":
 		cmdMigrate()
+	case "gc-uploads":
+		cmdGCUploads()
 	default:
-		fmt.Fprintf(os.Stderr, "Usage: %s [serve|migrate]\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s [serve|migrate|gc-uploads]\n", os.Args[0])
 		os.Exit(2)
 	}
 }
@@ -138,6 +142,40 @@ func csrfKeyFromEnv() []byte {
 		log.Fatalf("generate csrf key: %v", err)
 	}
 	return b
+}
+
+func cmdGCUploads() {
+	fs := flag.NewFlagSet("gc-uploads", flag.ExitOnError)
+	apply := fs.Bool("apply", false, "delete orphaned files (dry-run by default)")
+	uploadDir := fs.String("upload-dir", "./uploads", "upload directory to sweep")
+	fs.Parse(os.Args[2:])
+
+	db, _ := bootstrap()
+	defer db.Close()
+
+	absDir, err := filepath.Abs(*uploadDir)
+	if err != nil {
+		log.Fatalf("resolve upload dir: %v", err)
+	}
+
+	orphans, err := store.UploadsGarbageCollect(db, absDir, time.Now(), !*apply)
+	if err != nil {
+		log.Fatalf("gc-uploads: %v", err)
+	}
+
+	if len(orphans) == 0 {
+		fmt.Println("no orphaned uploads found")
+		return
+	}
+
+	mode := "dry-run"
+	if *apply {
+		mode = "apply"
+	}
+	fmt.Printf("gc-uploads (%s): %d orphaned file(s)\n", mode, len(orphans))
+	for _, name := range orphans {
+		fmt.Println("  " + name)
+	}
 }
 
 type wallClock struct{}
