@@ -38,7 +38,7 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 		{name: "bypass_enable", path: "/admin/bypass/enable"},
 		{name: "bypass_disable", path: "/admin/bypass/disable"},
 		{name: "purge", path: "/admin/purge", extraForm: url.Values{"confirm_phrase": {"wrong"}}},
-		{name: "petition_submit", path: "/admin/petition", extraForm: url.Values{"body": {"test"}}},
+		{name: "petition_publish", path: "/admin/petition/publish", extraForm: url.Values{"body": {"{}"}}},
 		{name: "petition_goal", path: "/admin/petition/goal", extraForm: url.Values{"goal": {"100"}}},
 		{name: "petition_open", path: "/admin/petition/open", extraForm: url.Values{"action": {"close"}}},
 		{name: "article_save", path: fmt.Sprintf("/admin/articles/%d", articleID), extraForm: url.Values{"title": {"Seam"}, "body": {"body"}}},
@@ -113,6 +113,7 @@ func TestSeam_adminJSON_authAndCSRF(t *testing.T) {
 	}{
 		{name: "autosave_create", path: "/admin/articles/autosave"},
 		{name: "autosave_edit", path: fmt.Sprintf("/admin/articles/%d/autosave", articleID)},
+		{name: "petition_autosave", path: "/admin/petition/autosave"},
 	}
 
 	for _, rt := range jsonRoutes {

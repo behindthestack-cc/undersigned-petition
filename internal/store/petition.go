@@ -27,12 +27,137 @@ type PublicData struct {
 	Stale          bool
 }
 
-// CreatePetitionVersion inserts a new immutable PetitionVersion row, writes both
-// content_documents rows (working and published), and records an audit entry.
-func (s *PetitionStore) CreatePetitionVersion(doc *blocks.Document, actor string, now time.Time) (versionID int64, err error) {
+// latestVersionID returns the ID of the most recent PetitionVersion row.
+func (s *PetitionStore) latestVersionID() (int64, error) {
+	var id int64
+	if err := s.db.QueryRow(`
+		SELECT id FROM petition_versions
+		WHERE petition_id = (SELECT id FROM petitions ORDER BY id LIMIT 1)
+		ORDER BY created_at DESC, id DESC LIMIT 1
+	`).Scan(&id); err != nil {
+		return 0, fmt.Errorf("latest version: %w", err)
+	}
+	return id, nil
+}
+
+// EditPetitionBody upserts the Working Copy content_document for the latest
+// PetitionVersion. No audit entry is written (autosave is not audited).
+func (s *PetitionStore) EditPetitionBody(doc *blocks.Document, hash, actor string, now time.Time) (newRev int, err error) {
+	versionID, err := s.latestVersionID()
+	if err != nil {
+		return 0, err
+	}
+
+	docJSON, err := json.Marshal(doc)
+	if err != nil {
+		return 0, fmt.Errorf("marshal document: %w", err)
+	}
+
+	// Use direct INSERT ... ON CONFLICT DO UPDATE (upsert) without audit
+	res, err := s.db.Exec(`
+		INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, last_saved_hash, last_saved_by, last_saved_at, updated_at)
+		VALUES ('petition_version', ?, 'working', 'en', ?, 1, ?, ?, ?, ?)
+		ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
+			document = excluded.document,
+			rev = rev + 1,
+			last_saved_hash = excluded.last_saved_hash,
+			last_saved_by = excluded.last_saved_by,
+			last_saved_at = excluded.last_saved_at,
+			updated_at = excluded.updated_at`,
+		versionID, string(docJSON), hash, actor, now, now,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("edit petition body: %w", err)
+	}
+
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return 0, fmt.Errorf("no rows affected editing petition body version=%d", versionID)
+	}
+
+	// Read back the new rev
+	var newRevVal int
+	if err := s.db.QueryRow(
+		`SELECT rev FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
+		versionID,
+	).Scan(&newRevVal); err != nil {
+		return 0, fmt.Errorf("read back rev: %w", err)
+	}
+
+	return newRevVal, nil
+}
+
+// EditPetitionBodyOptimistic is like EditPetitionBody but checks rev for
+// optimistic concurrency. Returns (newRev, nil) on success or (0, conflict, nil)
+// on rev mismatch.
+func (s *PetitionStore) EditPetitionBodyOptimistic(doc *blocks.Document, rev int, hash, actor string, now time.Time) (newRev int, conflict *RevInfo, err error) {
+	versionID, err := s.latestVersionID()
+	if err != nil {
+		return 0, nil, err
+	}
+
+	docJSON, err := json.Marshal(doc)
+	if err != nil {
+		return 0, nil, fmt.Errorf("marshal document: %w", err)
+	}
+
+	res, err := s.db.Exec(`
+		UPDATE content_documents
+		SET document = ?, rev = rev + 1, last_saved_hash = ?, last_saved_by = ?, last_saved_at = ?, updated_at = ?
+		WHERE entity_type = 'petition_version' AND entity_id = ? AND stage = 'working' AND locale = 'en' AND rev = ?`,
+		string(docJSON), hash, actor, now, now, versionID, rev,
+	)
+	if err != nil {
+		return 0, nil, fmt.Errorf("edit petition body optimistic: %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, nil, fmt.Errorf("rows affected: %w", err)
+	}
+	if n == 0 {
+		conflict, err = s.GetPetitionContentDocumentRev()
+		if err != nil {
+			return 0, nil, err
+		}
+		if conflict == nil {
+			return 0, nil, fmt.Errorf("petition has no working copy")
+		}
+		return 0, conflict, nil
+	}
+
+	// Read back the new rev
+	var newRevVal int
+	if err := s.db.QueryRow(
+		`SELECT rev FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
+		versionID,
+	).Scan(&newRevVal); err != nil {
+		return 0, nil, fmt.Errorf("read back rev: %w", err)
+	}
+
+	return newRevVal, nil, nil
+}
+
+// PublishPetitionBody mints a new PetitionVersion from the current Working Copy,
+// seeds both stages of the new version identically, and writes an audit entry.
+func (s *PetitionStore) PublishPetitionBody(actor string, now time.Time) (versionID int64, err error) {
 	var petitionID int64
 	if err := s.db.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID); err != nil {
 		return 0, fmt.Errorf("get petition id: %w", err)
+	}
+
+	versionID, err = s.latestVersionID()
+	if err != nil {
+		return 0, err
+	}
+
+	// Read the current working copy
+	var workingDocJSON string
+	if err := s.db.QueryRow(
+		`SELECT document FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
+		versionID,
+	).Scan(&workingDocJSON); err != nil {
+		return 0, fmt.Errorf("read working copy: %w", err)
 	}
 
 	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
@@ -43,29 +168,126 @@ func (s *PetitionStore) CreatePetitionVersion(doc *blocks.Document, actor string
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("insert petition version: %w", err)
 		}
-		versionID, err = res.LastInsertId()
+		newVersionID, err := res.LastInsertId()
 		if err != nil {
 			return AuditEntry{}, err
-		}
-
-		docJSON, err := json.Marshal(doc)
-		if err != nil {
-			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)
 		}
 
 		for _, stage := range []string{"working", "published"} {
 			if _, err := tx.Exec(`
 				INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
 				VALUES (?, ?, ?, 'en', ?, 1, ?)`,
-				"petition_version", versionID, stage, string(docJSON), now,
+				"petition_version", newVersionID, stage, workingDocJSON, now,
 			); err != nil {
 				return AuditEntry{}, fmt.Errorf("insert content_document %s: %w", stage, err)
 			}
 		}
 
-		return AuditEntry{Timestamp: now, Actor: actor, Action: "petition_body_edited", TargetID: &versionID}, nil
+		return AuditEntry{Timestamp: now, Actor: actor, Action: "petition_published", TargetID: &newVersionID}, nil
 	})
-	return versionID, err
+	if err != nil {
+		return 0, err
+	}
+
+	// Return the new version ID
+	versionID, err = s.latestVersionID()
+	if err != nil {
+		return 0, err
+	}
+	return versionID, nil
+}
+
+// GetPetitionContentDocumentRev returns the current revision info for the latest
+// petition version's working copy. Returns nil if no working copy exists.
+func (s *PetitionStore) GetPetitionContentDocumentRev() (*RevInfo, error) {
+	versionID, err := s.latestVersionID()
+	if err != nil {
+		return nil, err
+	}
+
+	var info RevInfo
+	var hash, savedBy sql.NullString
+	var savedAt sql.NullTime
+	err = s.db.QueryRow(
+		`SELECT rev, last_saved_hash, last_saved_by, last_saved_at
+		 FROM content_documents
+		 WHERE entity_type = 'petition_version' AND entity_id = ? AND stage = 'working' AND locale = 'en'`,
+		versionID,
+	).Scan(&info.Rev, &hash, &savedBy, &savedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get petition content document rev: %w", err)
+	}
+	if hash.Valid {
+		info.Hash = hash.String
+	}
+	if savedBy.Valid {
+		info.SavedBy = savedBy.String
+	}
+	if savedAt.Valid {
+		info.SavedAt = savedAt.Time
+	}
+	return &info, nil
+}
+
+// PetitionBodyInfo holds both the Working and Published copies of the Petition Body.
+type PetitionBodyInfo struct {
+	WorkingDocJSON   string
+	PublishedDocJSON string
+	PublishedTitle   string
+	PublishedBody    string
+}
+
+// GetPetitionBodyInfo reads both the Working and Published content_documents for
+// the latest petition version. Used to detect unpublished changes.
+func (s *PetitionStore) GetPetitionBodyInfo() (*PetitionBodyInfo, error) {
+	versionID, err := s.latestVersionID()
+	if err != nil {
+		return nil, err
+	}
+
+	var info PetitionBodyInfo
+	var wDoc, pDoc sql.NullString
+
+	if err := s.db.QueryRow(
+		`SELECT document FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='published' AND locale='en'`,
+		versionID,
+	).Scan(&pDoc); err != nil && err != sql.ErrNoRows {
+		return nil, fmt.Errorf("read published doc: %w", err)
+	}
+
+	if err := s.db.QueryRow(
+		`SELECT document FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
+		versionID,
+	).Scan(&wDoc); err != nil && err != sql.ErrNoRows {
+		return nil, fmt.Errorf("read working doc: %w", err)
+	}
+
+	if wDoc.Valid {
+		info.WorkingDocJSON = wDoc.String
+	}
+	if pDoc.Valid {
+		info.PublishedDocJSON = pDoc.String
+		var doc blocks.Document
+		if err := json.Unmarshal([]byte(pDoc.String), &doc); err == nil {
+			info.PublishedTitle = blocks.DocumentTitle(&doc)
+			info.PublishedBody = string(blocks.RenderHTML(&doc))
+		}
+	}
+
+	return &info, nil
+}
+
+// HasUnpublishedPetitionBodyChanges returns true when the latest version's
+// Working Copy differs from its Published Copy.
+func (s *PetitionStore) HasUnpublishedPetitionBodyChanges() (bool, error) {
+	info, err := s.GetPetitionBodyInfo()
+	if err != nil {
+		return false, err
+	}
+	return info.WorkingDocJSON != info.PublishedDocJSON, nil
 }
 
 // PublicData returns the current Petition document body, Confirmed Count, Goal, and Open status.

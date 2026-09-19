@@ -157,7 +157,7 @@ admin.petition.goal_none: "Aucun objectif défini."
 admin.petition.goal_label: "Objectif (laisser vide pour effacer) :"
 admin.petition.goal_set: "Définir/effacer l'objectif"
 admin.petition.body_heading: "Modifier le texte de la pétition"
-admin.petition.body_saved: "Enregistré. Une nouvelle version de la pétition a été créée."
+admin.petition.body_saved: "Enregistré."
 admin.petition.body_label: "Texte approuvé par les signataires :"
 admin.petition.body_save: "Enregistrer la nouvelle version"
 

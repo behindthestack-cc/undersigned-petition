@@ -1,6 +1,8 @@
 package service
 
 import (
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"petition/internal/blocks"
@@ -12,7 +14,12 @@ import (
 type petitionStore interface {
 	PublicData() (store.PublicData, error)
 	PublicDataByLocale(requestedLocale string, chain []string) (store.PublicData, error)
-	CreatePetitionVersion(doc *blocks.Document, actor string, now time.Time) (int64, error)
+	EditPetitionBody(doc *blocks.Document, hash, actor string, now time.Time) (int, error)
+	EditPetitionBodyOptimistic(doc *blocks.Document, rev int, hash, actor string, now time.Time) (int, *store.RevInfo, error)
+	PublishPetitionBody(actor string, now time.Time) (int64, error)
+	GetPetitionContentDocumentRev() (*store.RevInfo, error)
+	GetPetitionBodyInfo() (*store.PetitionBodyInfo, error)
+	HasUnpublishedPetitionBodyChanges() (bool, error)
 	SetPetitionGoal(goal *int64, actor string, now time.Time) error
 	SetPetitionOpen(open bool, actor string, now time.Time) error
 	FailedEmailJobsCount() (int, error)
@@ -74,11 +81,45 @@ func (s *PetitionService) IsPetitionOpen() (bool, error) {
 	return d.Open, nil
 }
 
-// EditBody creates a new immutable Petition Version from a Block Document and
-// advances the current pointer.
+// EditBody saves a Block Document to the Working Copy without minting a
+// Version and without writing an audit entry. This is the autosave path.
 func (s *PetitionService) EditBody(doc *blocks.Document, actor string) error {
-	_, err := s.store.CreatePetitionVersion(doc, actor, s.clock.Now())
+	docJSON, err := json.Marshal(doc)
+	if err != nil {
+		return fmt.Errorf("marshal document: %w", err)
+	}
+	hash := blocks.DocumentDigest(docJSON)
+	_, err = s.store.EditPetitionBody(doc, hash, actor, s.clock.Now())
 	return err
+}
+
+// AutosaveEdit updates the Working Copy with optimistic concurrency checking.
+// Returns the new rev on success, or conflict info on rev mismatch.
+func (s *PetitionService) AutosaveEdit(doc *blocks.Document, rev int, hash string, actor string) (int, *store.RevInfo, error) {
+	return s.store.EditPetitionBodyOptimistic(doc, rev, hash, actor, s.clock.Now())
+}
+
+// PublishBody mints a new PetitionVersion from the current Working Copy and
+// writes an audit entry. Returns the new version ID.
+func (s *PetitionService) PublishBody(actor string) (int64, error) {
+	return s.store.PublishPetitionBody(actor, s.clock.Now())
+}
+
+// GetContentDocumentRev returns the current revision info for the petition
+// working copy. Returns nil if no working copy exists.
+func (s *PetitionService) GetContentDocumentRev() (*store.RevInfo, error) {
+	return s.store.GetPetitionContentDocumentRev()
+}
+
+// HasUnpublishedChanges returns true when the Working Copy differs from the
+// Published Copy.
+func (s *PetitionService) HasUnpublishedChanges() (bool, error) {
+	return s.store.HasUnpublishedPetitionBodyChanges()
+}
+
+// GetBodyInfo returns both Working and Published copies of the Petition Body.
+func (s *PetitionService) GetBodyInfo() (*store.PetitionBodyInfo, error) {
+	return s.store.GetPetitionBodyInfo()
 }
 
 // SetGoal sets the optional signature goal.
