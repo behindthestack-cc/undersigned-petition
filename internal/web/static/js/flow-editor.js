@@ -365,10 +365,9 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
       var blockId = blockEl.getAttribute('data-block-id');
       var currentIdx = findBlockIndex(blockId);
       if (currentIdx < 0) return;
-      if (e.key === 'ArrowUp' && currentIdx === 0) return;
-      if (e.key === 'ArrowDown' && currentIdx === blocks.length - 1) return;
-      var targetGapIndex = e.key === 'ArrowUp' ? currentIdx : currentIdx + 2;
-      reorderBlock(blockId, targetGapIndex);
+      var isUp = e.key === 'ArrowUp';
+      if (isUp ? currentIdx === 0 : currentIdx === blocks.length - 1) return;
+      reorderBlock(blockId, isUp ? currentIdx : currentIdx + 2);
       return;
     }
 
@@ -887,7 +886,6 @@ function bindGapEvents() {
       reorderBlock(blockId, gapIndex);
     }
     clearDragStyles();
-    dragBlockId = null;
   }
 
   function clearDragStyles() {
@@ -907,7 +905,6 @@ function bindGapEvents() {
       blockEl: blockEl,
       startX: touch.clientX,
       startY: touch.clientY,
-      startTime: Date.now(),
       dragging: false,
       timer: setTimeout(function() {
         if (!touchState || touchState.dragging) return;
