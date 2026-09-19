@@ -191,7 +191,7 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         html += gutterHtml;
         html += '<div class="flow-block-body flex-1">';
         html += '<div class="flow-rich-text border border-gray-300 min-h-[100px] p-3 text-sm" contenteditable="true">' + content + '</div>';
-        html += '</div></div>';
+        html += '</div>';
         break;
 
       case 'heading':
@@ -209,7 +209,7 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
           + '</div></div>';
         html += '<div class="flow-block-body flex-1">';
         html += '<' + tag + ' class="flow-heading border border-transparent hover:border-gray-300 focus:border-gray-300 p-1 -m-1 rounded outline-none" contenteditable="true" data-level="' + level + '">' + escapeHtml(text) + '</' + tag + '>';
-        html += '</div></div>';
+        html += '</div>';
         break;
 
       case 'quote':
@@ -222,7 +222,7 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         if (attribution !== undefined) {
           html += '<div class="flow-quote-attribution text-xs text-gray-600 mt-1" contenteditable="true">' + escapeHtml(attribution) + '</div>';
         }
-        html += '</div></div>';
+        html += '</div>';
         break;
 
       case 'image':
@@ -243,7 +243,7 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         } else {
           html += '<p class="text-sm text-gray-500 italic mb-2">No image uploaded</p>';
         }
-        html += '<div class="flex items-center gap-2 mb-1">';
+html += '<div class="flex items-center gap-2 mb-1">';
         html += '<label class="text-xs font-medium text-gray-700">Alt text:</label>';
         html += '<input type="text" class="flow-img-alt flex-1 border border-gray-300 px-2 py-1 text-xs" value="' + escapeAttr(alt) + '" data-block-id="' + id + '" placeholder="Describe the image">';
         html += '</div>';
@@ -256,7 +256,7 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         html += '</div>';
         html += '<input type="hidden" class="flow-img-src" data-block-id="' + id + '" value="' + escapeAttr(src) + '">';
         html += '<input type="hidden" class="flow-img-caption" data-block-id="' + id + '" value="' + escapeAttr(caption) + '">';
-        html += '</div></div>';
+        html += '</div>';
         break;
 
       default:
@@ -268,8 +268,11 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
         html += '<details class="text-xs"><summary class="cursor-pointer text-gray-500 hover:text-gray-700">Raw JSON</summary>';
         html +='<pre class="mt-1 p-2 bg-gray-100 rounded overflow-auto max-h-[200px] text-gray-600">' + escapeHtml(rawJson) + '</pre>';
         html += '</details>';
-        html += '</div></div>';
+        html += '</div>';
     }
+
+    html += '<button class="flow-block-mobile-menu" data-block-id="' + id + '" title="Block menu">&#x22EE;</button>';
+    html += '</div>';
 
     return html;
   }
@@ -328,10 +331,10 @@ var topOffset = getBlockTypeTopOffset(type, b.data.level);
     });
 
     mountEl.addEventListener('click', function(e) {
-      var handle = e.target.closest('.flow-handle');
-      if (handle) {
+      var menuToggle = e.target.closest('.flow-handle, .flow-block-mobile-menu');
+      if (menuToggle) {
         e.stopPropagation();
-        toggleMenu(handle.getAttribute('data-block-id'));
+        toggleMenu(menuToggle.getAttribute('data-block-id'));
         return;
       }
 
