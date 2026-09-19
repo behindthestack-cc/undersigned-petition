@@ -249,7 +249,7 @@ func (s *PetitionStore) GetSignatureDetail(sigID int64) (*FullSignatureDetail, e
 	if docJSON.Valid {
 		var doc blocks.Document
 		if err := json.Unmarshal([]byte(docJSON.String), &doc); err == nil {
-			d.PetitionVersionBody = blocks.DocumentHTML(&doc)
+			d.PetitionVersionBody = string(blocks.RenderHTML(&doc))
 		}
 	}
 

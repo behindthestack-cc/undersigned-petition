@@ -102,7 +102,7 @@ func (s *PetitionStore) PublicData() (PublicData, error) {
 	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
 		return PublicData{}, fmt.Errorf("unmarshal document: %w", err)
 	}
-	d.Body = blocks.DocumentHTML(&doc)
+	d.Body = string(blocks.RenderHTML(&doc))
 	return d, nil
 }
 
@@ -215,7 +215,7 @@ func (s *PetitionStore) PublicDataByLocale(requestedLocale string, chain []strin
 		}
 	}
 
-	d.Body = blocks.DocumentHTML(winner)
+	d.Body = string(blocks.RenderHTML(winner))
 	d.ResolvedLocale = winnerLocale
 	d.Stale = stale
 	return d, nil

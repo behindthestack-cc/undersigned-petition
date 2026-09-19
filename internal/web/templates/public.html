@@ -114,7 +114,7 @@
       </div>
       {{end}}
       <article class="text-[1.0625rem] leading-[1.75] text-stone-900 [&_p]:m-0"{{if .ResolvedLocale}} lang="{{.ResolvedLocale}}"{{end}}>
-        <p>{{.Body}}</p>
+        {{.Body}}
       </article>
 
       {{if not .Submitted}}

@@ -100,7 +100,7 @@ func setupStaleArticle(t *testing.T, app *testhelper.App, chain string, sourceDo
 	t.Helper()
 
 	enTitle := *sourceDoc.Title
-	enBody := blocks.DocumentHTML(sourceDoc)
+	enBody := string(blocks.RenderHTML(sourceDoc))
 	blockID := sourceDoc.Blocks[0].ID
 	slotPath := blocks.SlotPath("<" + blockID + ">.html")
 

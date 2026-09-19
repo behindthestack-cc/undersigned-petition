@@ -162,7 +162,7 @@ func decodeArticleDocument(docJSON string) (title, body string) {
 	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
 		return "", ""
 	}
-	return blocks.DocumentTitle(&doc), blocks.DocumentHTML(&doc)
+	return blocks.DocumentTitle(&doc), string(blocks.RenderHTML(&doc))
 }
 
 // CreateArticle inserts a new draft Article and writes an audit entry.

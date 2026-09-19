@@ -105,14 +105,14 @@ func TestPetitionStaging_backfillShape(t *testing.T) {
 		}
 	}
 
-	// Verify the document content for version 1 using DocumentHTML
+	// Verify the document content for version 1 using RenderHTML
 	var docJSON string
 	db.QueryRow(`SELECT document FROM content_documents WHERE entity_type = 'petition_version' AND entity_id = 1 AND stage = 'published'`).Scan(&docJSON) //nolint:errcheck
 	var doc blocks.Document
 	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
 		t.Fatalf("unmarshal document for version 1: %v", err)
 	}
-	html := blocks.DocumentHTML(&doc)
+	html := string(blocks.RenderHTML(&doc))
 	if html != "<p>We the undersigned call upon our leaders to act.</p>" {
 		t.Errorf("version 1 body HTML = %q, want '<p>We the undersigned call upon our leaders to act.</p>'", html)
 	}
@@ -122,7 +122,7 @@ func TestPetitionStaging_backfillShape(t *testing.T) {
 	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
 		t.Fatalf("unmarshal document for version 2: %v", err)
 	}
-	html = blocks.DocumentHTML(&doc)
+	html = string(blocks.RenderHTML(&doc))
 	if html != "<p>Paragraph one.</p><p>Paragraph two.</p><p>Paragraph three.</p>" {
 		t.Errorf("version 2 body HTML = %q, want '<p>Paragraph one.</p><p>Paragraph two.</p><p>Paragraph three.</p>'", html)
 	}
@@ -132,7 +132,7 @@ func TestPetitionStaging_backfillShape(t *testing.T) {
 	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
 		t.Fatalf("unmarshal document for version 3: %v", err)
 	}
-	html = blocks.DocumentHTML(&doc)
+	html = string(blocks.RenderHTML(&doc))
 	if html != "" {
 		t.Errorf("version 3 (empty body) HTML = %q, want empty string", html)
 	}
@@ -242,9 +242,9 @@ func TestPetitionStaging_emptyBodyYieldsEmptyBlocks(t *testing.T) {
 		t.Errorf("block type = %q, want 'rich_text'", doc.Blocks[0].Type)
 	}
 
-	html := blocks.DocumentHTML(&doc)
+	html := string(blocks.RenderHTML(&doc))
 	if html != "" {
-		t.Errorf("DocumentHTML = %q, want empty string", html)
+		t.Errorf("RenderHTML = %q, want empty string", html)
 	}
 }
 
