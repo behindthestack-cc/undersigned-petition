@@ -48,6 +48,13 @@
     statusEl.classList.remove('hidden');
   }
 
+  function findBlockIndex(blockId) {
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].id === blockId) return i;
+    }
+    return -1;
+  }
+
   function injectStyles() {
     var style = document.createElement('style');
     style.textContent = [
@@ -211,7 +218,7 @@
       var undoBtn = e.target.closest('.flow-undo-btn');
       if (undoBtn) {
         e.stopPropagation();
-        undoDelete();
+        restoreBlock();
         return;
       }
 
@@ -252,10 +259,7 @@
   }
 
   function handleEmptyBackspace(blockId, blockEl) {
-    var blockIdx = -1;
-    for (var i = 0; i < blocks.length; i++) {
-      if (blocks[i].id === blockId) { blockIdx = i; break; }
-    }
+    var blockIdx = findBlockIndex(blockId);
     if (blockIdx < 0) return;
 
     var prevBlockEl = blockEl.previousElementSibling;
@@ -297,10 +301,7 @@
   }
 
   function duplicateBlock(blockId) {
-    var blockIdx = -1;
-    for (var i = 0; i < blocks.length; i++) {
-      if (blocks[i].id === blockId) { blockIdx = i; break; }
-    }
+    var blockIdx = findBlockIndex(blockId);
     if (blockIdx < 0) return;
 
     var orig = blocks[blockIdx];
@@ -323,10 +324,7 @@
   }
 
   function deleteBlock(blockId) {
-    var blockIdx = -1;
-    for (var i = 0; i < blocks.length; i++) {
-      if (blocks[i].id === blockId) { blockIdx = i; break; }
-    }
+    var blockIdx = findBlockIndex(blockId);
     if (blockIdx < 0) return;
 
     var typeLabel = blockTypeLabel(blocks[blockIdx]);
@@ -364,7 +362,7 @@
     if (strip) strip.remove();
   }
 
-  function undoDelete() {
+  function restoreBlock() {
     if (!recoveryData) return;
     var restored = recoveryData.blockData;
 
