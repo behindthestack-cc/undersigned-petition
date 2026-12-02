@@ -103,6 +103,13 @@
 </html>
 {{end}}
 
+{{/* publish_banner renders a role="alert" refusal/conflict banner for the
+     Publish outcome text given as its data, in the existing admin error
+     style (see admin_login.html, admin_purge.html). Given "" it renders
+     nothing, so an unknown "?publish=" code — mapped to no text — shows no
+     banner. Not referenced by any page yet: defining it renders nothing. */}}
+{{define "publish_banner"}}{{if .}}<p class="bg-[#fee2e2] border border-[#fca5a5] text-[#991b1b] py-2 px-3 text-[0.8125rem] mb-4" role="alert">{{.}}</p>{{end}}{{end}}
+
 {{define "site_nav"}}
 {{$navLinkBase := "inline-flex items-center min-h-[44px] text-stone-900 no-underline border-b-[3px] border-transparent hover:text-gray-700 focus-visible:outline-none focus-visible:shadow-focus aria-[current=page]:border-b-accent aria-[current=page]:text-[#111] aria-[current=page]:font-bold"}}
 <header id="site-nav" class="bg-white border-b border-black">

@@ -273,6 +273,12 @@ admin.article_edit.js_required: "The Flow editor requires JavaScript. Please ena
 admin.article_edit.schema_unsupported_heading: "Read-only: newer schema"
 admin.article_edit.schema_unsupported_body: "This document was written by a newer version of the site. Editing and saving are disabled to prevent data loss. The public page still displays what can be rendered."
 
+admin.publish.refused.no_title: "Add a title before publishing."
+admin.publish.refused.no_visible_text: "Add some text before publishing. An empty page can't be published."
+admin.publish.refused.image_alt: "Every image needs alt text, or must be marked decorative, before publishing."
+admin.publish.refused.schema: "This document was saved by a newer version of the editor and can't be published here."
+admin.publish.conflict: "This changed since you loaded it. Reload to see the latest, then publish again."
+
 admin.purge.page_title: "Purge PII — Admin"
 admin.purge.heading: "Purge PII"
 admin.purge.warning: '<strong>Warning: This action is irreversible.</strong> It permanently deletes all personal information (name, email, country, profession, comment) from every signature. A Tombstone is kept per signature so totals remain accurate. The action is recorded in the Audit Log.'
