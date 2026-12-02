@@ -51,6 +51,7 @@
           return resp.json().then(function(data) {
             if (data.id) {
               state.articleId = data.id;
+              if (opts.autosaveUrlForId) state.autosaveUrl = opts.autosaveUrlForId(data.id);
               if (opts.onCreated) opts.onCreated(data.id);
             }
             state.rev = data.rev;

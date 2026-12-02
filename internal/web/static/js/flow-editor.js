@@ -74,6 +74,7 @@
       return { doc: docObj, raw: JSON.stringify(docObj) };
     },
     getCSRFToken: getCSRFToken,
+    autosaveUrlForId: function(id) { return '/admin/articles/' + id + '/autosave'; },
     onStatus: setStatus,
     onComeAlive: handleComeAlive,
     onCreated: handleCreated

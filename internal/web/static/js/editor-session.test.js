@@ -256,6 +256,46 @@ test('onComeAlive: fires once, only after a successful save that follows a chang
   assert.equal(fired, 1);
 });
 
+test('create response switches the autosave endpoint to the created Article\'s, for the next save and the pagehide flush', async function() {
+  var urls = [];
+  var rev = 0;
+  var session = EditorSession.create({
+    rev: 0,
+    hash: '',
+    autosaveUrl: '/admin/articles/autosave',
+    autosaveUrlForId: function(id) { return '/admin/articles/' + id + '/autosave'; },
+    fetch: function(url) {
+      urls.push(url);
+      if (urls.length === 1) {
+        return Promise.resolve({ ok: true, status: 200, json: function() {
+          return Promise.resolve({ id: 42, rev: 1, hash: 'h1' });
+        } });
+      }
+      rev++;
+      return Promise.resolve(okResponse(1 + rev, 'h' + (1 + rev)));
+    },
+    sha256: function() { return Promise.resolve(''); },
+    getDocument: function() { return { doc: {}, raw: '{}' }; },
+    getCSRFToken: function() { return ''; }
+  });
+
+  session.noteChange();
+  var first = await session.settle('/admin/articles/publish');
+  assert.equal(urls[0], '/admin/articles/autosave');
+  assert.equal(first.rev, 1);
+  assert.equal(session.getState().articleId, 42);
+  assert.equal(session.getState().autosaveUrl, '/admin/articles/42/autosave');
+
+  session.noteChange();
+  var second = await session.settle('/admin/articles/42/publish');
+  assert.equal(urls[1], '/admin/articles/42/autosave');
+  assert.equal(second.rev, 2);
+
+  session.noteChange();
+  session.flushOnUnload();
+  assert.equal(urls[2], '/admin/articles/42/autosave');
+});
+
 test('classifyAction: an action ending in /discard is abandon, everything else is flush', function() {
   assert.equal(EditorSession.classifyAction('/admin/articles/9/discard'), 'abandon');
   assert.equal(EditorSession.classifyAction('/admin/petition/discard'), 'abandon');
