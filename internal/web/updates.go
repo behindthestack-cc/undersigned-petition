@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"petition/internal/blocks"
+	"petition/internal/service"
 	"petition/internal/store"
 	"petition/internal/uploads"
 	"petition/internal/web/i18n"
@@ -42,6 +43,7 @@ type adminArticleEditData struct {
 	Rev                int
 	LastHash           string
 	DocumentJSON       string
+	PublishBanner      string
 }
 
 type newsArticleView struct {
@@ -227,6 +229,7 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		Rev:                rev,
 		LastHash:           lastHash,
 		DocumentJSON:       a.DocumentJSON,
+		PublishBanner:      publishBanner(loc, r.URL.Query().Get("publish")),
 	})
 }
 
@@ -266,34 +269,35 @@ func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, admin
 	})
 }
 
+// adminArticlePublish is the Article Publish operation's web handler
+// (ADR-0043): it reads only the CSRF token (handled by adminPost) and rev,
+// never the posted title or body, and answers 303 to the edit page in every
+// non-internal-error case, appending "?publish=<code>" on a refusal or
+// conflict.
 func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
 	}
 
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
+	rev, convErr := strconv.Atoi(r.FormValue("rev"))
+	var publishErr error
+	if convErr != nil {
+		publishErr = service.ErrPublishConflict
+	} else {
+		publishErr = h.articles.Publish(id, rev, adminEmail)
 	}
 
-	doc := formBodyToDocument(title, body)
-	if err := blocks.ValidatePublish(doc); err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
-		return
+	location := "/admin/articles/" + strconv.FormatInt(id, 10) + "/edit"
+	if publishErr != nil {
+		code := publishOutcomeCode(publishErr)
+		if code == "" {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		location += "?publish=" + code
 	}
-	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	if err := h.articles.Publish(id, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
+	http.Redirect(w, r, location, http.StatusSeeOther)
 }
 
 func (h *Handler) adminArticleDiscard(w http.ResponseWriter, r *http.Request, adminEmail string) {

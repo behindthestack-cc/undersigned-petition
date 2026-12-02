@@ -85,6 +85,27 @@ type ResolvedDocument struct {
 // Copy at all. Each entity maps this sentinel onto its own error text.
 var errNoWorkingCopy = errors.New("content document: no working copy")
 
+// ErrPublishConflict reports that a Publish operation's in-transaction rev
+// re-check (see checkRev) found the Working Copy's rev no longer matches
+// the rev the operation validated against: something saved over it since.
+// Shared across entities (ADR-0043): the service layer maps it to its own
+// conflict error.
+var ErrPublishConflict = errors.New("content document: working copy changed since it was last read")
+
+// checkRev re-checks a Content Document's Working Copy rev against want,
+// using q (the Publish operation's transaction). A mismatch, or no Working
+// Copy at all, is ErrPublishConflict.
+func checkRev(q querier, ref entityRef, locale string, want int) error {
+	info, err := revInfo(q, ref, locale)
+	if err != nil {
+		return err
+	}
+	if info == nil || info.Rev != want {
+		return ErrPublishConflict
+	}
+	return nil
+}
+
 // load returns the stored Content Document for ref at stage and locale, or
 // nil if absent.
 func load(q querier, ref entityRef, stage, locale string) (*storedDocument, error) {
