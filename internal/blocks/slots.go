@@ -7,6 +7,7 @@ type walkerStep struct {
 	fieldName string
 	policy    SlotPolicy
 	markup    bool
+	visible   bool
 }
 
 type walker struct {
@@ -42,6 +43,7 @@ func newWalker(doc *Document) *walker {
 				fieldName: f.Name,
 				policy:    f.SlotPolicy,
 				markup:    f.Markup,
+				visible:   f.Visible,
 			})
 		}
 	}
@@ -97,10 +99,11 @@ func Extract(doc *Document) []Slot {
 			text = *s.text
 		}
 		slots[i] = Slot{
-			Path:   s.path,
-			Text:   text,
-			Policy: s.policy,
-			Markup: s.markup,
+			Path:    s.path,
+			Text:    text,
+			Policy:  s.policy,
+			Markup:  s.markup,
+			Visible: s.visible,
 		}
 	}
 	return slots

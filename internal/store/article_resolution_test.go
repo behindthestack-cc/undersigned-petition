@@ -11,6 +11,18 @@ import (
 	"petition/internal/blocks"
 )
 
+// sourceHashForSlot looks up path among doc's extracted Text Slots and hashes
+// its text and markup through blocks.SourceHash. Returns "" if the path is
+// absent from doc.
+func sourceHashForSlot(doc *blocks.Document, path blocks.SlotPath) string {
+	for _, slot := range blocks.Extract(doc) {
+		if slot.Path == path {
+			return blocks.SourceHash(slot.Text, slot.Markup)
+		}
+	}
+	return ""
+}
+
 func newResolutionTestStore(t *testing.T) (*PetitionStore, *fakeClock) {
 	t.Helper()
 	dsn := filepath.Join(t.TempDir(), "resolution_test.db")
@@ -370,7 +382,7 @@ func TestArticleResolution_stalenessDetected(t *testing.T) {
 		},
 		Translation: blocks.TranslationSidecar{
 			slotPath: blocks.TranslationEntry{
-				SourceHash: blocks.SourceHashForSlot(enDoc, slotPath),
+				SourceHash: sourceHashForSlot(enDoc, slotPath),
 				Provenance: "machine",
 			},
 		},
