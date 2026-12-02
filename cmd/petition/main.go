@@ -17,6 +17,7 @@ import (
 	"petition/internal/mailer"
 	"petition/internal/service"
 	"petition/internal/store"
+	"petition/internal/uploads"
 	"petition/internal/web"
 	"petition/internal/web/i18n"
 	"petition/internal/worker"
@@ -147,7 +148,7 @@ func csrfKeyFromEnv() []byte {
 func cmdGCUploads() {
 	fs := flag.NewFlagSet("gc-uploads", flag.ExitOnError)
 	apply := fs.Bool("apply", false, "delete orphaned files (dry-run by default)")
-	uploadDir := fs.String("upload-dir", "./uploads", "upload directory to sweep")
+	uploadDir := fs.String("upload-dir", uploads.DefaultDir, "upload directory to sweep")
 	fs.Parse(os.Args[2:])
 
 	db, _ := bootstrap()
@@ -158,7 +159,12 @@ func cmdGCUploads() {
 		log.Fatalf("resolve upload dir: %v", err)
 	}
 
-	orphans, err := store.UploadsGarbageCollect(db, absDir, time.Now(), !*apply)
+	refs, err := store.ImageReferences(db)
+	if err != nil {
+		log.Fatalf("gc-uploads: %v", err)
+	}
+
+	orphans, err := uploads.New(absDir).Sweep(refs, time.Now(), !*apply)
 	if err != nil {
 		log.Fatalf("gc-uploads: %v", err)
 	}

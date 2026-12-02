@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -236,35 +237,41 @@ func TestOracleGCUploads(t *testing.T) {
 		}
 
 		t.Run("undecodable_document_dry_run", func(t *testing.T) {
-			// CHARACTERIZATION: flipped by T4.
 			stdout, stderr, code := runGCUploads(t, binary, workDir, dbPath, uploadDir, false)
-			if code != 0 {
-				t.Fatalf("exit = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+			if code != 1 {
+				t.Fatalf("exit = %d, want 1\nstdout: %s\nstderr: %s", code, stdout, stderr)
 			}
-			want := "gc-uploads (dry-run): 2 orphaned file(s)\n  kept-by-broken-doc.jpg\n  orphan-old.png\n"
-			if stdout != want {
-				t.Errorf("stdout = %q, want %q", stdout, want)
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty", stdout)
+			}
+			for _, want := range []string{"gc-uploads: content document article/2/working/en cannot be decoded", "duplicate block id"} {
+				if !strings.Contains(stderr, want) {
+					t.Errorf("stderr = %q, want it to contain %q", stderr, want)
+				}
 			}
 			for _, name := range []string{"kept-by-broken-doc.jpg", "orphan-old.png"} {
 				if _, err := os.Stat(filepath.Join(uploadDir, name)); err != nil {
-					t.Errorf("%s should still exist after dry run: %v", name, err)
+					t.Errorf("%s should still exist after a refused dry run: %v", name, err)
 				}
 			}
 		})
 
 		t.Run("undecodable_document_apply", func(t *testing.T) {
-			// CHARACTERIZATION: flipped by T4.
 			stdout, stderr, code := runGCUploads(t, binary, workDir, dbPath, uploadDir, true)
-			if code != 0 {
-				t.Fatalf("exit = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+			if code != 1 {
+				t.Fatalf("exit = %d, want 1\nstdout: %s\nstderr: %s", code, stdout, stderr)
 			}
-			want := "gc-uploads (apply): 2 orphaned file(s)\n  kept-by-broken-doc.jpg\n  orphan-old.png\n"
-			if stdout != want {
-				t.Errorf("stdout = %q, want %q", stdout, want)
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty", stdout)
+			}
+			for _, want := range []string{"gc-uploads: content document article/2/working/en cannot be decoded", "duplicate block id"} {
+				if !strings.Contains(stderr, want) {
+					t.Errorf("stderr = %q, want it to contain %q", stderr, want)
+				}
 			}
 			for _, name := range []string{"kept-by-broken-doc.jpg", "orphan-old.png"} {
-				if _, err := os.Stat(filepath.Join(uploadDir, name)); !os.IsNotExist(err) {
-					t.Errorf("%s should have been deleted", name)
+				if _, err := os.Stat(filepath.Join(uploadDir, name)); err != nil {
+					t.Errorf("%s should still exist after a refused apply: %v", name, err)
 				}
 			}
 		})
