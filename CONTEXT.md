@@ -16,7 +16,8 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 - **Petition Body** — the statement supporters endorse, authored as a **Block Document**.
   Admin-editable through the UI and **versioned**: editing writes a **Working Copy**, and
   **Publish** mints a new **Petition Version** from it. The public page renders the current
-  version. (Minting is a deliberate act, not a side effect of typing — see ADR-0038.)
+  version. (Minting is a deliberate act, not a side effect of typing — see ADR-0038.) Like an
+  Article's body, it must hold **Visible Text** to be published.
 - **Petition Version** — an immutable revision of the Petition Body (a Block Document +
   timestamp). Each **Signature** stamps the Petition Version it was signed under, so "what did
   this person endorse?" is always answerable. Immutability covers its **Source Locale** document;
@@ -194,8 +195,8 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   **slug**-based URL frozen on publish. Its content is **staged**: an editable **Working Copy**
   the admin edits vs. a **Published Copy** the public renders (see below). **No public comments.**
   The **Body is required**: the document must hold **Visible Text** — whitespace- or
-  markup-only does not count. Enforced at save and publish; a published Article therefore always
-  has content. (Named **Article**, not "Update" or "Post" — "update"
+  markup-only does not count. Enforced at **Publish** only, since **Autosave** accepts anything
+  (ADR-0038), so a published Article always has content. (Named **Article**, not "Update" or "Post" — "update"
   collides with the software sense of updating a record / an **audited mutation**'s "content edit,"
   and "Post" collides with HTTP POST. Article collides with neither.)
 - **Working Copy** — the editable **Content Document** for one `(entity, **Locale**)`, **invisible
@@ -206,12 +207,21 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   Overwritten **atomically and whole** on **Publish** — never partially. A Draft has no Published
   Copy yet. See ADR-0019, ADR-0034.
 - **Publish / Publish changes** — promotes the Working Copy → Published Copy as one whole-content
-  unit, **for one Locale at a time** (validating title + visible body + alt-or-decorative on every
-  Image Block). On **first** publish it also freezes the **slug** and **first-published-at**.
-  Button reads *Publish* for a Draft, *Publish changes* when Published + dirty, and is inert when
-  Published + up-to-date. On the **Petition** it also mints a **Petition Version**. On a
+  unit, **for one Locale at a time**, as **one act**: one audited mutation, and nothing else is
+  saved on the way. It publishes the Working Copy the Admin was last looking at: if anything saved
+  over it since, that is a **conflict** and nothing is published. On **first** publish it also
+  freezes the **slug** and **first-published-at**. Button reads *Publish* for a Draft, *Publish
+  changes* when Published + dirty, and is inert when Published + up-to-date. A Publish with nothing
+  to publish writes nothing: no promotion, no **Petition Version**, no Audit Log entry. It may be
+  refused (see **Publish Refusal**). See ADR-0038, ADR-0043. On the **Petition** it also mints a **Petition Version**. On a
   non-source **Locale** it *is* the **approval gate** and reads *Approve & publish DE*. Publishing
   the **Source Locale** enqueues a **Translation Job** per other registered Locale.
+- **Publish Refusal**: why a **Publish** was refused, from a closed set. The set is: an Article
+  with no title, a document with no **Visible Text**, an **Image** Block with neither alt text nor
+  the decorative mark, and a document written by a newer version of the editor. The same rules
+  hold for the Article and the **Petition**, except the title, which the Petition does not have.
+  Nothing is written. The Admin sees the reason on the editor, in their own UI language. Distinct
+  from **Publishability**, which governs publishing a **Signature**. See ADR-0043.
 - **Unpublished changes** — a **derived axis**, not a status value: `Working Copy ≠ Published
   Copy`. `status` stays `draft | published`; "dirty" is computed, surfaced with a badge/marker so
   the admin knows the public still sees the older Published Copy. Orthogonal to status, the same
@@ -439,6 +449,10 @@ edge, and the **Orphan** sweep refuses rather than delete when a document cannot
 
 **Content Documents**: 0042 one store-internal module owns every read and write of a **Content
 Document**; each entity keeps its own **Unpublished changes** rule.
+
+**Publish**: 0043 **Publish** is one operation per entity. The rev pins what was validated, a
+Publish with nothing to publish writes nothing, a **Publish Refusal** comes from a closed set, and
+the editor settles the Working Copy before any form leaves it.
 
 ## Deferred (decided: later, not unknown)
 
