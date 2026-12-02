@@ -178,10 +178,10 @@ func TestUpload_rejectsFilesOver10MB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Write a valid JPEG header (first 2 bytes)
-	part.Write([]byte{0xFF, 0xD8})
-	// Write 10MB of padding (this will exceed 10MB total body)
-	padding := make([]byte, 10<<20)
+	// Write a real JPEG header, so this fails on the size cap, not the type check.
+	part.Write([]byte{0xFF, 0xD8, 0xFF, 0xE0})
+	// Write 12MB of padding (this will exceed 10MB total body)
+	padding := make([]byte, 12<<20)
 	part.Write(padding)
 	w.Close()
 
@@ -192,10 +192,11 @@ func TestUpload_rejectsFilesOver10MB(t *testing.T) {
 		req.AddCookie(c)
 	}
 	app.Handler.ServeHTTP(rr, req)
-	// The 10MB boundary includes the multipart overhead, so the file bytes + header
-	// should exceed 10MB. Expect 422 (Unprocessable Entity) or 413.
-	if rr.Code != http.StatusUnprocessableEntity && rr.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("oversized upload: status = %d, want 422 or 413\nbody: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("oversized upload: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+	}
+	if got := rr.Body.String(); got != "file too large: maximum 10MB\n" {
+		t.Errorf("body = %q, want %q", got, "file too large: maximum 10MB\n")
 	}
 }
 
