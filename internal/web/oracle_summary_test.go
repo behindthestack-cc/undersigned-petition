@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -45,6 +44,10 @@ func oracleSummaryFixtureDoc(title *string) *blocks.Document {
 
 // setupOracleSummaryArticle creates and publishes an Article titled "Oracle
 // Article" whose body is the shared fixture document. Returns its slug.
+// Goes through autosave create (not form create): the web fixtures'
+// fixtureCreateArticle only builds a single Rich Text Block from title+HTML,
+// so this reuses the same autosave-create seam directly to carry the
+// multi-block fixture document (issue #232).
 func setupOracleSummaryArticle(t *testing.T, app *testhelper.App) string {
 	t.Helper()
 
@@ -59,38 +62,26 @@ func setupOracleSummaryArticle(t *testing.T, app *testhelper.App) string {
 	cookies := adminLogin(t, app)
 
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {title},
-		"body":       {string(docJSON)},
-	}, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("create oracle article: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/autosave", csrfToken, allCookies, string(docJSON), 0)
+	if status != http.StatusOK {
+		t.Fatalf("create oracle article: status = %d, want 200\nbody: %s", status, body)
+	}
+	var resp struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(body), &resp); err != nil {
+		t.Fatalf("decode autosave create response: %v", err)
 	}
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = ?`, title).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("oracle article not created")
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr = postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {title},
-		"body":       {string(docJSON)},
-	}, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("publish oracle article: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
-	}
+	fixturePublishArticle(t, app, cookies, resp.ID)
 
 	var slug string
-	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
+	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, resp.ID).Scan(&slug) //nolint:errcheck
 	return slug
 }
 
 // setupOracleSummaryPetitionBody publishes the shared fixture document as the
-// Petition Body, through the real admin publish endpoint.
+// Petition Body, through autosave and the real admin publish endpoint.
 func setupOracleSummaryPetitionBody(t *testing.T, app *testhelper.App) {
 	t.Helper()
 
@@ -102,12 +93,15 @@ func setupOracleSummaryPetitionBody(t *testing.T, app *testhelper.App) {
 
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 
-	rr := postForm(app, "/admin/petition/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"body":       {string(docJSON)},
-	}, allCookies)
+	rev := fixturePetitionRev(t, app, cookies)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	status, body := oracleCDAutosaveJSON(t, app, "/admin/petition/autosave", csrfToken, allCookies, string(docJSON), rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave oracle petition body: status = %d, want 200\nbody: %s", status, body)
+	}
+
+	rr := fixturePublishPetition(t, app, cookies)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("publish oracle petition body: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
 	}

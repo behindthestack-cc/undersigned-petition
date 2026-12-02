@@ -157,25 +157,13 @@ func TestSeam_adminJSON_authAndCSRF(t *testing.T) {
 	}
 }
 
-// seedDraftArticle creates a draft article and returns its ID.
+// seedDraftArticle creates a draft article and returns its ID. None of this
+// file's callers care how the draft was created (they exercise a route
+// given a valid id), so this goes through autosave create rather than the
+// form path. See #230/#232.
 func seedDraftArticle(t *testing.T, app *testhelper.App, cookies []*http.Cookie) int64 {
 	t.Helper()
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Seam Draft"},
-		"body":       {"<p>seam</p>"},
-	}
-	rr := postForm(app, "/admin/articles", form, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("seed draft article: status = %d, want 303", rr.Code)
-	}
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Seam Draft'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("seed draft article: article not created")
-	}
-	return id
+	return fixtureCreateArticle(t, app, cookies, "Seam Draft", "<p>seam</p>")
 }
 
 // TestSeam_csrfPost_CSRF asserts that public POST routes protected by

@@ -47,12 +47,7 @@ func setupPetitionWithTranslations(t *testing.T, app *testhelper.App, chain stri
 
 	// Publish to create a version
 	app.Clock.Advance(0)
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-	rr2 := postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+	rr2 := fixturePublishPetition(t, app, cookies)
 	if rr2.Code != http.StatusOK {
 		t.Fatalf("publish petition: status = %d, want 200\nbody: %s", rr2.Code, rr2.Body.String())
 	}

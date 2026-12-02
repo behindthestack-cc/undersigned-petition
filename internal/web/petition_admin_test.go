@@ -109,12 +109,7 @@ func TestPetitionAdmin_publicPageShowsPublishedBody(t *testing.T) {
 
 	// Publish (mints a version)
 	app.Clock.Advance(time.Second)
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-	rr2 := postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+	rr2 := fixturePublishPetition(t, app, cookies)
 	if rr2.Code != http.StatusOK {
 		t.Fatalf("publish: status = %d\nbody: %s", rr2.Code, rr2.Body.String())
 	}
@@ -168,12 +163,7 @@ func TestPetitionAdmin_existingSigRetainsOldVersion(t *testing.T) {
 		t.Fatalf("autosave: status = %d", rr.Code)
 	}
 
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-	postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+	fixturePublishPetition(t, app, cookies)
 
 	// Alice's sig still points to the original version
 	var sigVersionIDAfterEdit int64
@@ -215,12 +205,7 @@ func TestPetitionAdmin_publishWritesAuditLog(t *testing.T) {
 	}
 
 	// Publish
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-	postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+	fixturePublishPetition(t, app, cookies)
 
 	var count int
 	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'petition_published'`).Scan(&count) //nolint:errcheck
@@ -440,12 +425,7 @@ func TestPetitionAdmin_priorVersionsImmutable(t *testing.T) {
 		json.NewDecoder(rr.Body).Decode(&autosaveResp)
 		currentRev = autosaveResp.Rev
 
-		csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-		publishForm := url.Values{
-			"csrf_token": {csrfToken2},
-			"body":       {string(docJSON)},
-		}
-		postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+		fixturePublishPetition(t, app, cookies)
 		// After publish, the new version's working copy starts at rev 1
 		currentRev = 1
 	}
@@ -584,14 +564,8 @@ func TestPetitionAdmin_publishShowsNewVersion(t *testing.T) {
 		t.Fatalf("autosave: status = %d", rr.Code)
 	}
 
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
 	app.Clock.Advance(time.Second)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-
-	rr2 := postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+	rr2 := fixturePublishPetition(t, app, cookies)
 	if rr2.Code != http.StatusOK {
 		t.Fatalf("publish: status = %d\nbody: %s", rr2.Code, rr2.Body.String())
 	}

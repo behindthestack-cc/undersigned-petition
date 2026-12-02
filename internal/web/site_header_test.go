@@ -2,7 +2,6 @@ package web_test
 
 import (
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -12,25 +11,8 @@ import (
 // publishTestArticle creates and publishes an article, returning its slug.
 func publishTestArticle(t *testing.T, app *testhelper.App, cookies []*http.Cookie, title, body string) string {
 	t.Helper()
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {title},
-		"body":       {body},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = ?`, title).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatalf("article %q not created", title)
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {title},
-		"body":       {body},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, title, body)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
