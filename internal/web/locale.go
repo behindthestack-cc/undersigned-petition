@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"petition/internal/uploads"
 	"petition/internal/web/i18n"
 )
 
@@ -17,7 +18,7 @@ func isUnprefixedPath(path string) bool {
 		return true
 	}
 	return strings.HasPrefix(path, "/static/") ||
-		strings.HasPrefix(path, "/uploads/") ||
+		strings.HasPrefix(path, uploads.URLPrefix) ||
 		strings.HasPrefix(path, "/admin/")
 }
 
