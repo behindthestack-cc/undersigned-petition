@@ -403,7 +403,7 @@ func (h *Handler) publicNewsIndex(w http.ResponseWriter, r *http.Request) {
 		}
 		views[i] = newsArticleView{
 			Article:       a,
-			Excerpt:       truncateStr(blocks.PlainText(a.Body), 160),
+			Excerpt:       truncateStr(a.Summary, 160),
 			LanguageLabel: langLabel,
 		}
 	}
@@ -474,7 +474,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		Article:         a,
 		Body:            template.HTML(a.Body),
 		SiteURL:         h.siteURL,
-		MetaDescription: truncateStr(blocks.PlainText(a.Body), 160),
+		MetaDescription: truncateStr(a.Summary, 160),
 		ShowUpdatedDate: a.ShowUpdatedDate(),
 		CanonicalPath:   "/news/" + slug,
 		HrefLangLocales: hrefLangLocales,

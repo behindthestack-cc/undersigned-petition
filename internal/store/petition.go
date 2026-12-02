@@ -20,6 +20,7 @@ func NewPetitionStore(db *sql.DB) *PetitionStore {
 
 type PublicData struct {
 	Body           string
+	Summary        string
 	ConfirmedCount int
 	Goal           *int64
 	Open           bool
@@ -324,6 +325,7 @@ func (s *PetitionStore) PublicData() (PublicData, error) {
 		return PublicData{}, fmt.Errorf("unmarshal document: %w", err)
 	}
 	d.Body = string(blocks.RenderHTML(&doc))
+	d.Summary = blocks.Summary(&doc)
 	return d, nil
 }
 
@@ -420,23 +422,18 @@ func (s *PetitionStore) PublicDataByLocale(requestedLocale string, chain []strin
 		return PublicData{}, fmt.Errorf("no content_document found for petition version %d", versionID)
 	}
 
-	// Staleness — always false for petitions (version bodies are frozen, no sidecars)
-	// but computed for future-proofing
+	// Not dead code: Carry-forward copies old translations onto a new
+	// Petition Version whose source changed, so a stale sidecar can exist
+	// here even though version bodies are otherwise frozen.
 	stale := false
-	if winnerLocale != sourceLocale && len(winner.Translation) > 0 {
-		srcDoc := docsByLocale[sourceLocale]
-		if srcDoc != nil {
-			for path, entry := range winner.Translation {
-				srcHash := blocks.SourceHashForSlot(srcDoc, path)
-				if srcHash != "" && srcHash != entry.SourceHash {
-					stale = true
-					break
-				}
-			}
+	if winnerLocale != sourceLocale {
+		if srcDoc := docsByLocale[sourceLocale]; srcDoc != nil {
+			stale = len(blocks.StaleSlots(winner, srcDoc)) > 0
 		}
 	}
 
 	d.Body = string(blocks.RenderHTML(winner))
+	d.Summary = blocks.Summary(winner)
 	d.ResolvedLocale = winnerLocale
 	d.Stale = stale
 	return d, nil

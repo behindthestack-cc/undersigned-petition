@@ -92,6 +92,18 @@ func setupMultilingualArticle(t *testing.T, app *testhelper.App, chain string, d
 	return slug
 }
 
+// sourceHashForSlot looks up path among doc's extracted Text Slots and hashes
+// its text and markup through blocks.SourceHash. Returns "" if the path is
+// absent from doc.
+func sourceHashForSlot(doc *blocks.Document, path blocks.SlotPath) string {
+	for _, slot := range blocks.Extract(doc) {
+		if slot.Path == path {
+			return blocks.SourceHash(slot.Text, slot.Markup)
+		}
+	}
+	return ""
+}
+
 // setupStaleArticle creates a published article where the document in targetLocale
 // has a Translation sidecar whose SourceHash disagrees with the updated en source.
 // sourceDoc is the original en document used to compute the matching hash.
@@ -113,7 +125,7 @@ func setupStaleArticle(t *testing.T, app *testhelper.App, chain string, sourceDo
 		},
 		Translation: blocks.TranslationSidecar{
 			slotPath: blocks.TranslationEntry{
-				SourceHash: blocks.SourceHashForSlot(sourceDoc, slotPath),
+				SourceHash: sourceHashForSlot(sourceDoc, slotPath),
 				Provenance: "machine",
 			},
 		},

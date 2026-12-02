@@ -5,6 +5,7 @@ type FieldDef struct {
 	SlotPolicy SlotPolicy
 	Markup     bool
 	Structural bool
+	Visible    bool
 }
 
 type TypeDef struct {
@@ -16,13 +17,13 @@ var registry = []TypeDef{
 	{
 		Type: BlockTypeRichText,
 		Fields: []FieldDef{
-			{Name: "html", SlotPolicy: SlotPolicyMachine, Markup: true},
+			{Name: "html", SlotPolicy: SlotPolicyMachine, Markup: true, Visible: true},
 		},
 	},
 	{
 		Type: BlockTypeHeading,
 		Fields: []FieldDef{
-			{Name: "text", SlotPolicy: SlotPolicyMachine},
+			{Name: "text", SlotPolicy: SlotPolicyMachine, Visible: true},
 			{Name: "level", Structural: true},
 		},
 	},
@@ -32,15 +33,15 @@ var registry = []TypeDef{
 			{Name: "src", SlotPolicy: SlotPolicyManual},
 			{Name: "alt", SlotPolicy: SlotPolicyMachine},
 			{Name: "title", SlotPolicy: SlotPolicyMachine},
-			{Name: "caption", SlotPolicy: SlotPolicyMachine},
+			{Name: "caption", SlotPolicy: SlotPolicyMachine, Visible: true},
 			{Name: "decorative", Structural: true},
 		},
 	},
 	{
 		Type: BlockTypeQuote,
 		Fields: []FieldDef{
-			{Name: "text", SlotPolicy: SlotPolicyMachine},
-			{Name: "attribution", SlotPolicy: SlotPolicyMachine},
+			{Name: "text", SlotPolicy: SlotPolicyMachine, Visible: true},
+			{Name: "attribution", SlotPolicy: SlotPolicyMachine, Visible: true},
 		},
 	},
 }

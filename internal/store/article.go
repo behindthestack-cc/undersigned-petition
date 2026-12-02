@@ -99,18 +99,11 @@ func (s *PetitionStore) resolveArticleDocument(id int64, slug string, requestedL
 		return nil, nil
 	}
 
-	// Compute staleness: compare sidecar hashes against source locale's document
+	// The source Locale is never stale against itself.
 	stale := false
-	if winnerLocale != sourceLocale && len(winner.Translation) > 0 {
-		srcDoc := docsByLocale[sourceLocale]
-		if srcDoc != nil {
-			for path, entry := range winner.Translation {
-				srcHash := blocks.SourceHashForSlot(srcDoc, path)
-				if srcHash != "" && srcHash != entry.SourceHash {
-					stale = true
-					break
-				}
-			}
+	if winnerLocale != sourceLocale {
+		if srcDoc := docsByLocale[sourceLocale]; srcDoc != nil {
+			stale = len(blocks.StaleSlots(winner, srcDoc)) > 0
 		}
 	}
 
@@ -132,6 +125,7 @@ type Article struct {
 	Title        string
 	Slug         string
 	Body         string
+	Summary      string
 	ImagePath    string
 	Status       string
 	CreatedAt    time.Time
@@ -159,13 +153,13 @@ func (a *Article) ShowUpdatedDate() bool {
 	return a.LastPublishedAt != nil && a.PublishedAt != nil && !a.LastPublishedAt.Equal(*a.PublishedAt)
 }
 
-// decodeArticleDocument decodes a document JSON string into Title and Body.
-func decodeArticleDocument(docJSON string) (title, body string) {
+// decodeArticleDocument decodes a document JSON string into Title, Body and Summary.
+func decodeArticleDocument(docJSON string) (title, body, summary string) {
 	var doc blocks.Document
 	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
-		return "", ""
+		return "", "", ""
 	}
-	return blocks.DocumentTitle(&doc), string(blocks.RenderHTML(&doc))
+	return blocks.DocumentTitle(&doc), string(blocks.RenderHTML(&doc)), blocks.Summary(&doc)
 }
 
 // CreateArticle inserts a new draft Article and writes an audit entry.
@@ -321,7 +315,7 @@ func (s *PetitionStore) readArticle(id int64, slug string, stage string) (*Artic
 
 	if docJSON.Valid {
 		a.DocumentJSON = docJSON.String
-		a.Title, a.Body = decodeArticleDocument(docJSON.String)
+		a.Title, a.Body, _ = decodeArticleDocument(docJSON.String)
 	}
 
 	return &a, nil
@@ -348,7 +342,7 @@ func (s *PetitionStore) GetArticleByID(id int64) (*Article, error) {
 		return nil, fmt.Errorf("get article published doc: %w", err)
 	}
 	if pubDocJSON.Valid {
-		a.PublishedTitle, a.PublishedBody = decodeArticleDocument(pubDocJSON.String)
+		a.PublishedTitle, a.PublishedBody, _ = decodeArticleDocument(pubDocJSON.String)
 	}
 
 	return a, nil
@@ -389,7 +383,7 @@ func (s *PetitionStore) GetArticleBySlug(slug string, requestedLocale string, ch
 	if err != nil {
 		return nil, fmt.Errorf("marshal resolved doc: %w", err)
 	}
-	a.Title, a.Body = decodeArticleDocument(string(docJSON))
+	a.Title, a.Body, a.Summary = decodeArticleDocument(string(docJSON))
 	a.PublishedTitle = a.Title
 	a.PublishedBody = a.Body
 	a.ResolvedLocale = rd.Locale
@@ -453,7 +447,7 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int, requestedLocale
 			if err != nil {
 				return nil, 0, fmt.Errorf("marshal resolved doc: %w", err)
 			}
-			ar.Title, ar.Body = decodeArticleDocument(string(docJSON))
+			ar.Title, ar.Body, ar.Summary = decodeArticleDocument(string(docJSON))
 			ar.PublishedTitle = ar.Title
 			ar.PublishedBody = ar.Body
 			ar.ResolvedLocale = rd.Locale
@@ -493,10 +487,10 @@ func (s *PetitionStore) ListAllArticles() ([]Article, error) {
 		a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
 
 		if wDocJSON.Valid {
-			a.Title, a.Body = decodeArticleDocument(wDocJSON.String)
+			a.Title, a.Body, _ = decodeArticleDocument(wDocJSON.String)
 		}
 		if pDocJSON.Valid {
-			a.PublishedTitle, a.PublishedBody = decodeArticleDocument(pDocJSON.String)
+			a.PublishedTitle, a.PublishedBody, _ = decodeArticleDocument(pDocJSON.String)
 		}
 
 		articles = append(articles, a)
@@ -553,10 +547,10 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 		}
 
 		if wDocJSON.Valid {
-			title, body = decodeArticleDocument(wDocJSON.String)
+			title, body, _ = decodeArticleDocument(wDocJSON.String)
 		}
 		if pDocJSON.Valid {
-			pubTitle, pubBody = decodeArticleDocument(pDocJSON.String)
+			pubTitle, pubBody, _ = decodeArticleDocument(pDocJSON.String)
 		}
 
 		if title == pubTitle && body == pubBody && imagePath == pubImagePath {
