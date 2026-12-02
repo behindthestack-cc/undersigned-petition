@@ -44,7 +44,7 @@ func (s *PetitionStore) resolveArticleDocument(id int64, slug string, requestedL
 // Working Copy fields (Title, Body, ImagePath) are what the admin edits.
 // Published Copy fields (PublishedTitle, PublishedBody, PublishedImagePath)
 // are snapshots promoted on Publish. Public queries return the Published Copy.
-// Title and Body are decoded from content_documents at read time.
+// Title and Body are decoded from the Content Document module at read time.
 // DocumentJSON is the raw JSON of the working document, set only on read.
 type Article struct {
 	ID           int64

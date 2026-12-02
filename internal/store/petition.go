@@ -161,8 +161,8 @@ type PetitionBodyInfo struct {
 	PublishedBody    string
 }
 
-// GetPetitionBodyInfo reads both the Working and Published content_documents for
-// the latest petition version. Used to detect unpublished changes.
+// GetPetitionBodyInfo reads both the Working and Published Content Documents
+// for the latest petition version. Used to detect unpublished changes.
 func (s *PetitionStore) GetPetitionBodyInfo() (*PetitionBodyInfo, error) {
 	versionID, err := s.latestVersionID()
 	if err != nil {
