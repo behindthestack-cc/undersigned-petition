@@ -16,12 +16,6 @@
   var lastHash = initEl.getAttribute('data-hash') || '';
   var rawDoc = mountEl.getAttribute('data-document') || '';
 
-  var frozen = false;
-  var hasChanges = false;
-  var saveTimer = null;
-  var ceilingTimer = null;
-  var isSaving = false;
-
   var doc = rawDoc ? JSON.parse(rawDoc) : { schema: 1, title: '', blocks: [] };
   if (!doc.blocks) doc.blocks = [];
   if (doc.blocks.length === 0) {
@@ -29,11 +23,65 @@
     doc.blocks.push({ id: crypto.randomUUID(), type: 'rich_text', html: '' });
   }
 
-  if (doc.schema && doc.schema > 1) {
-    frozen = true;
-  }
+  var initialFrozen = !!(doc.schema && doc.schema > 1);
 
   var blocks = doc.blocks.map(function(b) { return { id: b.id, type: b.type, data: b }; });
+
+  function findPublishForm() {
+    var forms = document.querySelectorAll('form');
+    for (var i = 0; i < forms.length; i++) {
+      var action = forms[i].getAttribute('action') || '';
+      if (/\/publish$/.test(action)) return forms[i];
+    }
+    return null;
+  }
+
+  function handleComeAlive() {
+    var publishForm = findPublishForm();
+    if (!publishForm) return;
+    var btn = publishForm.querySelector('button[type="submit"]');
+    if (!btn) return;
+    btn.disabled = false;
+    var dirtyLabel = btn.getAttribute('data-label-dirty');
+    if (dirtyLabel) btn.textContent = dirtyLabel;
+  }
+
+  function handleCreated(id) {
+    articleId = id;
+    initEl.setAttribute('data-article-id', articleId);
+    window.history.replaceState({}, '', '/admin/articles/' + articleId + '/edit');
+    var forms = document.querySelectorAll('form');
+    for (var i = 0; i < forms.length; i++) {
+      var action = forms[i].getAttribute('action') || '';
+      if (action === '/admin/articles') {
+        forms[i].setAttribute('action', '/admin/articles/' + articleId);
+      }
+    }
+  }
+
+  var session = EditorSession.create({
+    rev: rev,
+    hash: lastHash,
+    articleId: articleId,
+    autosaveUrl: autosaveUrl,
+    frozen: initialFrozen,
+    idleDelay: IDLE_DELAY,
+    ceilingDelay: CEILING,
+    fetch: fetch,
+    sha256: sha256,
+    getDocument: function() {
+      var docObj = buildDocument();
+      return { doc: docObj, raw: JSON.stringify(docObj) };
+    },
+    getCSRFToken: getCSRFToken,
+    onStatus: setStatus,
+    onComeAlive: handleComeAlive,
+    onCreated: handleCreated
+  });
+
+  function scheduleSave() {
+    session.noteChange();
+  }
 
 // Picker state
   var pickerActive = false;
@@ -205,7 +253,6 @@ var pickerTypes = [
       for (var key in defaultData) newBlock[key] = defaultData[key];
       var idx = gapIndex >= 0 ? gapIndex : blocks.length;
       blocks.splice(idx, 0, { id: newBlock.id, type: 'image', data: newBlock });
-      hasChanges = true;
       render();
       scheduleSave();
       setStatus('saved', 'Image pasted');
@@ -297,7 +344,6 @@ var pickerTypes = [
     }
 
     blocks = splitResult.blocks;
-    hasChanges = true;
 
     var msg = 'Pasted ' + result.blocks.length + ' block' + (result.blocks.length > 1 ? 's' : '');
     if (result.imagesSkipped > 0) {
@@ -615,7 +661,6 @@ html += '<div class="flex items-center gap-2 mb-1">';
     showRecoveryStrip(blocks[blockIdx], 'Deleted ' + typeLabel);
 
     blocks.splice(blockIdx, 1);
-    hasChanges = true;
 
     render();
 
@@ -657,7 +702,6 @@ html += '<div class="flex items-center gap-2 mb-1">';
     copy.data.id = copy.id;
 
     blocks.splice(blockIdx + 1, 0, copy);
-    hasChanges = true;
 
     var typeLabel = blockTypeLabel(orig);
     showRecoveryStrip(copy, 'Duplicated ' + typeLabel);
@@ -675,7 +719,6 @@ html += '<div class="flex items-center gap-2 mb-1">';
     showRecoveryStrip(blocks[blockIdx], 'Deleted ' + typeLabel);
 
     blocks.splice(blockIdx, 1);
-    hasChanges = true;
 
     render();
 
@@ -735,7 +778,6 @@ html += '<div class="flex items-center gap-2 mb-1">';
     }
 
     recoveryData = null;
-    hasChanges = true;
 
     render();
 
@@ -935,7 +977,6 @@ function bindGapEvents() {
         }
         var gapIndex = pickerGapIndex >= 0 ? pickerGapIndex : blocks.length;
         blocks.splice(gapIndex, 0, { id: newBlock.id, type: 'image', data: newBlock });
-        hasChanges = true;
         render();
         scheduleSave();
         setStatus('saved', 'Image uploaded');
@@ -1015,7 +1056,6 @@ function bindGapEvents() {
     }
 
     blocks[blockIdx] = { id: blockId, type: targetType, data: newData };
-    hasChanges = true;
     scheduleSave();
     render();
     focusBlock(blockId);
@@ -1089,7 +1129,6 @@ function bindGapEvents() {
           blocks[idx].data.src = data.path;
           blocks[idx].data.alt = '';
           blocks[idx].data.decorative = false;
-          hasChanges = true;
           render();
           scheduleSave();
           setStatus('saved', 'Image replaced');
@@ -1208,7 +1247,6 @@ function bindGapEvents() {
     blocks.splice(currentIdx, 1);
     var insertIdx = targetGapIndex > currentIdx ? targetGapIndex - 1 : targetGapIndex;
     blocks.splice(insertIdx, 0, block);
-    hasChanges = true;
     render();
     focusBlockContent(blockId);
     scheduleSave();
@@ -1367,10 +1405,6 @@ function bindGapEvents() {
     };
   }
 
-  function buildDocStr() {
-    return JSON.stringify(buildDocument());
-  }
-
   async function sha256(str) {
     var enc = new TextEncoder();
     var hash = await crypto.subtle.digest('SHA-256', enc.encode(str));
@@ -1385,89 +1419,6 @@ function bindGapEvents() {
     } catch(e) { return ''; }
   }
 
-  async function doSave() {
-    if (isSaving || frozen) return;
-
-    setStatus('saving', 'Saving\u2026');
-    isSaving = true;
-
-    var docStr = buildDocStr();
-    var docObj = buildDocument();
-    var bodyObj = { document: docObj, rev: rev };
-    var csrf = getCSRFToken();
-
-    try {
-      var url = autosaveUrl;
-      var resp = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrf
-        },
-        body: JSON.stringify(bodyObj)
-      });
-
-      if (resp.ok) {
-        var data = await resp.json();
-        if (data.id) {
-          articleId = data.id;
-          initEl.setAttribute('data-article-id', articleId);
-          window.history.replaceState({}, '', '/admin/articles/' + articleId + '/edit');
-          var forms = document.querySelectorAll('form');
-          for (var i = 0; i < forms.length; i++) {
-            var action = forms[i].getAttribute('action') || '';
-            if (action === '/admin/articles') {
-              forms[i].setAttribute('action', '/admin/articles/' + articleId);
-            }
-          }
-        }
-        rev = data.rev;
-        lastHash = data.hash;
-        hasChanges = false;
-        setStatus('saved', 'Saved ' + formatTime());
-        clearTimeout(ceilingTimer);
-        ceilingTimer = null;
-      } else if (resp.status === 409) {
-        var conflict = await resp.json();
-        var clientHash = await sha256(docStr);
-        if (conflict.hash === clientHash) {
-          rev = conflict.rev;
-          lastHash = conflict.hash;
-          hasChanges = false;
-          setStatus('saved', 'Saved ' + formatTime());
-        } else {
-          frozen = true;
-          setStatus('error', 'Save conflict. Someone else saved a different version. Reload to see their changes (yours will be lost).');
-          clearTimeout(saveTimer);
-          clearTimeout(ceilingTimer);
-          ceilingTimer = null;
-        }
-      } else if (resp.status === 403) {
-        setStatus('error', 'Session expired. Please reload the page.');
-        frozen = true;
-      } else {
-        setStatus('error', 'Save failed. Check your connection and try again.');
-      }
-    } catch(e) {
-      setStatus('error', 'Save failed. Check your connection and try again.');
-    }
-    isSaving = false;
-  }
-
-  function scheduleSave() {
-    if (frozen) return;
-    hasChanges = true;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(function() {
-      doSave();
-    }, IDLE_DELAY);
-    if (!ceilingTimer) {
-      ceilingTimer = setTimeout(function() {
-        if (!isSaving) doSave();
-      }, CEILING);
-    }
-  }
-
   titleInput.addEventListener('input', scheduleSave);
 
   document.addEventListener('selectionchange', onSelectionChange);
@@ -1479,29 +1430,36 @@ function bindGapEvents() {
   });
 
   window.addEventListener('pagehide', function() {
-    if (!hasChanges || frozen) return;
-    var docObj = buildDocument();
-    var bodyObj = { document: docObj, rev: rev };
-    var csrf = getCSRFToken();
-    var url = autosaveUrl;
-    fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-      body: JSON.stringify(bodyObj),
-      keepalive: true
-    });
+    session.flushOnUnload();
+  });
+
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden') {
+      session.flushOnUnload();
+    }
   });
 
   document.querySelectorAll('form').forEach(function(form) {
-    form.addEventListener('submit', function() {
-      var docObj = buildDocument();
-      document.querySelectorAll('[name="body"]').forEach(function(el) {
-        el.value = JSON.stringify(docObj);
-      });
-      document.querySelectorAll('[name="title"]').forEach(function(el) {
-        if (el !== titleInput) {
-          el.value = titleInput.value;
-        }
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      var action = form.getAttribute('action') || '';
+      session.settle(action).then(function(result) {
+        if (!result.allowed) return;
+
+        var docObj = buildDocument();
+        document.querySelectorAll('[name="body"]').forEach(function(el) {
+          el.value = JSON.stringify(docObj);
+        });
+        document.querySelectorAll('[name="title"]').forEach(function(el) {
+          if (el !== titleInput) {
+            el.value = titleInput.value;
+          }
+        });
+
+        var revInput = form.querySelector('input[name="rev"]');
+        if (revInput) revInput.value = result.rev;
+
+        form.submit();
       });
     });
   });
