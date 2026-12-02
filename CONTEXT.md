@@ -174,6 +174,14 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 - **Recovery Strip** — the inline "…removed — Undo" strip left in place after a destructive
   editor action (block delete, lossy type conversion, paste). There is no undo *stack* for block
   operations; `⌘Z` means text, inside the block you are in.
+- **Upload** — an image file the Admin put on the site, served from `/uploads/`. It is named after
+  its own bytes, so the same picture uploaded twice is one Upload. JPEG, PNG, WebP or GIF, at most
+  10MB. Referenced by an **Image** Block's source or by an **Article**'s **hero image**.
+  *Avoid*: asset, media, attachment.
+- **Orphan** — an **Upload** nothing references: no **Block Document** of any entity, stage or
+  **Locale**, and no Article hero image, working or published. The `gc-uploads` sweep removes
+  Orphans older than a week. It refuses to run, rather than guess, when any Block Document cannot
+  be read: an unreadable document might reference anything. See ADR-0041.
 
 - **Article** — a single published piece tied to the petition topic ("how it's going," related
   content). Its body is a **Block Document**; it also carries a **hero image** — one per Article,
@@ -400,7 +408,7 @@ audited-mutation runner (audit owned by a seam) · 0010 public site navigation �
 earn their place by narrowing · 0012 authenticated/CSRF POST behind a registration-time decorator ·
 0013 PublicSignature projection type · 0014 email-kind vocabulary · 0015 utility-first templates +
 minimal `@apply` core · 0016 boosted public navigation · 0017 rejection is a separate axis from
-status · 0018 admin decorator parses multipart · 0019 staged Article content *(amended by 0034,
+status · 0018 admin decorator parses multipart *(see 0041)* · 0019 staged Article content *(amended by 0034,
 0038)* · 0020 admin nav mobile sheet · 0021 Publishability is one shared predicate · 0022
 multilingual UI: URL-prefix routing · 0023 UI translation mechanism (go-i18n + YAML catalog)
 *(sharpened by 0036)* · 0024 real Mailer: SES over SMTP · 0025 `.env` loading via godotenv
@@ -417,6 +425,9 @@ is data, and it outranks the **Source Locale** · 0037 search engines see only t
 entity really has · 0038 the block editor **autosaves** the Working Copy; **Publish is the only
 act** · 0039 the block editor **is** the translation review surface · 0040 **staleness** is
 the exact source hash: a typo fix is stale, a tag swap is not.
+
+**Uploads**: 0041 one **Uploads** module owns `/uploads/`; the size cap is checked at the request
+edge, and the **Orphan** sweep refuses rather than delete when a document cannot be read.
 
 ## Deferred (decided: later, not unknown)
 
