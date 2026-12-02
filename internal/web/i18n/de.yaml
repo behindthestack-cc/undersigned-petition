@@ -156,7 +156,6 @@ admin.petition.goal_none: "Kein Ziel festgelegt."
 admin.petition.goal_label: "Ziel (leer lassen zum Löschen):"
 admin.petition.goal_set: "Ziel festlegen/löschen"
 admin.petition.body_heading: "Petitionstext bearbeiten"
-admin.petition.body_saved: "Gespeichert."
 admin.petition.body_label: "Text, den Unterstützer befürworten:"
 admin.petition.body_save: "Neue Version speichern"
 

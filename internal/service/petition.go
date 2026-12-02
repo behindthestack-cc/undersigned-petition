@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -16,7 +17,8 @@ type petitionStore interface {
 	PublicDataByLocale(requestedLocale string, chain []string) (store.PublicData, error)
 	EditPetitionBody(doc *blocks.Document, hash, actor string, now time.Time) (int, error)
 	EditPetitionBodyOptimistic(doc *blocks.Document, rev int, hash, actor string, now time.Time) (int, *store.RevInfo, error)
-	PublishPetitionBody(actor string, now time.Time) (int64, error)
+	GetPetitionWorkingCopy() (*store.PetitionWorkingCopy, error)
+	PublishPetitionBody(rev int, actor string, now time.Time) (int64, error)
 	GetPetitionContentDocumentRev() (*store.RevInfo, error)
 	GetPetitionBodyInfo() (*store.PetitionBodyInfo, error)
 	HasUnpublishedPetitionBodyChanges() (bool, error)
@@ -101,10 +103,39 @@ func (s *PetitionService) AutosaveEdit(doc *blocks.Document, rev int, hash strin
 	return s.store.EditPetitionBodyOptimistic(doc, rev, hash, actor, s.clock.Now())
 }
 
-// PublishBody mints a new PetitionVersion from the current Working Copy and
-// writes an audit entry. Returns the new version ID.
-func (s *PetitionService) PublishBody(actor string) (int64, error) {
-	return s.store.PublishPetitionBody(actor, s.clock.Now())
+// PublishPetition runs the Petition Publish operation: it loads the latest
+// Version's Working Copy and checks the posted rev against it, decodes the
+// document and applies the Publish rules without the title rule, then
+// calls the store with the rev. Returns nil when published or when there
+// was nothing to publish, ErrPublishConflict on a rev mismatch (here, or
+// re-checked inside the store's transaction), or a PublishRefusalError.
+// See ADR-0043.
+func (s *PetitionService) PublishPetition(rev int, actor string) error {
+	wc, err := s.store.GetPetitionWorkingCopy()
+	if err != nil {
+		return err
+	}
+	if wc == nil {
+		return fmt.Errorf("petition has no working copy")
+	}
+	if wc.Rev != rev {
+		return ErrPublishConflict
+	}
+
+	var doc blocks.Document
+	if err := json.Unmarshal([]byte(wc.Raw), &doc); err != nil {
+		return fmt.Errorf("decode working copy: %w", err)
+	}
+
+	if reason := blocks.CheckPublish(&doc, false); reason != "" {
+		return PublishRefusalError{Reason: reason}
+	}
+
+	_, err = s.store.PublishPetitionBody(rev, actor, s.clock.Now())
+	if errors.Is(err, store.ErrPublishConflict) {
+		return ErrPublishConflict
+	}
+	return err
 }
 
 // GetContentDocumentRev returns the current revision info for the petition

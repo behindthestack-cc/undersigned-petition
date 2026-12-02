@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -353,11 +352,11 @@ func oraclePublishLatestVersionID(t *testing.T, app *testhelper.App) int64 {
 	return id
 }
 
-// TestOraclePublishPetition pins today's behaviour of
-// POST /admin/petition/publish, before spec #230's Petition Publish ticket
-// (T7) replaces it with one Publish operation. Every expected value below
-// is a literal observed by running the current code. Rows P1-P6 are issue
-// #231's.
+// TestOraclePublishPetition pinned today's behaviour of
+// POST /admin/petition/publish in #231. Rows P1-P6 below are spec #230's
+// Petition Publish ticket (T7)'s flips of that oracle: one Publish
+// operation, the rev pins what was validated, and the false conflict after
+// publishing (#223) is gone.
 func TestOraclePublishPetition(t *testing.T) {
 	t.Run("P1_publish_changes", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
 		app := testhelper.NewApp(t)
@@ -373,15 +372,16 @@ func TestOraclePublishPetition(t *testing.T) {
 		}
 
 		app.Clock.Advance(time.Second)
+		rev := fixturePetitionRev(t, app, cookies)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken}, "body": {doc},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("publish: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
-		if !strings.Contains(rr.Body.String(), `data-rev="0"`) {
-			t.Errorf("response page missing data-rev=\"0\": %s", rr.Body.String())
+		if loc := rr.Header().Get("Location"); loc != "/admin/petition" {
+			t.Errorf("Location = %q, want /admin/petition (no code; a plain success)", loc)
 		}
 
 		newVersionID := oraclePublishLatestVersionID(t, app)
@@ -390,12 +390,12 @@ func TestOraclePublishPetition(t *testing.T) {
 		}
 		oracleCDAssertRows(t, "P1", oracleCDDumpRows(t, app, "petition_version", newVersionID), ""+
 			`CD entity=petition_version/2 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eP1 changed body\u003c/p\u003e","id":"p1000000-0000-4000-8000-000000000001","type":"rich_text"}],"schema":1,"title":"P1 Changed"}`+"\n"+
-			`CD entity=petition_version/2 stage=working locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eP1 changed body\u003c/p\u003e","id":"p1000000-0000-4000-8000-000000000001","type":"rich_text"}],"schema":1,"title":"P1 Changed"}`+"\n"+
+			`CD entity=petition_version/2 stage=working locale=en rev=1 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:01Z last_saved_hash="e32d1c27ff215202da45a8ff91698f6b235c49333e86af29d7311f8fe5ecf2c5" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eP1 changed body\u003c/p\u003e","id":"p1000000-0000-4000-8000-000000000001","type":"rich_text"}],"schema":1,"title":"P1 Changed"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=petition_published target_id=2 detail=""`+"\n")
-		// 200 re-rendering the admin page, data-rev="0" (the render after
-		// Publish never sets Rev, so the template's zero value shows); a new
-		// Version with both Working and Published Copies at rev 1 with no
-		// stamps (PRESERVED: see #221); one petition_published entry.
+		// 303 to /admin/petition with no code; a new Version with both
+		// copies at rev 1 — the minted Working Copy stamped with the actor,
+		// the time and the digest of the stored bytes (#221), the minted
+		// Published Copy unstamped; one petition_published entry.
 	})
 
 	t.Run("P2_publish_when_up_to_date", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
@@ -412,12 +412,13 @@ func TestOraclePublishPetition(t *testing.T) {
 		}
 
 		app.Clock.Advance(time.Second)
+		rev := fixturePetitionRev(t, app, cookies)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken}, "body": {doc},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("first publish: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("first publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
 		firstVersionID := oraclePublishLatestVersionID(t, app)
 		if firstVersionID != origVersionID+1 {
@@ -425,27 +426,34 @@ func TestOraclePublishPetition(t *testing.T) {
 		}
 
 		app.Clock.Advance(time.Second)
-		// Publish again with the exact same document: nothing changed, but
-		// today's code has no up-to-date check and mints a duplicate Version.
+		// Publish again with nothing changed since: the minted Version's
+		// Working and Published Copies are still identical.
+		rev = fixturePetitionRev(t, app, cookies)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr = postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken}, "body": {doc},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("up-to-date publish: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("up-to-date publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+		}
+		if loc := rr.Header().Get("Location"); loc != "/admin/petition" {
+			t.Errorf("Location = %q, want /admin/petition (nothing to publish is not an error)", loc)
 		}
 
 		secondVersionID := oraclePublishLatestVersionID(t, app)
-		if secondVersionID != firstVersionID+1 {
-			t.Fatalf("secondVersionID = %d, want %d (a duplicate Version was minted)", secondVersionID, firstVersionID+1)
+		if secondVersionID != firstVersionID {
+			t.Fatalf("secondVersionID = %d, want %d (no duplicate Version minted)", secondVersionID, firstVersionID)
 		}
-		oracleCDAssertRows(t, "P2", oracleCDDumpRows(t, app, "petition_version", secondVersionID), ""+
-			`CD entity=petition_version/3 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eP2 body\u003c/p\u003e","id":"p2000000-0000-4000-8000-000000000001","type":"rich_text"}],"schema":1,"title":"P2 Body"}`+"\n"+
-			`CD entity=petition_version/3 stage=working locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eP2 body\u003c/p\u003e","id":"p2000000-0000-4000-8000-000000000001","type":"rich_text"}],"schema":1,"title":"P2 Body"}`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:02Z actor=admin@example.com action=petition_published target_id=3 detail=""`+"\n")
+		var auditCount int
+		if err := app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'petition_published'`).Scan(&auditCount); err != nil {
+			t.Fatal(err)
+		}
+		if auditCount != 1 {
+			t.Errorf("petition_published audit entries = %d, want 1 (the up-to-date publish wrote nothing)", auditCount)
+		}
 	})
 
-	t.Run("P3_autosave_with_pages_rev_conflicts", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
+	t.Run("P3_autosave_with_pages_rev_succeeds", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
 		app := testhelper.NewApp(t)
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
@@ -458,59 +466,108 @@ func TestOraclePublishPetition(t *testing.T) {
 		}
 
 		app.Clock.Advance(time.Second)
+		rev := fixturePetitionRev(t, app, cookies)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken}, "body": {doc},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("publish: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
 
-		// The page just rendered carries data-rev="0" (#223's bug). An
-		// editor that trusts it autosaves at rev 0 next.
+		// Follow the redirect: the editor page now carries the new
+		// Version's rev (1), not a stale rev — #223's false conflict is
+		// gone.
 		app.Clock.Advance(time.Second)
+		pageRev := fixturePetitionRev(t, app, cookies)
+		if pageRev != 1 {
+			t.Fatalf("page rev after publish = %d, want 1", pageRev)
+		}
+
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		status, body = oracleCDAutosaveJSON(t, app, "/admin/petition/autosave", csrfToken, allCookies,
-			`{"schema":1,"title":"P3 Next","blocks":[{"id":"p3000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>P3 next</p>"}]}`, 0)
-		if status != http.StatusConflict {
-			t.Fatalf("autosave at rev 0: status = %d, want 409\nbody: %s", status, body)
-		}
-		wantBody := "{\"rev\":1,\"hash\":\"\",\"saved_by\":\"\",\"saved_at\":\"0001-01-01T00:00:00Z\"}\n"
-		if body != wantBody {
-			t.Errorf("conflict body = %q, want %q", body, wantBody)
+			`{"schema":1,"title":"P3 Next","blocks":[{"id":"p3000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>P3 next</p>"}]}`, pageRev)
+		if status != http.StatusOK {
+			t.Fatalf("autosave at the page's rev: status = %d, want 200\nbody: %s", status, body)
 		}
 	})
 
-	t.Run("P4_image_no_alt_publishes", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
+	t.Run("P4_image_no_alt_refused", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
 		app := testhelper.NewApp(t)
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
+		origVersionID := oraclePublishLatestVersionID(t, app)
 
-		doc := `{"schema":1,"title":"P4 Body","blocks":[{"id":"p4000000-0000-4000-8000-000000000001","type":"image","src":"https://example.org/x.jpg","alt":""}]}`
+		doc := `{"schema":1,"title":"P4 Body","blocks":[{"id":"p4000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>P4 has visible text</p>"},{"id":"p4000000-0000-4000-8000-000000000002","type":"image","src":"https://example.org/x.jpg","alt":""}]}`
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-		rr := postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken}, "body": {doc},
-		}, allCookies)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("publish: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		status, body := oracleCDAutosaveJSON(t, app, "/admin/petition/autosave", csrfToken, allCookies, doc, 1)
+		if status != http.StatusOK {
+			t.Fatalf("autosave: status = %d, want 200\nbody: %s", status, body)
 		}
-		// No alt-text check runs on the Petition Publish path at all today.
+
+		app.Clock.Advance(time.Second)
+		rev := fixturePetitionRev(t, app, cookies)
+		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+		rr := postForm(app, "/admin/petition/publish", url.Values{
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
+		}, allCookies)
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+		}
+		if loc := rr.Header().Get("Location"); loc != "/admin/petition?publish=image_alt" {
+			t.Errorf("Location = %q, want /admin/petition?publish=image_alt", loc)
+		}
+
+		newVersionID := oraclePublishLatestVersionID(t, app)
+		if newVersionID != origVersionID {
+			t.Fatalf("newVersionID = %d, want %d (a refusal mints nothing)", newVersionID, origVersionID)
+		}
+		var auditCount int
+		if err := app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'petition_published'`).Scan(&auditCount); err != nil {
+			t.Fatal(err)
+		}
+		if auditCount != 0 {
+			t.Errorf("petition_published audit entries = %d, want 0", auditCount)
+		}
 	})
 
-	t.Run("P5_no_visible_text_publishes", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
+	t.Run("P5_no_visible_text_refused", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
 		app := testhelper.NewApp(t)
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
+		origVersionID := oraclePublishLatestVersionID(t, app)
 
 		doc := `{"schema":1,"title":"P5 Body","blocks":[{"id":"p5000000-0000-4000-8000-000000000001","type":"rich_text","html":""}]}`
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-		rr := postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken}, "body": {doc},
-		}, allCookies)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("publish: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		status, body := oracleCDAutosaveJSON(t, app, "/admin/petition/autosave", csrfToken, allCookies, doc, 1)
+		if status != http.StatusOK {
+			t.Fatalf("autosave: status = %d, want 200\nbody: %s", status, body)
 		}
-		// No Visible Text check runs on the Petition Publish path at all today.
+
+		app.Clock.Advance(time.Second)
+		rev := fixturePetitionRev(t, app, cookies)
+		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+		rr := postForm(app, "/admin/petition/publish", url.Values{
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
+		}, allCookies)
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+		}
+		if loc := rr.Header().Get("Location"); loc != "/admin/petition?publish=no_visible_text" {
+			t.Errorf("Location = %q, want /admin/petition?publish=no_visible_text", loc)
+		}
+
+		newVersionID := oraclePublishLatestVersionID(t, app)
+		if newVersionID != origVersionID {
+			t.Fatalf("newVersionID = %d, want %d (a refusal mints nothing)", newVersionID, origVersionID)
+		}
+		var auditCount int
+		if err := app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'petition_published'`).Scan(&auditCount); err != nil {
+			t.Fatal(err)
+		}
+		if auditCount != 0 {
+			t.Errorf("petition_published audit entries = %d, want 0", auditCount)
+		}
 	})
 
 	t.Run("P6_save_landed_after_editor_loaded", func(t *testing.T) { // FLIPPED BY: T7 Petition Publish
@@ -525,35 +582,46 @@ func TestOraclePublishPetition(t *testing.T) {
 		if status != http.StatusOK {
 			t.Fatalf("first autosave: status = %d, want 200\nbody: %s", status, body)
 		}
+		var firstResp struct {
+			Rev int `json:"rev"`
+		}
+		if err := json.Unmarshal([]byte(body), &firstResp); err != nil {
+			t.Fatalf("decode first autosave response: %v", err)
+		}
+		// The editor loaded (or last saved at) firstResp.Rev; it holds this
+		// rev in its Publish form until the Admin clicks Publish.
 
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		status, body = oracleCDAutosaveJSON(t, app, "/admin/petition/autosave", csrfToken, allCookies,
-			`{"schema":1,"title":"P6 Second Client","blocks":[{"id":"p6000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>P6 second client body</p>"}]}`, 2)
+			`{"schema":1,"title":"P6 Second Client","blocks":[{"id":"p6000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>P6 second client body</p>"}]}`, firstResp.Rev)
 		if status != http.StatusOK {
 			t.Fatalf("second client autosave: status = %d, want 200\nbody: %s", status, body)
 		}
 
 		app.Clock.Advance(time.Second)
-		// The editor publishes, posting the first document it loaded.
+		// The editor publishes, posting the rev it loaded before the
+		// second client's save landed.
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken}, "body": {firstDoc},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(firstResp.Rev)},
 		}, allCookies)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("publish: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+		}
+		if loc := rr.Header().Get("Location"); loc != "/admin/petition?publish=conflict" {
+			t.Errorf("Location = %q, want /admin/petition?publish=conflict", loc)
 		}
 
 		newVersionID := oraclePublishLatestVersionID(t, app)
-		if newVersionID != origVersionID+1 {
-			t.Fatalf("newVersionID = %d, want %d", newVersionID, origVersionID+1)
+		if newVersionID != origVersionID {
+			t.Fatalf("newVersionID = %d, want %d (a conflict mints nothing)", newVersionID, origVersionID)
 		}
-		oracleCDAssertRows(t, "P6", oracleCDDumpRows(t, app, "petition_version", newVersionID), ""+
-			`CD entity=petition_version/2 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eP6 first document\u003c/p\u003e","id":"p6000000-0000-4000-8000-000000000001","type":"rich_text"}],"schema":1,"title":"P6 First"}`+"\n"+
-			`CD entity=petition_version/2 stage=working locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eP6 first document\u003c/p\u003e","id":"p6000000-0000-4000-8000-000000000001","type":"rich_text"}],"schema":1,"title":"P6 First"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:02Z actor=admin@example.com action=petition_published target_id=2 detail=""`+"\n")
-		// The first document is published; the second client's save is
-		// silently overwritten and never published.
+		oracleCDAssertRows(t, "P6", oracleCDDumpRows(t, app, "petition_version", origVersionID), ""+
+			`CD entity=petition_version/1 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eWe the undersigned call upon our leaders to act.\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1}`+"\n"+
+			`CD entity=petition_version/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:01Z last_saved_hash="00e698894a969a713f01901eb9b542364fbefc12b133ee106d48143ad46a3025" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eP6 second client body\u003c/p\u003e","id":"p6000000-0000-4000-8000-000000000002","type":"rich_text"}],"schema":1,"title":"P6 Second Client"}`+"\n")
+		// Nothing is minted; the second client's save stays in the Working
+		// Copy — it is never published.
 	})
 }
 

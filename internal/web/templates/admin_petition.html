@@ -43,9 +43,8 @@
 
   <section class="bg-white border border-black shadow-card p-5 max-w-[680px] mb-5">
     <h2 class="section-heading">{{$.T "admin.petition.body_heading"}}</h2>
-    {{if .Saved}}
-    <p class="text-[#166534] text-sm mb-3 save-confirmation">{{$.T "admin.petition.body_saved"}}</p>
-    {{end}}
+
+    {{template "publish_banner" .PublishBanner}}
 
     {{if .UnpublishedChanges}}
     <p class="mb-3"><span class="badge badge-dirty">{{$.T "admin.articles.unpublished_changes"}}</span></p>
@@ -53,6 +52,7 @@
 
     <form method="POST" action="/admin/petition/publish">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="rev" value="{{.Rev}}">
       <input type="text" id="title" name="title" class="hidden" value="">
 
       <noscript>
@@ -63,10 +63,8 @@
 
       <div id="flow-editor" class="mb-5" data-document="{{.DocumentJSON}}"></div>
 
-      <textarea id="body" name="body" class="hidden">{{.CurrentBody}}</textarea>
-
       <div class="flex gap-2 items-center flex-wrap">
-        <button type="submit" class="btn-primary">
+        <button type="submit" class="btn-primary"{{if not .UnpublishedChanges}} disabled{{end}} data-label-dirty="{{$.T "admin.article_edit.publish_changes"}}">
           {{if .UnpublishedChanges}}{{$.T "admin.article_edit.publish_changes"}}{{else}}{{$.T "admin.article_edit.up_to_date"}}{{end}}
         </button>
       </div>

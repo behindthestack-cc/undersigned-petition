@@ -366,15 +366,17 @@ func TestOracleContentDocumentRows(t *testing.T) {
 			`CD entity=petition_version/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="527501f0d680f06753c6257ef64e9868a1c19d3bb7a6e549b193ae32d685eb8a" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n")
 
 		app.Clock.Advance(time.Second)
-		// 2. Publish with the editor's body — the pre-save upsert (bumping
-		// the old Version's Working Copy once more, non-optimistically) plus
-		// Version minting.
+		// 2. Publish: spec #230's Petition Publish ticket (T7) removed the
+		// pre-save — Publish reads the Working Copy at the rev the editor
+		// posts and mints the Version from those bytes, with no save of
+		// its own.
+		rev := fixturePetitionRev(t, app, cookies)
 		csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
 		rr2 := postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken2}, "body": {autosaveDoc},
+			"csrf_token": {csrfToken2}, "rev": {strconv.Itoa(rev)},
 		}, allCookies2)
-		if rr2.Code != http.StatusOK {
-			t.Fatalf("petition publish: status = %d, want 200\nbody: %s", rr2.Code, rr2.Body.String())
+		if rr2.Code != http.StatusSeeOther {
+			t.Fatalf("petition publish: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 		}
 
 		var newVersionID int64
@@ -387,16 +389,18 @@ func TestOracleContentDocumentRows(t *testing.T) {
 
 		oracleCDAssertRows(t, "petition_2_publish_old_version", oracleCDDumpRows(t, app, "petition_version", origVersionID), ""+
 			`CD entity=petition_version/1 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eWe the undersigned call upon our leaders to act.\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1}`+"\n"+
-			`CD entity=petition_version/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:01Z last_saved_hash="436a1fc49986f708017bccb92f33a7c9b339d8a1308bcaef303c286230c6c659" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n")
-		// The old Version's Published Copy is untouched (still the seeded
-		// InitialPetitionBody at rev 1); its Working Copy is bumped once
-		// more by publish's pre-save upsert before minting reads it.
+			`CD entity=petition_version/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="527501f0d680f06753c6257ef64e9868a1c19d3bb7a6e549b193ae32d685eb8a" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n")
+		// Publish no longer pre-saves: the old Version's Working Copy
+		// stays exactly where the autosave left it — unchanged from
+		// petition_1_autosave's dump above.
 
-		oracleCDAssertRows(t, "petition_2_publish_new_version", oracleCDDumpRows(t, app, "petition_version", newVersionID), ""+ // PRESERVED: see #221
+		oracleCDAssertRows(t, "petition_2_publish_new_version", oracleCDDumpRows(t, app, "petition_version", newVersionID), ""+
 			`CD entity=petition_version/2 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n"+
-			`CD entity=petition_version/2 stage=working locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n"+
+			`CD entity=petition_version/2 stage=working locale=en rev=1 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:01Z last_saved_hash="436a1fc49986f708017bccb92f33a7c9b339d8a1308bcaef303c286230c6c659" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=petition_published target_id=2 detail=""`+"\n")
-		// Both the new Version's Working and Published Copy are inserted at
-		// rev 1 with NULL last_saved_* stamps — PRESERVED: see #221.
+		// Both the new Version's Working and Published Copy are inserted
+		// at rev 1; the minted Working Copy is stamped with the actor,
+		// the time and the digest of the stored bytes (#221); the minted
+		// Published Copy stays unstamped.
 	})
 }

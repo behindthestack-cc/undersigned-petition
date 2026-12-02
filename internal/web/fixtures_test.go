@@ -261,8 +261,8 @@ func TestFixtures_publishPetition(t *testing.T) {
 	newRev := fixtureEditPetitionForTest(t, app, cookies, "Fixture petition body")
 
 	rr := fixturePublishPetition(t, app, cookies)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("publish: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 	if newRev == 0 {
 		t.Fatal("expected a non-zero rev from the autosave before publish")

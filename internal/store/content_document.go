@@ -86,9 +86,9 @@ type ResolvedDocument struct {
 var errNoWorkingCopy = errors.New("content document: no working copy")
 
 // ErrPublishConflict reports that a Publish operation's in-transaction rev
-// re-check (see checkRev) found the Working Copy's rev no longer matches
-// the rev the operation validated against: something saved over it since.
-// Shared across entities (ADR-0043): the service layer maps it to its own
+// re-check found the Working Copy's rev no longer matches the rev the
+// operation validated against: something saved over it since. Shared
+// across entities (ADR-0043): the service layer maps it to its own
 // conflict error.
 var ErrPublishConflict = errors.New("content document: working copy changed since it was last read")
 

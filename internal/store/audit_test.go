@@ -227,7 +227,7 @@ func TestPublishPetitionBody_targetID(t *testing.T) {
 	// this test's subject is PublishPetitionBody's audit target_id, not the
 	// save path. See #230/#232.
 	h := "test-hash"
-	_, conflict, err := s.EditPetitionBodyOptimistic(blocks.PetitionBodyToDocument("new body text"), 1, h, "admin@example.com", testNow)
+	newRev, conflict, err := s.EditPetitionBodyOptimistic(blocks.PetitionBodyToDocument("new body text"), 1, h, "admin@example.com", testNow)
 	if err != nil {
 		t.Fatalf("EditPetitionBodyOptimistic: %v", err)
 	}
@@ -236,7 +236,7 @@ func TestPublishPetitionBody_targetID(t *testing.T) {
 	}
 
 	// Now publish (mints a version)
-	versionID, err := s.PublishPetitionBody("admin@example.com", testNow)
+	versionID, err := s.PublishPetitionBody(newRev, "admin@example.com", testNow)
 	if err != nil {
 		t.Fatalf("PublishPetitionBody: %v", err)
 	}

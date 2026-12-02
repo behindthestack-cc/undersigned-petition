@@ -84,11 +84,18 @@ func (s *PetitionStore) EditPetitionBodyOptimistic(doc *blocks.Document, rev int
 	return newRev, conflict, nil
 }
 
-// PublishPetitionBody mints a new PetitionVersion from the current Working Copy,
-// seeds both stages of the new version identically, and writes an audit entry.
-// The Working Copy read happens inside the audited transaction (unlike today's
-// read-before-transaction, no oracle can observe the difference).
-func (s *PetitionStore) PublishPetitionBody(actor string, now time.Time) (versionID int64, err error) {
+// PublishPetitionBody runs the Petition Publish operation's store half. It
+// re-checks rev against the latest Version's Working Copy inside the
+// audited transaction — a mismatch is ErrPublishConflict — then applies the
+// Petition's own Unpublished changes rule (the stored Working and Published
+// bytes differ). With no changes, nothing is written: no Version, no audit
+// entry (the unexported errNoOp sentinel rolls the transaction back, mapped
+// to (0, nil) below). Otherwise it mints a new Version from the bytes read
+// inside the transaction, seeding both stages identically, stamps the
+// minted Working Copy with actor, now and the digest of those bytes — the
+// same digest function autosave uses (#221) — and leaves the minted
+// Published Copy unstamped. One petition_published entry is written.
+func (s *PetitionStore) PublishPetitionBody(rev int, actor string, now time.Time) (versionID int64, err error) {
 	var petitionID int64
 	if err := s.db.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID); err != nil {
 		return 0, fmt.Errorf("get petition id: %w", err)
@@ -99,13 +106,27 @@ func (s *PetitionStore) PublishPetitionBody(actor string, now time.Time) (versio
 		return 0, err
 	}
 
+	var mintedID int64
 	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		sd, err := load(tx, entityRef{kind: entityKindPetitionVersion, id: latestID}, stageWorking, editorLocale)
+		ref := entityRef{kind: entityKindPetitionVersion, id: latestID}
+
+		working, err := load(tx, ref, stageWorking, editorLocale)
 		if err != nil {
 			return AuditEntry{}, fmt.Errorf("read working copy: %w", err)
 		}
-		if sd == nil {
+		if working == nil {
 			return AuditEntry{}, fmt.Errorf("read working copy: no working copy for petition version %d", latestID)
+		}
+		if working.Rev != rev {
+			return AuditEntry{}, ErrPublishConflict
+		}
+
+		published, err := load(tx, ref, stagePublished, editorLocale)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("read published copy: %w", err)
+		}
+		if published != nil && published.Raw == working.Raw {
+			return AuditEntry{}, errNoOp
 		}
 
 		res, err := tx.Exec(
@@ -121,26 +142,49 @@ func (s *PetitionStore) PublishPetitionBody(actor string, now time.Time) (versio
 		}
 
 		newRef := entityRef{kind: entityKindPetitionVersion, id: newVersionID}
-		// PRESERVED: see #221 — no stamp, at rev 1, from the loaded raw bytes.
-		if err := insert(tx, newRef, stageWorking, editorLocale, sd.Raw, nil, now); err != nil {
+		stamp := &saveStamp{Hash: blocks.DocumentDigest([]byte(working.Raw)), SavedBy: actor, SavedAt: now}
+		if err := insert(tx, newRef, stageWorking, editorLocale, working.Raw, stamp, now); err != nil {
 			return AuditEntry{}, fmt.Errorf("insert content_document working: %w", err)
 		}
-		if err := insert(tx, newRef, stagePublished, editorLocale, sd.Raw, nil, now); err != nil {
+		if err := insert(tx, newRef, stagePublished, editorLocale, working.Raw, nil, now); err != nil {
 			return AuditEntry{}, fmt.Errorf("insert content_document published: %w", err)
 		}
 
+		mintedID = newVersionID
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "petition_published", TargetID: &newVersionID}, nil
 	})
+	if errors.Is(err, errNoOp) {
+		return 0, nil
+	}
 	if err != nil {
 		return 0, err
 	}
+	return mintedID, nil
+}
 
-	// Return the new version ID
-	versionID, err = s.latestVersionID()
+// PetitionWorkingCopy holds the latest Petition Version's Working Copy raw
+// bytes and rev, read in one query.
+type PetitionWorkingCopy struct {
+	Raw string
+	Rev int
+}
+
+// GetPetitionWorkingCopy reads the latest Version's Working Copy bytes and
+// rev in one read, through the Content Document module. Returns nil if no
+// Working Copy exists.
+func (s *PetitionStore) GetPetitionWorkingCopy() (*PetitionWorkingCopy, error) {
+	versionID, err := s.latestVersionID()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return versionID, nil
+	sd, err := load(s.db, entityRef{kind: entityKindPetitionVersion, id: versionID}, stageWorking, editorLocale)
+	if err != nil {
+		return nil, err
+	}
+	if sd == nil {
+		return nil, nil
+	}
+	return &PetitionWorkingCopy{Raw: sd.Raw, Rev: sd.Rev}, nil
 }
 
 // GetPetitionContentDocumentRev returns the current revision info for the latest
