@@ -42,10 +42,8 @@ func TestSeam_adminPost_authAndCSRF(t *testing.T) {
 		{name: "petition_publish", path: "/admin/petition/publish", extraForm: url.Values{"body": {"{}"}}},
 		{name: "petition_goal", path: "/admin/petition/goal", extraForm: url.Values{"goal": {"100"}}},
 		{name: "petition_open", path: "/admin/petition/open", extraForm: url.Values{"action": {"close"}}},
-		{name: "article_save", path: fmt.Sprintf("/admin/articles/%d", articleID), extraForm: url.Values{"title": {"Seam"}, "body": {"body"}}},
 		{name: "article_publish", path: fmt.Sprintf("/admin/articles/%d/publish", articleID)},
 		{name: "article_discard", path: fmt.Sprintf("/admin/articles/%d/discard", articleID)},
-		{name: "article_create", path: "/admin/articles", extraForm: url.Values{"title": {"test"}, "body": {"body"}}},
 		{name: "article_image", path: "/admin/articles/1/image"},
 		{name: "settings_reorder", path: "/admin/settings", extraForm: url.Values{"locale": {"de"}, "direction": {"up"}}},
 	}
@@ -364,48 +362,5 @@ func TestSeam_uploadedFileServed(t *testing.T) {
 	}
 	if !bytes.Equal(got, imgContent) {
 		t.Errorf("uploaded file bytes mismatch: got %q, want %q", got, imgContent)
-	}
-}
-
-// TestSeam_adminArticleSave_multipart asserts that a multipart/form-data Save
-// (as sent by the edit form) succeeds: returns 200 with "Saved." and persists
-// the edit. This is a regression test for #99, where the adminPost decorator
-// only called ParseForm, missing the multipart csrf_token.
-func TestSeam_adminArticleSave_multipart(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	articleID := seedDraftArticle(t, app, cookies)
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-
-	body, contentType, _ := multipartFileUpload("", "", nil, url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Multipart Save"},
-		"body":       {"<p>Saved via multipart</p>"},
-	})
-
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", fmt.Sprintf("/admin/articles/%d", articleID), body)
-	req.Header.Set("Content-Type", contentType)
-	for _, c := range allCookies {
-		req.AddCookie(c)
-	}
-	app.Handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("multipart save: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
-	}
-	if !strings.Contains(rr.Body.String(), "Saved.") {
-		t.Errorf("multipart save response missing 'Saved.'\ngot: %s", rr.Body.String())
-	}
-
-	var storedTitle = getArticleDocTitle(app.DB, articleID, "working")
-	var storedBody = getArticleBodyHTML(app.DB, articleID, "working")
-	if storedTitle != "Multipart Save" {
-		t.Errorf("stored title = %q, want 'Multipart Save'", storedTitle)
-	}
-	if storedBody != "<p>Saved via multipart</p>" {
-		t.Errorf("stored body = %q, want '<p>Saved via multipart</p>'", storedBody)
 	}
 }

@@ -74,27 +74,19 @@ func TestOracleHeroImage(t *testing.T) {
 
 	newArticleWithThreeBlocks := func(t *testing.T, title string) (id int64, blockIDs map[string]bool) {
 		t.Helper()
-		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-		postForm(app, "/admin/articles", url.Values{
-			"csrf_token": {csrfToken},
-			"title":      {title},
-			"body":       {"<p>seed</p>"},
-		}, allCookies)
-		if err := app.DB.QueryRow(`SELECT id FROM articles WHERE title = ?`, title).Scan(&id); err != nil {
-			t.Fatalf("seed article: %v", err)
-		}
-
 		docJSON, ids := heroWorkingCopyDoc(title)
-		csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-		rr := postForm(app, fmt.Sprintf("/admin/articles/%d", id), url.Values{
-			"csrf_token": {csrfToken2},
-			"title":      {title},
-			"body":       {docJSON},
-		}, allCookies2)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("seed three-block working copy: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+		status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/autosave", csrfToken, allCookies, docJSON, 0)
+		if status != http.StatusOK {
+			t.Fatalf("seed three-block working copy: status = %d, want 200\nbody: %s", status, body)
 		}
-		return id, ids
+		var resp struct {
+			ID int64 `json:"id"`
+		}
+		if err := json.Unmarshal([]byte(body), &resp); err != nil {
+			t.Fatalf("decode autosave create response: %v", err)
+		}
+		return resp.ID, ids
 	}
 
 	currentBodyField := func(t *testing.T, id int64) string {

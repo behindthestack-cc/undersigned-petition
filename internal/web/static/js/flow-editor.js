@@ -49,14 +49,14 @@
   function handleCreated(id) {
     articleId = id;
     initEl.setAttribute('data-article-id', articleId);
-    window.history.replaceState({}, '', '/admin/articles/' + articleId + '/edit');
-    var forms = document.querySelectorAll('form');
-    for (var i = 0; i < forms.length; i++) {
-      var action = forms[i].getAttribute('action') || '';
-      if (action === '/admin/articles') {
-        forms[i].setAttribute('action', '/admin/articles/' + articleId);
-      }
-    }
+  }
+
+  function markedForms() {
+    var result = [];
+    document.querySelectorAll('form[data-action-suffix]').forEach(function(form) {
+      result.push({ suffix: form.getAttribute('data-action-suffix'), form: form });
+    });
+    return result;
   }
 
   var session = EditorSession.create({
@@ -75,6 +75,10 @@
     },
     getCSRFToken: getCSRFToken,
     autosaveUrlForId: function(id) { return '/admin/articles/' + id + '/autosave'; },
+    history: window.history,
+    editUrlForId: function(id) { return '/admin/articles/' + id + '/edit'; },
+    actionUrlForId: function(id, suffix) { return '/admin/articles/' + id + '/' + suffix; },
+    markedForms: markedForms(),
     onStatus: setStatus,
     onComeAlive: handleComeAlive,
     onCreated: handleCreated

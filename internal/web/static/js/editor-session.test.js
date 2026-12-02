@@ -296,6 +296,46 @@ test('create response switches the autosave endpoint to the created Article\'s, 
   assert.equal(urls[2], '/admin/articles/42/autosave');
 });
 
+test('create response adopts the id: address bar switches, marked forms get their actions, and their buttons are enabled', async function() {
+  var historyCalls = [];
+  var publishBtn = { disabled: true };
+  var publishForm = { action: '', querySelector: function() { return publishBtn; } };
+  var imageBtn = { disabled: true };
+  var imageForm = { action: '', querySelector: function() { return imageBtn; } };
+
+  var session = EditorSession.create({
+    rev: 0,
+    hash: '',
+    autosaveUrl: '/admin/articles/autosave',
+    autosaveUrlForId: function(id) { return '/admin/articles/' + id + '/autosave'; },
+    history: { replaceState: function(state, title, url) { historyCalls.push(url); } },
+    editUrlForId: function(id) { return '/admin/articles/' + id + '/edit'; },
+    actionUrlForId: function(id, suffix) { return '/admin/articles/' + id + '/' + suffix; },
+    markedForms: [
+      { suffix: 'publish', form: publishForm },
+      { suffix: 'image', form: imageForm }
+    ],
+    fetch: function() {
+      return Promise.resolve({ ok: true, status: 200, json: function() {
+        return Promise.resolve({ id: 7, rev: 1, hash: 'h1' });
+      } });
+    },
+    sha256: function() { return Promise.resolve(''); },
+    getDocument: function() { return { doc: {}, raw: '{}' }; },
+    getCSRFToken: function() { return ''; }
+  });
+
+  session.noteChange();
+  var result = await session.settle('/admin/articles/publish');
+
+  assert.equal(result.allowed, true);
+  assert.deepEqual(historyCalls, ['/admin/articles/7/edit']);
+  assert.equal(publishForm.action, '/admin/articles/7/publish');
+  assert.equal(publishBtn.disabled, false);
+  assert.equal(imageForm.action, '/admin/articles/7/image');
+  assert.equal(imageBtn.disabled, false);
+});
+
 test('classifyAction: an action ending in /discard is abandon, everything else is flush', function() {
   assert.equal(EditorSession.classifyAction('/admin/articles/9/discard'), 'abandon');
   assert.equal(EditorSession.classifyAction('/admin/petition/discard'), 'abandon');

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"html/template"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -36,7 +35,6 @@ type adminArticleEditData struct {
 	BypassActive       bool
 	ActiveAdminNav     string
 	Article            *store.Article
-	Saved              bool
 	UnpublishedChanges bool
 	ReadOnly           bool
 	DefaultLocale      string
@@ -95,10 +93,8 @@ func (h *Handler) registerArticleRoutes() {
 	// Admin routes
 	h.mux.HandleFunc("GET /admin/articles", h.adminArticleList)
 	h.mux.HandleFunc("GET /admin/articles/new", h.adminArticleNew)
-	h.mux.HandleFunc("POST /admin/articles", uploads.LimitBody(h.adminPost(h.adminArticleCreate)))
 	h.mux.HandleFunc("POST /admin/articles/autosave", h.adminJSON(h.adminArticleAutosaveCreate))
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
-	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
 	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
 	h.mux.HandleFunc("POST /admin/articles/{id}/discard", h.adminPost(h.adminArticleDiscard))
 	h.mux.HandleFunc("POST /admin/articles/{id}/image", uploads.LimitBody(h.adminPost(h.adminArticleImage)))
@@ -148,30 +144,6 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 		ActiveAdminNav: "articles",
 		DefaultLocale:  i18n.DefaultLocale().Code,
 	})
-}
-
-func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adminEmail string) {
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
-	}
-
-	doc := formBodyToDocument(title, body)
-	id, err := h.articles.Create(doc, adminEmail)
-	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	if _, _, err := r.FormFile("image"); err == nil {
-		if saveErr := h.saveArticleImage(r, id); saveErr != nil {
-			log.Printf("article %d image save failed (best-effort): %v", id, saveErr)
-		}
-	}
-
-	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
 func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
@@ -230,42 +202,6 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		LastHash:           lastHash,
 		DocumentJSON:       a.DocumentJSON,
 		PublishBanner:      publishBanner(loc, r.URL.Query().Get("publish")),
-	})
-}
-
-func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, adminEmail string) {
-	loc := h.adminLoc(r)
-	id, ok2 := parseArticleID(w, r)
-	if !ok2 {
-		return
-	}
-
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
-	}
-
-	doc := formBodyToDocument(title, body)
-	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	a, _ := h.articles.GetByID(id)
-	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
-		Loc:                loc,
-		AdminEmail:         adminEmail,
-		CSRFToken:          csrfToken,
-		BypassActive:       h.bypassActive(),
-		Article:            a,
-		Saved:              true,
-		UnpublishedChanges: a.HasUnpublishedChanges(),
-		ActiveAdminNav:     "articles",
-		DefaultLocale:      i18n.DefaultLocale().Code,
-		DocumentJSON:       a.DocumentJSON,
 	})
 }
 

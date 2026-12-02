@@ -933,13 +933,14 @@ func TestOraclePublishHero(t *testing.T) {
 	})
 }
 
-// TestOraclePublishForm pins today's behaviour of the form create and form
-// save routes (POST /admin/articles and POST /admin/articles/{id}), before
-// spec #230's new-Article page ticket (T8) deletes them along with the
-// "Save draft" button. Every expected value below is a literal observed by
-// running the current code. Rows F1-F2 are issue #231's.
+// TestOraclePublishForm pins the status the router now answers for the
+// form create and form save routes (POST /admin/articles and
+// POST /admin/articles/{id}), spec #230's new-Article page ticket (T8),
+// which deletes them along with the "Save draft" button. Every expected
+// value below is a literal observed by running the current code. Rows
+// F1-F2 are issue #231's.
 func TestOraclePublishForm(t *testing.T) {
-	t.Run("F1_form_create", func(t *testing.T) { // FLIPPED BY: T8 new-Article page
+	t.Run("F1_form_create", func(t *testing.T) { // FLIPPED: T8 -- route deleted
 		app := testhelper.NewApp(t)
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
@@ -948,48 +949,39 @@ func TestOraclePublishForm(t *testing.T) {
 		rr := postForm(app, "/admin/articles", url.Values{
 			"csrf_token": {csrfToken}, "title": {"F1 Form Created"}, "body": {"<p>Form created</p>"},
 		}, allCookies)
-		if rr.Code != http.StatusSeeOther {
-			t.Fatalf("status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("status = %d, want 405\nbody: %s", rr.Code, rr.Body.String())
 		}
 
-		var id int64
-		if err := app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'F1 Form Created'`).Scan(&id); err != nil || id == 0 {
-			t.Fatalf("article not created: %v", err)
+		var count int
+		if err := app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'F1 Form Created'`).Scan(&count); err != nil {
+			t.Fatal(err)
 		}
-		wantLocation := "/admin/articles/" + itoa(id) + "/edit"
-		if got := rr.Header().Get("Location"); got != wantLocation {
-			t.Errorf("Location = %q, want %q", got, wantLocation)
+		if count != 0 {
+			t.Errorf("article count = %d, want 0 (the route no longer exists)", count)
 		}
-
-		oracleCDAssertRows(t, "F1", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=draft slug="" published_at=NULL published_image_path="" last_published_at=NULL`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eForm created\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"F1 Form Created"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n")
 	})
 
-	t.Run("F2_form_save", func(t *testing.T) { // FLIPPED BY: T8 new-Article page
+	t.Run("F2_form_save", func(t *testing.T) { // FLIPPED: T8 -- route deleted
 		app := testhelper.NewApp(t)
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
 
 		id := oraclePublishCreateDraft(t, app, cookies,
 			`{"schema":1,"title":"F2 Seed","blocks":[{"id":"f2000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
+		before := oraclePublishDumpArticle(t, app, id)
 
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id), url.Values{
 			"csrf_token": {csrfToken}, "title": {"F2 Form Saved"}, "body": {"<p>Form saved</p>"},
 		}, allCookies)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("status = %d, want 405\nbody: %s", rr.Code, rr.Body.String())
 		}
 
-		oracleCDAssertRows(t, "F2", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=draft slug="" published_at=NULL published_image_path="" last_published_at=NULL`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="6957b8d25adf046bd9e57a9fd5a3a16482f826ba19dd146925e01b84a6341526" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eForm saved\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"F2 Form Saved"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n")
-		// The rev is bumped (EditArticle's upsertWorking, nil stamp); the
-		// stamps from the original autosave-create are untouched;
-		// article_saved is written.
+		if got := oraclePublishDumpArticle(t, app, id); got != before {
+			t.Errorf("working copy changed after a request to the deleted route\n--- got ---\n%s--- want (unchanged) ---\n%s", got, before)
+		}
 	})
 }

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -96,24 +95,17 @@ func TestArticles_requiresAuth(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T8 new-Article page -- the form create route is gone (ADR-0038:
+// "Save draft" is gone); a draft is now created by the first autosave.
 func TestArticles_createDraft(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"My First Article"},
-		"body":       {"<p>Hello world</p>"},
-	}
-	rr := postForm(app, "/admin/articles", form, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("POST /admin/articles: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
-	}
+	id := fixtureCreateArticle(t, app, cookies, "My First Article", "<p>Hello world</p>")
 
 	var count int
-	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'My First Article' AND status = 'draft'`).Scan(&count) //nolint:errcheck
+	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE id = ? AND title = 'My First Article' AND status = 'draft'`, id).Scan(&count) //nolint:errcheck
 	if count != 1 {
 		t.Errorf("articles draft count = %d, want 1", count)
 	}
@@ -323,33 +315,26 @@ func TestArticles_sanitizationStripsScript(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T8 new-Article page -- creating a draft now goes through
+// autosave, which ADR-0038 deliberately leaves unaudited; only Publish
+// writes an Audit Log entry.
 func TestArticles_auditLog(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Audit Article"},
-		"body":       {"<p>Audited</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Audit Article", "<p>Audited</p>")
 
 	var saveCount int
 	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_saved'`).Scan(&saveCount) //nolint:errcheck
-	if saveCount != 1 {
-		t.Errorf("audit_log article_saved count = %d, want 1", saveCount)
+	if saveCount != 0 {
+		t.Errorf("audit_log article_saved count = %d, want 0 (autosave create is not audited)", saveCount)
 	}
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Audit Article'`).Scan(&id) //nolint:errcheck
-
-	rev := fixtureArticleRev(t, app, cookies, id)
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"rev":        {strconv.Itoa(rev)},
-	}, allCookies)
+	rr := fixturePublishArticle(t, app, cookies, id)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
 
 	var publishCount int
 	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
@@ -358,6 +343,11 @@ func TestArticles_auditLog(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T8 new-Article page -- replaces the old image-on-create field
+// assertions: "Save draft" and the image-on-create field are gone (ADR-0038),
+// and the new-Article page instead renders the Publish and hero image forms
+// disabled and with no action, adopted by the editor once the first autosave
+// creates the Article (see editor-session.test.js's id-adoption test).
 func TestArticles_fileInputNewPage(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
@@ -370,26 +360,26 @@ func TestArticles_fileInputNewPage(t *testing.T) {
 
 	body := rr.Body.String()
 
-	if !strings.Contains(body, `x-data="{ fileName: 'No image selected' }"`) {
-		t.Error("new article form missing x-data with 'No image selected' default")
+	if strings.Contains(body, "Save draft") {
+		t.Error("new-Article page should not have a 'Save draft' button")
 	}
-	if !strings.Contains(body, `class="sr-only"`) {
-		t.Error("file input missing sr-only class")
+	if strings.Contains(body, `id="image"`) || strings.Contains(body, "No image selected") {
+		t.Error("new-Article page should not have the image-on-create field")
 	}
-	if !strings.Contains(body, `type="file"`) {
-		t.Error("file input missing")
+	if !strings.Contains(body, `<form method="POST" data-action-suffix="publish">`) {
+		t.Error("new-Article page's Publish form should have no action\ngot: " + body)
 	}
-	if !strings.Contains(body, `x-on:change="fileName = $event.target.files[0] ? $event.target.files[0].name : 'No image selected'"`) {
-		t.Error("file input missing x-on:change handler")
+	if !strings.Contains(body, `<button type="submit" class="btn-primary" disabled data-label-dirty="Publish changes">`) {
+		t.Error("new-Article page's Publish button should be disabled\ngot: " + body)
 	}
-	if !strings.Contains(body, `x-text="fileName"`) {
-		t.Error("missing x-text readout for file name")
+	if !strings.Contains(body, `<form method="POST" enctype="multipart/form-data" data-action-suffix="image">`) {
+		t.Error("new-Article page's hero image form should have no action\ngot: " + body)
 	}
-	if !strings.Contains(body, `for="image"`) {
-		t.Error("missing label for='image'")
+	if !strings.Contains(body, `<button type="submit" class="btn" disabled>`) {
+		t.Error("new-Article page's hero image button should be disabled\ngot: " + body)
 	}
-	if !strings.Contains(body, "Choose image") {
-		t.Error("missing 'Choose image' button label")
+	if strings.Contains(body, "Discard") {
+		t.Error("new-Article page should never show Discard (a Draft always publishes)")
 	}
 }
 
@@ -424,6 +414,10 @@ func TestArticles_fileInputEditPage(t *testing.T) {
 	if !strings.Contains(body, `<img src="/uploads/1.jpg"`) {
 		t.Error("edit page missing existing image thumbnail")
 	}
+	// FLIPPED BY: T8 new-Article page -- "Save draft" is gone (ADR-0038).
+	if strings.Contains(body, "Save draft") {
+		t.Error("edit page should not have a 'Save draft' button")
+	}
 }
 
 func TestArticles_adminListPage(t *testing.T) {
@@ -439,69 +433,6 @@ func TestArticles_adminListPage(t *testing.T) {
 	}
 	if !strings.Contains(rr.Body.String(), "Listed Article") {
 		t.Errorf("admin articles page missing 'Listed Article'\ngot: %s", rr.Body.String())
-	}
-}
-
-func TestArticles_createEmptyBodyRejected(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	tests := []struct {
-		name string
-		body string
-	}{
-		{"empty_string", ""},
-		{"whitespace_only", "   "},
-		{"br_tag", "<br>"},
-		{"nbsp_entity", "&nbsp;"},
-		{"empty_div", "<div></div>"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-			rr := postForm(app, "/admin/articles", url.Values{
-				"csrf_token": {csrfToken},
-				"title":      {"Empty Body Test"},
-				"body":       {tt.body},
-			}, allCookies)
-			if rr.Code != http.StatusUnprocessableEntity {
-				t.Errorf("POST /admin/articles with body=%q: status = %d, want 422\nbody: %s", tt.body, rr.Code, rr.Body.String())
-			}
-		})
-	}
-
-	var count int
-	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'Empty Body Test'`).Scan(&count) //nolint:errcheck
-	if count != 0 {
-		t.Errorf("empty-body create wrote %d rows, want 0", count)
-	}
-}
-
-func TestArticles_saveEmptyBodyRejected(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	id := fixtureCreateArticle(t, app, cookies, "Save Empty Test", "<p>Original content</p>")
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Save Empty Test"},
-		"body":       {"   "},
-	}, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("POST /admin/articles/%d with whitespace body: status = %d, want 422\nbody: %s", id, rr.Code, rr.Body.String())
-	}
-
-	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody == "" {
-		t.Fatal("working content_document not found or empty body")
-	}
-	if storedBody != "<p>Original content</p>" {
-		t.Errorf("body changed after rejected save: got %q, want %q", storedBody, "<p>Original content</p>")
 	}
 }
 
@@ -585,28 +516,6 @@ func TestArticles_publishMissingOrUnparsableRevConflicts(t *testing.T) {
 	}
 }
 
-func TestArticles_scriptOnlyBodyIsEmpty(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Script Only Test"},
-		"body":       {"<script>alert(1)</script>"},
-	}, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("script-only body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
-	}
-
-	var count int
-	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'Script Only Test'`).Scan(&count) //nolint:errcheck
-	if count != 0 {
-		t.Errorf("script-only body create wrote %d rows, want 0", count)
-	}
-}
-
 // FLIPPED BY: T5 Article Publish -- Publish now reads and publishes the
 // stored Working Copy; a title/body posted alongside the rev (as the
 // pre-flip form did) is ignored (ADR-0043).
@@ -686,128 +595,6 @@ func TestArticles_imageUploadLeavesWorkingCopyUntouched(t *testing.T) {
 	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_saved' AND target_id = ?`, id).Scan(&saveCount) //nolint:errcheck
 	if saveCount != 0 {
 		t.Errorf("audit_log article_saved count = %d, want 0 (hero upload is not audited)", saveCount)
-	}
-}
-
-func TestArticles_createWithImage(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	imgContent := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46}
-
-	body, contentType, _ := multipartFileUpload("image", "photo.jpg", imgContent, url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Article With Image"},
-		"body":       {"<p>This has a featured image</p>"},
-	})
-
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", "/admin/articles", body)
-	req.Header.Set("Content-Type", contentType)
-	for _, c := range allCookies {
-		req.AddCookie(c)
-	}
-	app.Handler.ServeHTTP(rr, req)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("POST /admin/articles (multipart with image): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
-	}
-
-	var id int64
-	var imagePath string
-	app.DB.QueryRow(`SELECT id, COALESCE(image_path,'') FROM articles WHERE title = 'Article With Image'`).Scan(&id, &imagePath) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	// Verify body via content_documents
-	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>This has a featured image</p>" {
-		t.Errorf("stored body = %q, want %q", storedBody, "<p>This has a featured image</p>")
-	}
-
-	// Content-addressed path
-	wantPath := "/uploads/" + sha256Hex(imgContent) + ".jpg"
-	if imagePath != wantPath {
-		t.Errorf("image_path = %q, want %q", imagePath, wantPath)
-	}
-
-	// Verify the uploaded file is served
-	uploadReq := httptest.NewRequest("GET", imagePath, nil)
-	uploadRR := httptest.NewRecorder()
-	app.Handler.ServeHTTP(uploadRR, uploadReq)
-	if uploadRR.Code != http.StatusOK {
-		t.Fatalf("GET %s: status = %d, want 200", imagePath, uploadRR.Code)
-	}
-	got, _ := io.ReadAll(uploadRR.Body)
-	if !bytes.Equal(got, imgContent) {
-		t.Errorf("uploaded file bytes mismatch: got %q, want %q", got, imgContent)
-	}
-}
-
-func TestArticles_createWithoutImage(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-
-	body, contentType, _ := multipartFileUpload("", "", nil, url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Text Only Article"},
-		"body":       {"<p>No image here</p>"},
-	})
-
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", "/admin/articles", body)
-	req.Header.Set("Content-Type", contentType)
-	for _, c := range allCookies {
-		req.AddCookie(c)
-	}
-	app.Handler.ServeHTTP(rr, req)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("POST /admin/articles (multipart no image): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
-	}
-
-	var imagePath string
-	app.DB.QueryRow(`SELECT COALESCE(image_path,'') FROM articles WHERE title = 'Text Only Article'`).Scan(&imagePath) //nolint:errcheck
-
-	// Verify body via content_documents
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Text Only Article'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>No image here</p>" {
-		t.Errorf("stored body = %q, want %q", storedBody, "<p>No image here</p>")
-	}
-	if imagePath != "" {
-		t.Errorf("image_path = %q, want empty", imagePath)
-	}
-}
-
-func TestArticles_createUrlEncodedBackwardsCompat(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"URL Encoded Create"},
-		"body":       {"<p>Still works</p>"},
-	}
-	rr := postForm(app, "/admin/articles", form, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("POST /admin/articles (url-encoded): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
-	}
-
-	var count int
-	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'URL Encoded Create' AND status = 'draft'`).Scan(&count) //nolint:errcheck
-	if count != 1 {
-		t.Errorf("articles draft count = %d, want 1", count)
 	}
 }
 

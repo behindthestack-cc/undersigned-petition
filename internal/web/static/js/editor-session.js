@@ -37,6 +37,24 @@
       if (opts.onStatus) opts.onStatus(type, msg);
     }
 
+    // adoptId runs once, on the first autosave response that carries a new
+    // Article id: it switches the address bar to the Article's edit URL,
+    // and gives each marked form (Publish, hero image) its action for that
+    // id and enables its button, so the new-Article page's inert forms come
+    // alive without a reload.
+    function adoptId(id) {
+      if (opts.history && opts.editUrlForId) {
+        opts.history.replaceState({}, '', opts.editUrlForId(id));
+      }
+      if (opts.markedForms) {
+        opts.markedForms.forEach(function(mf) {
+          if (opts.actionUrlForId) mf.form.action = opts.actionUrlForId(id, mf.suffix);
+          var btn = mf.form.querySelector('button[type="submit"]');
+          if (btn) btn.disabled = false;
+        });
+      }
+    }
+
     function performSave() {
       var docInfo = opts.getDocument();
       var bodyObj = { document: docInfo.doc, rev: state.rev };
@@ -52,6 +70,7 @@
             if (data.id) {
               state.articleId = data.id;
               if (opts.autosaveUrlForId) state.autosaveUrl = opts.autosaveUrlForId(data.id);
+              adoptId(data.id);
               if (opts.onCreated) opts.onCreated(data.id);
             }
             state.rev = data.rev;
