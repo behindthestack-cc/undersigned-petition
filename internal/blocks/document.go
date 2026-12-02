@@ -156,10 +156,11 @@ const (
 )
 
 type Slot struct {
-	Path   SlotPath
-	Text   string
-	Policy SlotPolicy
-	Markup bool
+	Path    SlotPath
+	Text    string
+	Policy  SlotPolicy
+	Markup  bool
+	Visible bool
 }
 
 type BlockType string

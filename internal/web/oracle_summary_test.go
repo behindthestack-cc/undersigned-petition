@@ -19,6 +19,11 @@ import (
 // (T2) is the only ticket allowed to flip this literal.
 const oracleSummaryGlued = "Why we actThe council meets on Friday.Bring a friendand a sign.WaterTreesEvery tree countsA neighbourPlanting day in March"
 
+// oracleSummarySpaced is the Summary-derived, never-glued form of the same
+// fixture document, per issue #212 (T2): a space between every Text Slot and
+// at the p, li and br boundaries inside the Rich Text Block's markup.
+const oracleSummarySpaced = "Why we act The council meets on Friday. Bring a friend and a sign. Water Trees Every tree counts A neighbour Planting day in March"
+
 // oracleSummaryFixtureBlocks returns the shared Block Document fixture from
 // issue #211: Heading, Rich Text, Quote, Image.
 func oracleSummaryFixtureBlocks() []blocks.Block {
@@ -108,9 +113,11 @@ func setupOracleSummaryPetitionBody(t *testing.T, app *testhelper.App) {
 	}
 }
 
-// TestOracleSummary pins today's "glued together" meta descriptions,
-// og:description and News excerpt derived from rendered-HTML tag-stripping,
-// before the Summary ticket (T2, issue #211) changes any of it.
+// TestOracleSummary pinned the "glued together" meta descriptions,
+// og:description and News excerpt derived from rendered-HTML tag-stripping
+// (issue #211). The Summary ticket (T2, issue #212) flips the five subtests
+// below to the never-glued, spaced form; petition_seed_meta_description stays
+// unchanged because its single-sentence seed body is byte-identical either way.
 func TestOracleSummary(t *testing.T) {
 	t.Run("article_meta_description", func(t *testing.T) {
 		app := testhelper.NewApp(t)
@@ -120,9 +127,9 @@ func TestOracleSummary(t *testing.T) {
 		if rr.Code != http.StatusOK {
 			t.Fatalf("GET /en/news/%s: status = %d, want 200", slug, rr.Code)
 		}
-		want := `<meta name="description" content="` + oracleSummaryGlued + `">`
+		want := `<meta name="description" content="` + oracleSummarySpaced + `">`
 		if !strings.Contains(rr.Body.String(), want) {
-			t.Errorf("article page missing glued meta description\nwant substring: %s\ngot: %s", want, rr.Body.String())
+			t.Errorf("article page missing spaced meta description\nwant substring: %s\ngot: %s", want, rr.Body.String())
 		}
 	})
 
@@ -134,9 +141,9 @@ func TestOracleSummary(t *testing.T) {
 		if rr.Code != http.StatusOK {
 			t.Fatalf("GET /en/news/%s: status = %d, want 200", slug, rr.Code)
 		}
-		want := `<meta property="og:description" content="` + oracleSummaryGlued + `">`
+		want := `<meta property="og:description" content="` + oracleSummarySpaced + `">`
 		if !strings.Contains(rr.Body.String(), want) {
-			t.Errorf("article page missing glued og:description\nwant substring: %s\ngot: %s", want, rr.Body.String())
+			t.Errorf("article page missing spaced og:description\nwant substring: %s\ngot: %s", want, rr.Body.String())
 		}
 	})
 
@@ -148,8 +155,8 @@ func TestOracleSummary(t *testing.T) {
 		if rr.Code != http.StatusOK {
 			t.Fatalf("GET /en/news: status = %d, want 200", rr.Code)
 		}
-		if !strings.Contains(rr.Body.String(), oracleSummaryGlued) {
-			t.Errorf("news list missing glued excerpt\nwant substring: %s\ngot: %s", oracleSummaryGlued, rr.Body.String())
+		if !strings.Contains(rr.Body.String(), oracleSummarySpaced) {
+			t.Errorf("news list missing spaced excerpt\nwant substring: %s\ngot: %s", oracleSummarySpaced, rr.Body.String())
 		}
 	})
 
@@ -163,9 +170,9 @@ func TestOracleSummary(t *testing.T) {
 		if rr.Code != http.StatusOK {
 			t.Fatalf("GET /en/: status = %d, want 200", rr.Code)
 		}
-		want := `<meta name="description" content="` + oracleSummaryGlued + `">`
+		want := `<meta name="description" content="` + oracleSummarySpaced + `">`
 		if !strings.Contains(rr.Body.String(), want) {
-			t.Errorf("petition page missing glued meta description\nwant substring: %s\ngot: %s", want, rr.Body.String())
+			t.Errorf("petition page missing spaced meta description\nwant substring: %s\ngot: %s", want, rr.Body.String())
 		}
 	})
 
@@ -183,9 +190,9 @@ func TestOracleSummary(t *testing.T) {
 		if rr.Code != http.StatusOK {
 			t.Fatalf("GET /en/: status = %d, want 200", rr.Code)
 		}
-		want := `<meta name="description" content="` + oracleSummaryGlued + `">`
+		want := `<meta name="description" content="` + oracleSummarySpaced + `">`
 		if !strings.Contains(rr.Body.String(), want) {
-			t.Errorf("closed petition page missing glued meta description\nwant substring: %s\ngot: %s", want, rr.Body.String())
+			t.Errorf("closed petition page missing spaced meta description\nwant substring: %s\ngot: %s", want, rr.Body.String())
 		}
 	})
 

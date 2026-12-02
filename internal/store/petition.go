@@ -20,6 +20,7 @@ func NewPetitionStore(db *sql.DB) *PetitionStore {
 
 type PublicData struct {
 	Body           string
+	Summary        string
 	ConfirmedCount int
 	Goal           *int64
 	Open           bool
@@ -324,6 +325,7 @@ func (s *PetitionStore) PublicData() (PublicData, error) {
 		return PublicData{}, fmt.Errorf("unmarshal document: %w", err)
 	}
 	d.Body = string(blocks.RenderHTML(&doc))
+	d.Summary = blocks.Summary(&doc)
 	return d, nil
 }
 
@@ -437,6 +439,7 @@ func (s *PetitionStore) PublicDataByLocale(requestedLocale string, chain []strin
 	}
 
 	d.Body = string(blocks.RenderHTML(winner))
+	d.Summary = blocks.Summary(winner)
 	d.ResolvedLocale = winnerLocale
 	d.Stale = stale
 	return d, nil

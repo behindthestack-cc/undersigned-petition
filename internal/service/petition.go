@@ -38,6 +38,7 @@ func NewPetitionService(s petitionStore, clock domain.Clock) *PetitionService {
 // PublicView is what the public petition page renders.
 type PublicView struct {
 	Body           string
+	Summary        string
 	ConfirmedCount int
 	Goal           *int64
 	Open           bool
@@ -48,6 +49,7 @@ type PublicView struct {
 func storeToView(d store.PublicData) PublicView {
 	return PublicView{
 		Body:           d.Body,
+		Summary:        d.Summary,
 		ConfirmedCount: d.ConfirmedCount,
 		Goal:           d.Goal,
 		Open:           d.Open,
