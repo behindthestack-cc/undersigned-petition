@@ -13,6 +13,10 @@
 //
 // Usage:
 //   npx tsx .sandcastle/main.mts
+//   SPEC=<issue> pnpm run sandcastle_claude  — only the open sub-issues of
+//     that spec. The merger merges into the checkout's current branch, so to
+//     run specs in parallel start each from its own git worktree, checked out
+//     on that spec's integration branch.
 // Or add to package.json:
 //   "scripts": { "sandcastle": "npx tsx .sandcastle/main.mts" }
 
@@ -37,6 +41,9 @@ const planSchema = z.object({
 // Maximum number of plan→execute→merge cycles before stopping.
 // Raise this if your backlog is large; lower it for a quick smoke-test run.
 const MAX_ITERATIONS = 10;
+
+// Optional spec issue number: restricts planning to that spec's sub-issues.
+const SPEC = process.env.SPEC ?? "";
 
 // Hooks run inside the sandbox before the agent starts each iteration.
 // npm install ensures the sandbox always has fresh dependencies.
@@ -75,6 +82,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // Opus for planning: dependency analysis benefits from deeper reasoning.
     agent: sandcastle.claudeCode("claude-sonnet-5"),
     promptFile: "./.sandcastle_claude/plan-prompt.md",
+    promptArgs: { SPEC },
     // Extract and validate the <plan> JSON into a typed object. Throws
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
     // validation fails — which aborts the loop.
