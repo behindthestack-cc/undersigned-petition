@@ -139,8 +139,13 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 
 - **Block Document** — the shape all admin-authored content takes: a JSON envelope
   `{schema, title, blocks[], translation{}}` holding an **ordered array of Blocks**. Stored as one
-  row per `(entity, stage, **Locale**)`, so adding a language adds **rows, never columns**. Both
-  the **Petition Body** and an **Article** body are Block Documents. See ADR-0030.
+  **Content Document** per `(entity, stage, **Locale**)`, so adding a language adds **rows, never
+  columns**. Both the **Petition Body** and an **Article** body are Block Documents. See ADR-0030.
+- **Content Document** — one **Block Document** as stored for one **Translatable Entity** (an
+  Article or a **Petition Version**), one stage and one **Locale**, together with its revision and
+  who last saved it. Its two stages are the **Working Copy** and the **Published Copy**. Block
+  Document names the format; Content Document names the stored unit. *Avoid*: document row,
+  content row.
 - **Block** — one typed unit of content inside a Block Document, carrying an immutable **UUIDv4
   id** that is shared with its translations — that *is* the link between them, so there is no join
   table. **Array position is the order**; reordering is a splice.
@@ -174,6 +179,14 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 - **Recovery Strip** — the inline "…removed — Undo" strip left in place after a destructive
   editor action (block delete, lossy type conversion, paste). There is no undo *stack* for block
   operations; `⌘Z` means text, inside the block you are in.
+- **Upload** — an image file the Admin put on the site, served from `/uploads/`. It is named after
+  its own bytes, so the same picture uploaded twice is one Upload. JPEG, PNG, WebP or GIF, at most
+  10MB. Referenced by an **Image** Block's source or by an **Article**'s **hero image**.
+  *Avoid*: asset, media, attachment.
+- **Orphan** — an **Upload** nothing references: no **Block Document** of any entity, stage or
+  **Locale**, and no Article hero image, working or published. The `gc-uploads` sweep removes
+  Orphans older than a week. It refuses to run, rather than guess, when any Block Document cannot
+  be read: an unreadable document might reference anything. See ADR-0041.
 
 - **Article** — a single published piece tied to the petition topic ("how it's going," related
   content). Its body is a **Block Document**; it also carries a **hero image** — one per Article,
@@ -185,11 +198,11 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   has content. (Named **Article**, not "Update" or "Post" — "update"
   collides with the software sense of updating a record / an **audited mutation**'s "content edit,"
   and "Post" collides with HTTP POST. Article collides with neither.)
-- **Working Copy** — the editable **Block Document** for one `(entity, **Locale**)`, **invisible
+- **Working Copy** — the editable **Content Document** for one `(entity, **Locale**)`, **invisible
   to the public**. Both Articles and the Petition Body have one. **Autosave** writes it on idle,
   and an unapproved machine translation is physically a Working Copy too — same row state, which
   is the point (ADR-0034).
-- **Published Copy** — the Block Document the public renders for one `(entity, **Locale**)`.
+- **Published Copy** — the **Content Document** the public renders for one `(entity, **Locale**)`.
   Overwritten **atomically and whole** on **Publish** — never partially. A Draft has no Published
   Copy yet. See ADR-0019, ADR-0034.
 - **Publish / Publish changes** — promotes the Working Copy → Published Copy as one whole-content
@@ -202,7 +215,10 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 - **Unpublished changes** — a **derived axis**, not a status value: `Working Copy ≠ Published
   Copy`. `status` stays `draft | published`; "dirty" is computed, surfaced with a badge/marker so
   the admin knows the public still sees the older Published Copy. Orthogonal to status, the same
-  way **Rejected** is (ADR-0017).
+  way **Rejected** is (ADR-0017). What counts as *different* is **per entity, deliberately**: an
+  **Article** compares what a reader would see (title, rendered body, hero image), so an invisible
+  change does not count; the **Petition** compares its stored document exactly, so one does
+  (ADR-0042).
 - **Discard changes** — resets the Working Copy ← Published Copy (whole content), returning the
   Article to Published + up-to-date. Available **only** when Published + dirty (a Draft has nothing
   to revert to). Light confirm; an **audited mutation**.
@@ -400,7 +416,7 @@ audited-mutation runner (audit owned by a seam) · 0010 public site navigation �
 earn their place by narrowing · 0012 authenticated/CSRF POST behind a registration-time decorator ·
 0013 PublicSignature projection type · 0014 email-kind vocabulary · 0015 utility-first templates +
 minimal `@apply` core · 0016 boosted public navigation · 0017 rejection is a separate axis from
-status · 0018 admin decorator parses multipart · 0019 staged Article content *(amended by 0034,
+status · 0018 admin decorator parses multipart *(see 0041)* · 0019 staged Article content *(amended by 0034,
 0038)* · 0020 admin nav mobile sheet · 0021 Publishability is one shared predicate · 0022
 multilingual UI: URL-prefix routing · 0023 UI translation mechanism (go-i18n + YAML catalog)
 *(sharpened by 0036)* · 0024 real Mailer: SES over SMTP · 0025 `.env` loading via godotenv
@@ -417,6 +433,12 @@ is data, and it outranks the **Source Locale** · 0037 search engines see only t
 entity really has · 0038 the block editor **autosaves** the Working Copy; **Publish is the only
 act** · 0039 the block editor **is** the translation review surface · 0040 **staleness** is
 the exact source hash: a typo fix is stale, a tag swap is not.
+
+**Uploads**: 0041 one **Uploads** module owns `/uploads/`; the size cap is checked at the request
+edge, and the **Orphan** sweep refuses rather than delete when a document cannot be read.
+
+**Content Documents**: 0042 one store-internal module owns every read and write of a **Content
+Document**; each entity keeps its own **Unpublished changes** rule.
 
 ## Deferred (decided: later, not unknown)
 
