@@ -3,8 +3,8 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"petition/internal/blocks"
@@ -42,126 +42,72 @@ func (s *PetitionStore) latestVersionID() (int64, error) {
 }
 
 // EditPetitionBody upserts the Working Copy content_document for the latest
-// PetitionVersion. No audit entry is written (autosave is not audited).
+// PetitionVersion. No audit entry is written (this is the form save path's
+// pre-save, run before Publish).
 func (s *PetitionStore) EditPetitionBody(doc *blocks.Document, hash, actor string, now time.Time) (newRev int, err error) {
 	versionID, err := s.latestVersionID()
 	if err != nil {
 		return 0, err
 	}
 
-	docJSON, err := json.Marshal(doc)
+	raw, err := encode(doc)
 	if err != nil {
 		return 0, fmt.Errorf("marshal document: %w", err)
 	}
 
-	// Use direct INSERT ... ON CONFLICT DO UPDATE (upsert) without audit
-	res, err := s.db.Exec(`
-		INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, last_saved_hash, last_saved_by, last_saved_at, updated_at)
-		VALUES ('petition_version', ?, 'working', 'en', ?, 1, ?, ?, ?, ?)
-		ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
-			document = excluded.document,
-			rev = rev + 1,
-			last_saved_hash = excluded.last_saved_hash,
-			last_saved_by = excluded.last_saved_by,
-			last_saved_at = excluded.last_saved_at,
-			updated_at = excluded.updated_at`,
-		versionID, string(docJSON), hash, actor, now, now,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("edit petition body: %w", err)
-	}
-
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return 0, fmt.Errorf("no rows affected editing petition body version=%d", versionID)
-	}
-
-	// Read back the new rev
-	var newRevVal int
-	if err := s.db.QueryRow(
-		`SELECT rev FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
-		versionID,
-	).Scan(&newRevVal); err != nil {
-		return 0, fmt.Errorf("read back rev: %w", err)
-	}
-
-	return newRevVal, nil
+	stamp := &saveStamp{Hash: hash, SavedBy: actor, SavedAt: now}
+	return upsertWorking(s.db, entityRef{kind: entityKindPetitionVersion, id: versionID}, editorLocale, raw, stamp, now)
 }
 
 // EditPetitionBodyOptimistic is like EditPetitionBody but checks rev for
-// optimistic concurrency. Returns (newRev, nil) on success or (0, conflict, nil)
-// on rev mismatch.
+// optimistic concurrency. This is the autosave path. Returns (newRev, nil)
+// on success or (0, conflict, nil) on rev mismatch.
 func (s *PetitionStore) EditPetitionBodyOptimistic(doc *blocks.Document, rev int, hash, actor string, now time.Time) (newRev int, conflict *RevInfo, err error) {
 	versionID, err := s.latestVersionID()
 	if err != nil {
 		return 0, nil, err
 	}
 
-	docJSON, err := json.Marshal(doc)
+	raw, err := encode(doc)
 	if err != nil {
 		return 0, nil, fmt.Errorf("marshal document: %w", err)
 	}
 
-	res, err := s.db.Exec(`
-		UPDATE content_documents
-		SET document = ?, rev = rev + 1, last_saved_hash = ?, last_saved_by = ?, last_saved_at = ?, updated_at = ?
-		WHERE entity_type = 'petition_version' AND entity_id = ? AND stage = 'working' AND locale = 'en' AND rev = ?`,
-		string(docJSON), hash, actor, now, now, versionID, rev,
-	)
+	stamp := saveStamp{Hash: hash, SavedBy: actor, SavedAt: now}
+	newRev, conflict, err = saveWorking(s.db, entityRef{kind: entityKindPetitionVersion, id: versionID}, editorLocale, raw, rev, stamp, now)
+	if errors.Is(err, errNoWorkingCopy) {
+		return 0, nil, fmt.Errorf("petition has no working copy")
+	}
 	if err != nil {
-		return 0, nil, fmt.Errorf("edit petition body optimistic: %w", err)
+		return 0, nil, err
 	}
-
-	n, err := res.RowsAffected()
-	if err != nil {
-		return 0, nil, fmt.Errorf("rows affected: %w", err)
-	}
-	if n == 0 {
-		conflict, err = s.GetPetitionContentDocumentRev()
-		if err != nil {
-			return 0, nil, err
-		}
-		if conflict == nil {
-			return 0, nil, fmt.Errorf("petition has no working copy")
-		}
-		return 0, conflict, nil
-	}
-
-	// Read back the new rev
-	var newRevVal int
-	if err := s.db.QueryRow(
-		`SELECT rev FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
-		versionID,
-	).Scan(&newRevVal); err != nil {
-		return 0, nil, fmt.Errorf("read back rev: %w", err)
-	}
-
-	return newRevVal, nil, nil
+	return newRev, conflict, nil
 }
 
 // PublishPetitionBody mints a new PetitionVersion from the current Working Copy,
 // seeds both stages of the new version identically, and writes an audit entry.
+// The Working Copy read happens inside the audited transaction (unlike today's
+// read-before-transaction, no oracle can observe the difference).
 func (s *PetitionStore) PublishPetitionBody(actor string, now time.Time) (versionID int64, err error) {
 	var petitionID int64
 	if err := s.db.QueryRow(`SELECT id FROM petitions ORDER BY id LIMIT 1`).Scan(&petitionID); err != nil {
 		return 0, fmt.Errorf("get petition id: %w", err)
 	}
 
-	versionID, err = s.latestVersionID()
+	latestID, err := s.latestVersionID()
 	if err != nil {
 		return 0, err
 	}
 
-	// Read the current working copy
-	var workingDocJSON string
-	if err := s.db.QueryRow(
-		`SELECT document FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
-		versionID,
-	).Scan(&workingDocJSON); err != nil {
-		return 0, fmt.Errorf("read working copy: %w", err)
-	}
-
 	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		sd, err := load(tx, entityRef{kind: entityKindPetitionVersion, id: latestID}, stageWorking, editorLocale)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("read working copy: %w", err)
+		}
+		if sd == nil {
+			return AuditEntry{}, fmt.Errorf("read working copy: no working copy for petition version %d", latestID)
+		}
+
 		res, err := tx.Exec(
 			`INSERT INTO petition_versions (petition_id, source_locale, created_at) VALUES (?, 'en', ?)`,
 			petitionID, now,
@@ -174,14 +120,13 @@ func (s *PetitionStore) PublishPetitionBody(actor string, now time.Time) (versio
 			return AuditEntry{}, err
 		}
 
-		for _, stage := range []string{"working", "published"} {
-			if _, err := tx.Exec(`
-				INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-				VALUES (?, ?, ?, 'en', ?, 1, ?)`,
-				"petition_version", newVersionID, stage, workingDocJSON, now,
-			); err != nil {
-				return AuditEntry{}, fmt.Errorf("insert content_document %s: %w", stage, err)
-			}
+		newRef := entityRef{kind: entityKindPetitionVersion, id: newVersionID}
+		// PRESERVED: see #221 — no stamp, at rev 1, from the loaded raw bytes.
+		if err := insert(tx, newRef, stageWorking, editorLocale, sd.Raw, nil, now); err != nil {
+			return AuditEntry{}, fmt.Errorf("insert content_document working: %w", err)
+		}
+		if err := insert(tx, newRef, stagePublished, editorLocale, sd.Raw, nil, now); err != nil {
+			return AuditEntry{}, fmt.Errorf("insert content_document published: %w", err)
 		}
 
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "petition_published", TargetID: &newVersionID}, nil
@@ -205,32 +150,7 @@ func (s *PetitionStore) GetPetitionContentDocumentRev() (*RevInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	var info RevInfo
-	var hash, savedBy sql.NullString
-	var savedAt sql.NullTime
-	err = s.db.QueryRow(
-		`SELECT rev, last_saved_hash, last_saved_by, last_saved_at
-		 FROM content_documents
-		 WHERE entity_type = 'petition_version' AND entity_id = ? AND stage = 'working' AND locale = 'en'`,
-		versionID,
-	).Scan(&info.Rev, &hash, &savedBy, &savedAt)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get petition content document rev: %w", err)
-	}
-	if hash.Valid {
-		info.Hash = hash.String
-	}
-	if savedBy.Valid {
-		info.SavedBy = savedBy.String
-	}
-	if savedAt.Valid {
-		info.SavedAt = savedAt.Time
-	}
-	return &info, nil
+	return revInfo(s.db, entityRef{kind: entityKindPetitionVersion, id: versionID}, editorLocale)
 }
 
 // PetitionBodyInfo holds both the Working and Published copies of the Petition Body.
@@ -248,34 +168,28 @@ func (s *PetitionStore) GetPetitionBodyInfo() (*PetitionBodyInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	ref := entityRef{kind: entityKindPetitionVersion, id: versionID}
 
 	var info PetitionBodyInfo
-	var wDoc, pDoc sql.NullString
 
-	if err := s.db.QueryRow(
-		`SELECT document FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='published' AND locale='en'`,
-		versionID,
-	).Scan(&pDoc); err != nil && err != sql.ErrNoRows {
+	published, err := load(s.db, ref, stagePublished, editorLocale)
+	if err != nil {
 		return nil, fmt.Errorf("read published doc: %w", err)
 	}
+	if published != nil {
+		info.PublishedDocJSON = published.Raw
+		if doc, err := decode(published.Raw); err == nil {
+			info.PublishedTitle = blocks.DocumentTitle(doc)
+			info.PublishedBody = string(blocks.RenderHTML(doc))
+		}
+	}
 
-	if err := s.db.QueryRow(
-		`SELECT document FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
-		versionID,
-	).Scan(&wDoc); err != nil && err != sql.ErrNoRows {
+	working, err := load(s.db, ref, stageWorking, editorLocale)
+	if err != nil {
 		return nil, fmt.Errorf("read working doc: %w", err)
 	}
-
-	if wDoc.Valid {
-		info.WorkingDocJSON = wDoc.String
-	}
-	if pDoc.Valid {
-		info.PublishedDocJSON = pDoc.String
-		var doc blocks.Document
-		if err := json.Unmarshal([]byte(pDoc.String), &doc); err == nil {
-			info.PublishedTitle = blocks.DocumentTitle(&doc)
-			info.PublishedBody = string(blocks.RenderHTML(&doc))
-		}
+	if working != nil {
+		info.WorkingDocJSON = working.Raw
 	}
 
 	return &info, nil
@@ -291,49 +205,9 @@ func (s *PetitionStore) HasUnpublishedPetitionBodyChanges() (bool, error) {
 	return info.WorkingDocJSON != info.PublishedDocJSON, nil
 }
 
-// PublicData returns the current Petition document body, Confirmed Count, Goal, and Open status.
-func (s *PetitionStore) PublicData() (PublicData, error) {
-	const q = `
-		SELECT cd.document, p.confirmed_count, p.goal, p.open
-		FROM petitions p
-		JOIN petition_versions pv
-		  ON pv.petition_id = p.id
-		  AND pv.id = (
-		        SELECT id FROM petition_versions
-		        WHERE petition_id = p.id
-		        ORDER BY created_at DESC, id DESC
-		        LIMIT 1
-		      )
-		JOIN content_documents cd
-		  ON cd.entity_type = 'petition_version'
-		  AND cd.entity_id = pv.id
-		  AND cd.stage = 'published'
-		  AND cd.locale = COALESCE(pv.source_locale, 'en')
-		ORDER BY p.id
-		LIMIT 1
-	`
-	var docJSON string
-	var open int
-	var d PublicData
-	if err := s.db.QueryRow(q).Scan(&docJSON, &d.ConfirmedCount, &d.Goal, &open); err != nil {
-		return PublicData{}, fmt.Errorf("public data query: %w", err)
-	}
-	d.Open = open == 1
-
-	var doc blocks.Document
-	if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
-		return PublicData{}, fmt.Errorf("unmarshal document: %w", err)
-	}
-	d.Body = string(blocks.RenderHTML(&doc))
-	d.Summary = blocks.Summary(&doc)
-	return d, nil
-}
-
-// PublicDataByLocale resolves the petition body through the fallback chain,
-// walking requested locale first, then chain entries excluding requested.
-// Returns the resolved body with ResolvedLocale and Stale fields set.
-func (s *PetitionStore) PublicDataByLocale(requestedLocale string, chain []string) (PublicData, error) {
-	// Get petition info + latest version ID + source_locale
+// petitionInfo reads the current petition's count, goal, open state, plus
+// the latest Version's id and Source Locale.
+func (s *PetitionStore) petitionInfo() (confirmedCount int, goal *int64, open bool, versionID int64, sourceLocale string, err error) {
 	const infoQ = `
 		SELECT p.confirmed_count, p.goal, p.open, pv.id, COALESCE(pv.source_locale, 'en')
 		FROM petitions p
@@ -348,104 +222,67 @@ func (s *PetitionStore) PublicDataByLocale(requestedLocale string, chain []strin
 		ORDER BY p.id
 		LIMIT 1
 	`
-	var open int
-	var d PublicData
-	var versionID int64
-	var sourceLocale string
-	if err := s.db.QueryRow(infoQ).Scan(&d.ConfirmedCount, &d.Goal, &open, &versionID, &sourceLocale); err != nil {
-		return PublicData{}, fmt.Errorf("public data by locale query: %w", err)
+	var openVal int
+	if err := s.db.QueryRow(infoQ).Scan(&confirmedCount, &goal, &openVal, &versionID, &sourceLocale); err != nil {
+		return 0, nil, false, 0, "", fmt.Errorf("petition info query: %w", err)
 	}
-	d.Open = open == 1
+	return confirmedCount, goal, openVal == 1, versionID, sourceLocale, nil
+}
 
-	// Query content_documents for all chain locales in one round trip
-	placeholders := make([]string, len(chain))
-	for i := range chain {
-		placeholders[i] = "?"
-	}
-	placeholdersStr := strings.Join(placeholders, ",")
-	docQ := fmt.Sprintf(`
-		SELECT cd.locale, cd.document
-		FROM content_documents cd
-		WHERE cd.entity_type = 'petition_version'
-		  AND cd.entity_id = ?
-		  AND cd.stage = 'published'
-		  AND cd.locale IN (%s)`, placeholdersStr)
-	args := []interface{}{versionID}
-	for _, loc := range chain {
-		args = append(args, loc)
-	}
-	rows, err := s.db.Query(docQ, args...)
+// PublicData returns the current Petition document body, Confirmed Count, Goal, and Open status.
+func (s *PetitionStore) PublicData() (PublicData, error) {
+	confirmedCount, goal, open, versionID, sourceLocale, err := s.petitionInfo()
 	if err != nil {
-		return PublicData{}, fmt.Errorf("query content_documents: %w", err)
-	}
-	defer rows.Close()
-
-	docsByLocale := make(map[string]*blocks.Document)
-	for rows.Next() {
-		var loc string
-		var docJSON string
-		if err := rows.Scan(&loc, &docJSON); err != nil {
-			return PublicData{}, fmt.Errorf("scan content_document: %w", err)
-		}
-		var doc blocks.Document
-		if err := json.Unmarshal([]byte(docJSON), &doc); err != nil {
-			return PublicData{}, fmt.Errorf("unmarshal content_document: %w", err)
-		}
-		docsByLocale[loc] = &doc
-	}
-	if err := rows.Err(); err != nil {
-		return PublicData{}, fmt.Errorf("iterate content_documents: %w", err)
+		return PublicData{}, err
 	}
 
-	// Walk: requested locale first, then chain without requested, then source locale
-	order := make([]string, 0, len(chain)+2)
-	order = append(order, requestedLocale)
-	for _, loc := range chain {
-		if loc != requestedLocale {
-			order = append(order, loc)
-		}
+	sd, err := load(s.db, entityRef{kind: entityKindPetitionVersion, id: versionID}, stagePublished, sourceLocale)
+	if err != nil {
+		return PublicData{}, err
 	}
-	if !localeInSlice(sourceLocale, order) {
-		order = append(order, sourceLocale)
+	if sd == nil {
+		return PublicData{}, fmt.Errorf("no content_document found for petition version %d", versionID)
+	}
+	doc, err := decode(sd.Raw)
+	if err != nil {
+		return PublicData{}, fmt.Errorf("unmarshal document: %w", err)
 	}
 
-	var winner *blocks.Document
-	var winnerLocale string
-	for _, loc := range order {
-		if doc, ok := docsByLocale[loc]; ok {
-			winner = doc
-			winnerLocale = loc
-			break
-		}
+	return PublicData{
+		Body:           string(blocks.RenderHTML(doc)),
+		Summary:        blocks.Summary(doc),
+		ConfirmedCount: confirmedCount,
+		Goal:           goal,
+		Open:           open,
+	}, nil
+}
+
+// PublicDataByLocale resolves the petition body through the fallback chain,
+// walking requested locale first, then chain entries excluding requested.
+// Returns the resolved body with ResolvedLocale and Stale fields set.
+func (s *PetitionStore) PublicDataByLocale(requestedLocale string, chain []string) (PublicData, error) {
+	confirmedCount, goal, open, versionID, sourceLocale, err := s.petitionInfo()
+	if err != nil {
+		return PublicData{}, err
 	}
-	if winner == nil {
+
+	resolved, err := resolvePublished(s.db, entityRef{kind: entityKindPetitionVersion, id: versionID}, sourceLocale, requestedLocale, chain)
+	if err != nil {
+		return PublicData{}, err
+	}
+	if resolved == nil {
 		return PublicData{}, fmt.Errorf("no content_document found for petition version %d", versionID)
 	}
 
-	// Not dead code: Carry-forward copies old translations onto a new
-	// Petition Version whose source changed, so a stale sidecar can exist
-	// here even though version bodies are otherwise frozen.
-	stale := false
-	if winnerLocale != sourceLocale {
-		if srcDoc := docsByLocale[sourceLocale]; srcDoc != nil {
-			stale = len(blocks.StaleSlots(winner, srcDoc)) > 0
-		}
-	}
-
-	d.Body = string(blocks.RenderHTML(winner))
-	d.Summary = blocks.Summary(winner)
-	d.ResolvedLocale = winnerLocale
-	d.Stale = stale
-	return d, nil
-}
-
-func localeInSlice(code string, list []string) bool {
-	for _, c := range list {
-		if c == code {
-			return true
-		}
-	}
-	return false
+	return PublicData{
+		Body:           string(blocks.RenderHTML(resolved.Document)),
+		Summary:        blocks.Summary(resolved.Document),
+		ConfirmedCount: confirmedCount,
+		Goal:           goal,
+		Open:           open,
+		ResolvedLocale: resolved.Locale,
+		Stale:          resolved.Stale,
+	}, nil
 }
 
 // SetPetitionGoal sets or clears the optional signature goal and writes an audit entry.

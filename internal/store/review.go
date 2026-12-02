@@ -2,7 +2,6 @@ package store
 
 import (
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -213,23 +212,17 @@ func (s *PetitionStore) GetSignatureDetail(sigID int64) (*FullSignatureDetail, e
 	var d FullSignatureDetail
 	var publishConsent, published int
 	var email, name, country, profession, comment sql.NullString
-	var docJSON sql.NullString
 	err := s.db.QueryRow(`
 		SELECT sig.id, sig.name, sig.email, sig.country, sig.profession, sig.comment,
 		       sig.publish_consent, sig.published, sig.status, sig.rejected_at, sig.verification_method, sig.created_at,
-		       sig.petition_version_id, cd.document, pv.source_locale
+		       sig.petition_version_id, pv.source_locale
 		FROM signatures sig
 		JOIN petition_versions pv ON pv.id = sig.petition_version_id
-		LEFT JOIN content_documents cd
-		  ON cd.entity_type = 'petition_version'
-		  AND cd.entity_id = pv.id
-		  AND cd.stage = 'published'
-		  AND cd.locale = COALESCE(pv.source_locale, 'en')
 		WHERE sig.id = ?`, sigID,
 	).Scan(
 		&d.ID, &name, &email, &country, &profession, &comment,
 		&publishConsent, &published, &d.Status, &d.RejectedAt, &d.VerificationMethod, &d.CreatedAt,
-		&d.PetitionVersionID, &docJSON, &d.Locale,
+		&d.PetitionVersionID, &d.Locale,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -245,11 +238,15 @@ func (s *PetitionStore) GetSignatureDetail(sigID int64) (*FullSignatureDetail, e
 	d.PublishConsent = publishConsent == 1
 	d.Published = published == 1
 
-	// Decode the document to extract the body
-	if docJSON.Valid {
-		var doc blocks.Document
-		if err := json.Unmarshal([]byte(docJSON.String), &doc); err == nil {
-			d.PetitionVersionBody = string(blocks.RenderHTML(&doc))
+	// Decode the document to extract the body. A decode failure leaves the
+	// body empty, as today.
+	sd, err := load(s.db, entityRef{kind: entityKindPetitionVersion, id: d.PetitionVersionID}, stagePublished, d.Locale)
+	if err != nil {
+		return nil, fmt.Errorf("load signed petition version body: %w", err)
+	}
+	if sd != nil {
+		if doc, err := decode(sd.Raw); err == nil {
+			d.PetitionVersionBody = string(blocks.RenderHTML(doc))
 		}
 	}
 
