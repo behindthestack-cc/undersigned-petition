@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -57,9 +58,9 @@ func TestArticleStaging_firstPublishCopiesWorkingToPublished(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("First Title", "<p>First body</p>"), "admin@example.com", now)
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("First Title", "<p>First body</p>"), "admin@example.com", now)
 
-	if err := s.PublishArticle(id, "first-title", "admin@example.com", now); err != nil {
+	if err := s.PublishArticle(id, "first-title", rev, "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -87,22 +88,58 @@ func TestArticleStaging_firstPublishCopiesWorkingToPublished(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T5 Article Publish -- PublishArticle re-checks rev inside its
+// own transaction (ADR-0043): a save landing between the caller's read and
+// its PublishArticle call makes the rev stale, and publish must refuse
+// rather than silently publish the newer, unvalidated content.
+func TestArticleStaging_publishConflictOnStaleRev(t *testing.T) {
+	s, _, clock := newArticleStagingTestStore(t)
+	now := clock.Now()
+
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Original Title", "<p>Original body</p>"), "admin@example.com", now)
+
+	// A second save lands after the caller read rev, making it stale.
+	fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Raced Title", "<p>Raced body</p>"), rev, "admin@example.com", now)
+
+	err := s.PublishArticle(id, "original-title", rev, "admin@example.com", now)
+	if !errors.Is(err, ErrPublishConflict) {
+		t.Fatalf("PublishArticle with stale rev: err = %v, want ErrPublishConflict", err)
+	}
+
+	a, err := s.GetArticleByID(id)
+	if err != nil {
+		t.Fatalf("GetArticleByID: %v", err)
+	}
+	if a.Status != "draft" {
+		t.Errorf("status = %q, want 'draft' (conflict must not publish)", a.Status)
+	}
+	if a.PublishedTitle != "" || a.PublishedBody != "" {
+		t.Errorf("published title/body should be empty after a refused publish, got title=%q body=%q", a.PublishedTitle, a.PublishedBody)
+	}
+
+	var publishCount int
+	s.db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
+	if publishCount != 0 {
+		t.Errorf("article_published audit count = %d, want 0", publishCount)
+	}
+}
+
 func TestArticleStaging_rePublishUpdatesPublishedCopyOnly(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
 	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("First Title", "<p>First body</p>"), "admin@example.com", now)
 
-	if err := s.PublishArticle(id, "frozen-slug", "admin@example.com", now); err != nil {
+	if err := s.PublishArticle(id, "frozen-slug", rev, "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
 	clock.t = clock.t.Add(1 * time.Hour)
 	later := clock.Now()
 
-	fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Edited Title", "<p>Edited body</p>"), rev, "admin@example.com", later)
+	rev = fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Edited Title", "<p>Edited body</p>"), rev, "admin@example.com", later)
 
-	if err := s.PublishArticle(id, "frozen-slug", "admin@example.com", later); err != nil {
+	if err := s.PublishArticle(id, "frozen-slug", rev, "admin@example.com", later); err != nil {
 		t.Fatalf("PublishArticle (re-publish): %v", err)
 	}
 
@@ -134,7 +171,7 @@ func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
 
 	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Working Title", "<p>Working body</p>"), "admin@example.com", now)
 
-	if err := s.PublishArticle(id, "my-slug", "admin@example.com", now); err != nil {
+	if err := s.PublishArticle(id, "my-slug", rev, "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -178,17 +215,17 @@ func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
 func TestArticleStaging_listPublishedOrderByFirstPublishedAt(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id1, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("First Article", "<p>Body 1</p>"), "admin@example.com", clock.Now())
+	id1, rev1 := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("First Article", "<p>Body 1</p>"), "admin@example.com", clock.Now())
 
 	clock.t = clock.t.Add(1 * time.Hour)
-	id2, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Second Article", "<p>Body 2</p>"), "admin@example.com", clock.Now())
+	id2, rev2 := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Second Article", "<p>Body 2</p>"), "admin@example.com", clock.Now())
 
 	// Publish second first, then first — order should be by first-published-at, not creation order.
-	if err := s.PublishArticle(id2, "second", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id2, "second", rev2, "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle id2: %v", err)
 	}
 	clock.t = clock.t.Add(30 * time.Minute)
-	if err := s.PublishArticle(id1, "first", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id1, "first", rev1, "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle id1: %v", err)
 	}
 
@@ -212,19 +249,22 @@ func TestArticleStaging_listPublishedOrderByFirstPublishedAt(t *testing.T) {
 func TestArticleStaging_rePublishDoesNotChangeNewsOrder(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id1, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Article A", "<p>Body A</p>"), "admin@example.com", clock.Now())
+	id1, rev1 := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Article A", "<p>Body A</p>"), "admin@example.com", clock.Now())
 	clock.t = clock.t.Add(1 * time.Hour)
-	id2, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Article B", "<p>Body B</p>"), "admin@example.com", clock.Now())
+	id2, rev2 := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Article B", "<p>Body B</p>"), "admin@example.com", clock.Now())
 
 	now1 := clock.Now()
-	s.PublishArticle(id1, "article-a", "admin@example.com", now1)
+	s.PublishArticle(id1, "article-a", rev1, "admin@example.com", now1)
 	clock.t = clock.t.Add(1 * time.Hour)
 	now2 := clock.Now()
-	s.PublishArticle(id2, "article-b", "admin@example.com", now2)
+	s.PublishArticle(id2, "article-b", rev2, "admin@example.com", now2)
 
-	// Re-publish id1
+	// Re-publish id1, with a change so the republish actually writes
+	// (a no-op would also leave the order unchanged, but this shows the
+	// real re-publish path, not just nothing-to-publish).
 	clock.t = clock.t.Add(1 * time.Hour)
-	if err := s.PublishArticle(id1, "article-a", "admin@example.com", clock.Now()); err != nil {
+	rev1 = fixtureEditArticle(t, s, id1, blocks.ArticleBodyToDocument("Article A", "<p>Body A, edited</p>"), rev1, "admin@example.com", clock.Now())
+	if err := s.PublishArticle(id1, "article-a", rev1, "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("re-publish article A: %v", err)
 	}
 
@@ -240,9 +280,9 @@ func TestArticleStaging_rePublishDoesNotChangeNewsOrder(t *testing.T) {
 func TestArticleStaging_publishRejectsEmptySlug(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("No Slug", "<p>Body</p>"), "admin@example.com", clock.Now())
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("No Slug", "<p>Body</p>"), "admin@example.com", clock.Now())
 
-	err := s.PublishArticle(id, "", "admin@example.com", clock.Now())
+	err := s.PublishArticle(id, "", rev, "admin@example.com", clock.Now())
 	if err == nil {
 		t.Fatal("PublishArticle with empty slug should fail")
 	}
@@ -251,9 +291,9 @@ func TestArticleStaging_publishRejectsEmptySlug(t *testing.T) {
 func TestArticleStaging_getBySlugRequiresPublished(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Draft Article", "<p>Draft body</p>"), "admin@example.com", clock.Now())
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Draft Article", "<p>Draft body</p>"), "admin@example.com", clock.Now())
 
-	if err := s.PublishArticle(id, "draft-slug", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id, "draft-slug", rev, "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -277,9 +317,9 @@ func TestArticleStaging_getBySlugRequiresPublished(t *testing.T) {
 func TestArticleStaging_imagePathUpdateWorksOnWorkingCopy(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Image Test", "<p>Body</p>"), "admin@example.com", clock.Now())
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Image Test", "<p>Body</p>"), "admin@example.com", clock.Now())
 
-	s.PublishArticle(id, "image-test", "admin@example.com", clock.Now())
+	s.PublishArticle(id, "image-test", rev, "admin@example.com", clock.Now())
 
 	if err := s.UpdateImagePath(id, "/uploads/1.jpg"); err != nil {
 		t.Fatalf("UpdateImagePath: %v", err)
@@ -300,11 +340,11 @@ func TestArticleStaging_imagePathUpdateWorksOnWorkingCopy(t *testing.T) {
 func TestArticleStaging_publishPromotesImagePath(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Image Promote", "<p>Body</p>"), "admin@example.com", clock.Now())
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Image Promote", "<p>Body</p>"), "admin@example.com", clock.Now())
 
 	s.UpdateImagePath(id, "/uploads/1.jpg")
 
-	if err := s.PublishArticle(id, "image-promote", "admin@example.com", clock.Now()); err != nil {
+	if err := s.PublishArticle(id, "image-promote", rev, "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -439,7 +479,7 @@ func TestArticleStaging_discardResetsWorkingCopyToPublishedCopy(t *testing.T) {
 	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Original Title", "<p>Original body</p>"), "admin@example.com", now)
 	s.UpdateImagePath(id, "/uploads/orig.jpg")
 
-	if err := s.PublishArticle(id, "original", "admin@example.com", now); err != nil {
+	if err := s.PublishArticle(id, "original", rev, "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
 	}
 
@@ -503,7 +543,7 @@ func TestArticleStaging_discardAuditEntry(t *testing.T) {
 	now := clock.Now()
 
 	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Audit Discard", "<p>Body</p>"), "admin@example.com", now)
-	s.PublishArticle(id, "audit-discard", "admin@example.com", now)
+	s.PublishArticle(id, "audit-discard", rev, "admin@example.com", now)
 
 	clock.t = clock.t.Add(1 * time.Hour)
 	later := clock.Now()
@@ -524,8 +564,8 @@ func TestArticleStaging_discardOnCleanPublishFails(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Clean Publish", "<p>Body</p>"), "admin@example.com", now)
-	s.PublishArticle(id, "clean-publish", "admin@example.com", now)
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Clean Publish", "<p>Body</p>"), "admin@example.com", now)
+	s.PublishArticle(id, "clean-publish", rev, "admin@example.com", now)
 
 	a, err := s.GetArticleByID(id)
 	if err != nil {
@@ -585,9 +625,11 @@ func TestArticleStaging_migrationIsIdempotent(t *testing.T) {
 func TestArticleStaging_auditLogOnPublish(t *testing.T) {
 	s, db, clock := newArticleStagingTestStore(t)
 
-	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Audit Publish", "<p>Body</p>"), "admin@example.com", clock.Now())
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Audit Publish", "<p>Body</p>"), "admin@example.com", clock.Now())
 
-	s.PublishArticle(id, "audit-publish", "admin@example.com", clock.Now())
+	if err := s.PublishArticle(id, "audit-publish", rev, "admin@example.com", clock.Now()); err != nil {
+		t.Fatalf("PublishArticle: %v", err)
+	}
 
 	var publishCount int
 	db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
@@ -595,11 +637,17 @@ func TestArticleStaging_auditLogOnPublish(t *testing.T) {
 		t.Errorf("audit_log article_published count = %d, want 1", publishCount)
 	}
 
-	s.PublishArticle(id, "audit-publish", "admin@example.com", clock.Now())
+	// FLIPPED BY: T5 Article Publish — re-publishing with nothing to
+	// publish (no Unpublished changes, ADR-0042) now writes nothing: no
+	// new audit entry. Before this ticket, Publish had no up-to-date
+	// check and always wrote a second article_published entry.
+	if err := s.PublishArticle(id, "audit-publish", rev, "admin@example.com", clock.Now()); err != nil {
+		t.Fatalf("PublishArticle (up to date): %v", err)
+	}
 
 	db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
-	if publishCount != 2 {
-		t.Errorf("audit_log article_published count after re-publish = %d, want 2", publishCount)
+	if publishCount != 1 {
+		t.Errorf("audit_log article_published count after up-to-date re-publish = %d, want 1 (nothing to publish writes nothing)", publishCount)
 	}
 }
 
@@ -608,7 +656,7 @@ func TestArticleStaging_unpublishedChangesDetection(t *testing.T) {
 
 	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Original", "<p>Original body</p>"), "admin@example.com", clock.Now())
 
-	s.PublishArticle(id, "original", "admin@example.com", clock.Now())
+	s.PublishArticle(id, "original", rev, "admin@example.com", clock.Now())
 
 	a, err := s.GetArticleByID(id)
 	if err != nil {

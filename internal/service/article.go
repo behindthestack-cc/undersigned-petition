@@ -1,6 +1,8 @@
 package service
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -18,7 +20,8 @@ type articleStore interface {
 	EditArticle(id int64, doc *blocks.Document, actor string, now time.Time) error
 	CreateArticleContent(doc *blocks.Document, actor string, now time.Time) (id int64, rev int, hash string, err error)
 	EditArticleContent(id int64, doc *blocks.Document, rev int, hash string, actor string, now time.Time) (newRev int, conflict *store.RevInfo, err error)
-	PublishArticle(id int64, slug, actor string, now time.Time) error
+	GetArticleWorkingCopy(id int64) (*store.ArticleWorkingCopy, error)
+	PublishArticle(id int64, slug string, rev int, actor string, now time.Time) error
 	DiscardArticleChanges(id int64, actor string, now time.Time) error
 	GetArticleByID(id int64) (*store.Article, error)
 	GetArticleBySlug(slug string, requestedLocale string, chain []string) (*store.Article, error)
@@ -72,8 +75,34 @@ func (s *ArticleService) GetContentDocumentRev(id int64) (*store.RevInfo, error)
 	return s.store.GetContentDocumentRev(id)
 }
 
-// Publish publishes an Article, generating and freezing its slug on first publish.
-func (s *ArticleService) Publish(id int64, actor string) error {
+// Publish is the Article Publish operation (ADR-0043): it publishes the
+// Working Copy the editor last saved, carrying the rev it validated. In
+// order: it loads the Working Copy's bytes and rev in one read, checks the
+// rev, decodes and validates the document, generates the slug on first
+// publish, then calls the store, which re-checks the rev and the Article's
+// own Unpublished changes rule inside its audited transaction. Nothing is
+// saved on the way.
+func (s *ArticleService) Publish(id int64, rev int, actor string) error {
+	wc, err := s.store.GetArticleWorkingCopy(id)
+	if err != nil {
+		return err
+	}
+	if wc == nil {
+		return fmt.Errorf("article not found")
+	}
+	if wc.Rev != rev {
+		return ErrPublishConflict
+	}
+
+	var doc blocks.Document
+	if err := json.Unmarshal([]byte(wc.Raw), &doc); err != nil {
+		return fmt.Errorf("decode working copy: %w", err)
+	}
+
+	if reason := blocks.CheckPublish(&doc, true); reason != "" {
+		return PublishRefusalError{Reason: reason}
+	}
+
 	a, err := s.store.GetArticleByID(id)
 	if err != nil {
 		return err
@@ -84,13 +113,18 @@ func (s *ArticleService) Publish(id int64, actor string) error {
 
 	slug := a.Slug
 	if slug == "" {
-		// Generate slug from title and freeze it.
-		slug, err = s.generateSlug(a.Title, id)
+		// Generate the slug from the document title and freeze it.
+		slug, err = s.generateSlug(blocks.DocumentTitle(&doc), id)
 		if err != nil {
 			return err
 		}
 	}
-	return s.store.PublishArticle(id, slug, actor, s.clock.Now())
+
+	err = s.store.PublishArticle(id, slug, rev, actor, s.clock.Now())
+	if errors.Is(err, store.ErrPublishConflict) {
+		return ErrPublishConflict
+	}
+	return err
 }
 
 // GetBySlug returns a published Article by its frozen slug,

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"testing"
 	"time"
 
@@ -179,27 +180,29 @@ func TestOracleContentDocumentRows(t *testing.T) {
 		// row appears, even though the Working Copy changed.
 
 		app.Clock.Advance(time.Second)
-		// 4. First Publish — promote's insert branch. The publish form's
-		// title/body are re-saved as the Working Copy (an ordinary
-		// upsertWorking call) before promote runs, so the Published Copy
-		// that is created is the publish form's content, not step 3's.
+		// 4. First Publish — promote's insert branch, publishing the
+		// Working Copy as autosaved in step 3. Publish is one act (ADR-0043):
+		// it no longer accepts a posted title/body, only the CSRF token and
+		// the rev it read-and-validated.
+		if err := app.DB.QueryRow(`SELECT rev FROM content_documents WHERE entity_type='article' AND entity_id=? AND stage='working' AND locale='en'`, id).Scan(&curRev); err != nil {
+			t.Fatal(err)
+		}
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr4 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken}, "title": {"Sequence Article Published"}, "body": {"<p>Published body</p>"},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(curRev)},
 		}, allCookies)
 		if rr4.Code != http.StatusSeeOther {
 			t.Fatalf("first publish: status = %d, want 303\nbody: %s", rr4.Code, rr4.Body.String())
 		}
 		oracleCDAssertRows(t, "4_first_publish", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=published locale=en rev=4 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Published"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=4 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="31842da1036791303143c081318b733e18c1af076b07169b9c69313a6015df31" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Published"}`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=3 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="31842da1036791303143c081318b733e18c1af076b07169b9c69313a6015df31" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
 			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// Observed: the Working Copy's own last_saved_* stamp from step 3 is
-		// untouched by publish's upsertWorking call, which never stamps —
-		// the #221 defect this spec tracks separately.
+			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+		// Observed: publish no longer touches the Working Copy at all (no
+		// upsertWorking call); only the Published Copy is written, by
+		// promote's insert branch, at the Working Copy's own rev.
 
 		app.Clock.Advance(time.Second)
 		// 5. Autosave.
@@ -212,40 +215,41 @@ func TestOracleContentDocumentRows(t *testing.T) {
 		if status != http.StatusOK {
 			t.Fatalf("autosave 2: status = %d, want 200\nbody: %s", status, body)
 		}
-		if body != `{"rev":5,"hash":"10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164"}`+"\n" {
+		if body != `{"rev":4,"hash":"10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164"}`+"\n" {
 			t.Errorf("autosave 2 response = %q", body)
 		}
 		oracleCDAssertRows(t, "5_autosave", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=published locale=en rev=4 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Published"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=5 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=3 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=4 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
 			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
 
 		app.Clock.Advance(time.Second)
 		// 6. Re-publish — promote's update branch: published rev = working
-		// rev (at publish time, after its own pre-promote upsertWorking) + 1.
+		// rev (at publish time) + 1. Publishes the Working Copy as autosaved
+		// in step 5; no posted title/body.
+		if err := app.DB.QueryRow(`SELECT rev FROM content_documents WHERE entity_type='article' AND entity_id=? AND stage='working' AND locale='en'`, id).Scan(&curRev); err != nil {
+			t.Fatal(err)
+		}
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr6 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken}, "title": {"Sequence Article Republished"}, "body": {"<p>Republished body</p>"},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(curRev)},
 		}, allCookies)
 		if rr6.Code != http.StatusSeeOther {
 			t.Fatalf("re-publish: status = %d, want 303\nbody: %s", rr6.Code, rr6.Body.String())
 		}
 		oracleCDAssertRows(t, "6_republish", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=published locale=en rev=7 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=6 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=5 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=4 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
 			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=6 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=7 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// Observed: published.rev (7) is now ahead of working.rev (6) —
+			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=5 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+		// Observed: published.rev (5) is now ahead of working.rev (4) —
 		// promote's update branch is always +1 over the Working Copy's rev
 		// at that instant, with no attempt to track the Published Copy's
-		// own prior rev.
+		// own prior rev. Publish itself never bumps the Working Copy.
 
 		app.Clock.Advance(time.Second)
 		// 7. Autosave.
@@ -258,22 +262,20 @@ func TestOracleContentDocumentRows(t *testing.T) {
 		if status != http.StatusOK {
 			t.Fatalf("autosave 3: status = %d, want 200\nbody: %s", status, body)
 		}
-		if body != `{"rev":7,"hash":"f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc"}`+"\n" {
+		if body != `{"rev":5,"hash":"f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc"}`+"\n" {
 			t.Errorf("autosave 3 response = %q", body)
 		}
 		oracleCDAssertRows(t, "7_autosave", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=published locale=en rev=7 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=7 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:06Z last_saved_hash="f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc" updated_at=2025-01-01T00:00:06Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 3\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 3"}`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=5 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=5 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:06Z last_saved_hash="f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc" updated_at=2025-01-01T00:00:06Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 3\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 3"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
 			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=6 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=7 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=5 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
 
 		app.Clock.Advance(time.Second)
 		// 8. Discard changes — reset: working rev = published rev + 1,
-		// regardless of the Working Copy's own prior rev (7, here coinciding
+		// regardless of the Working Copy's own prior rev (5, here coinciding
 		// with published's prior rev). PRESERVED: see #219.
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr8 := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{"csrf_token": {csrfToken}}, allCookies)
@@ -281,15 +283,13 @@ func TestOracleContentDocumentRows(t *testing.T) {
 			t.Fatalf("discard: status = %d, want 303\nbody: %s", rr8.Code, rr8.Body.String())
 		}
 		oracleCDAssertRows(t, "8_discard", oracleCDDumpRows(t, app, "article", id), ""+ // PRESERVED: see #219
-			`CD entity=article/1 stage=published locale=en rev=7 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=8 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:06Z last_saved_hash="f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc" updated_at=2025-01-01T00:00:07Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=5 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=6 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:06Z last_saved_hash="f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc" updated_at=2025-01-01T00:00:07Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
 			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=6 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=7 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=8 timestamp=2025-01-01T00:00:07Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
+			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=5 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=6 timestamp=2025-01-01T00:00:07Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
 	})
 
 	t.Run("article_second_sequence", func(t *testing.T) {

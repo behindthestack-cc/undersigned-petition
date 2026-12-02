@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -85,11 +86,13 @@ func TestOraclePublishArticle(t *testing.T) {
 			`{"schema":1,"title":"A1 Seed","blocks":[{"id":"a1000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
 
 		app.Clock.Advance(time.Second)
+		rev := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 			"csrf_token": {csrfToken},
 			"title":      {"A1 Published"},
 			"body":       {`{"schema":1,"title":"A1 Published","blocks":[{"id":"a1000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>Published body</p>"}]}`},
+			"rev":        {strconv.Itoa(rev)},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
@@ -100,13 +103,14 @@ func TestOraclePublishArticle(t *testing.T) {
 		}
 
 		oracleCDAssertRows(t, "A1", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=published slug="a1-published" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
-			`CD entity=article/1 stage=published locale=en rev=2 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A1 Published"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="8dfad03cd7a2251e0bfab0921e679db94d89d9f8fe0576296052cc0c04b9d5df" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A1 Published"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// article_saved + article_published: Publish today still re-saves the
-		// posted body as the Working Copy (an audited Edit) before promoting it.
+			`ARTICLE id=1 status=published slug="a1-seed" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A1 Seed"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=1 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="8dfad03cd7a2251e0bfab0921e679db94d89d9f8fe0576296052cc0c04b9d5df" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A1 Seed"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+		// Only article_published: the posted title/body are ignored (the
+		// slug and the Published Copy come from the Working Copy's own
+		// content, not the posted fields), and the Working Copy itself is
+		// untouched: no article_saved.
 	})
 
 	t.Run("A2_publish_changes_on_published", func(t *testing.T) { // FLIPPED BY: T5 Article Publish
@@ -118,11 +122,13 @@ func TestOraclePublishArticle(t *testing.T) {
 			`{"schema":1,"title":"A2 Seed","blocks":[{"id":"a2000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
 
 		app.Clock.Advance(time.Second)
+		rev := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 			"csrf_token": {csrfToken},
 			"title":      {"A2 First"},
 			"body":       {`{"schema":1,"title":"A2 First","blocks":[{"id":"a2000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>First publish</p>"}]}`},
+			"rev":        {strconv.Itoa(rev)},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("first publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
@@ -131,17 +137,19 @@ func TestOraclePublishArticle(t *testing.T) {
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies,
-			`{"schema":1,"title":"A2 Autosaved","blocks":[{"id":"a2000000-0000-4000-8000-000000000003","type":"rich_text","html":"<p>Autosaved change</p>"}]}`, 2)
+			`{"schema":1,"title":"A2 Autosaved","blocks":[{"id":"a2000000-0000-4000-8000-000000000003","type":"rich_text","html":"<p>Autosaved change</p>"}]}`, rev)
 		if status != http.StatusOK {
 			t.Fatalf("autosave: status = %d, want 200\nbody: %s", status, body)
 		}
 
 		app.Clock.Advance(time.Second)
+		rev2 := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr = postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 			"csrf_token": {csrfToken},
 			"title":      {"A2 Second"},
 			"body":       {`{"schema":1,"title":"A2 Second","blocks":[{"id":"a2000000-0000-4000-8000-000000000004","type":"rich_text","html":"<p>Second publish</p>"}]}`},
+			"rev":        {strconv.Itoa(rev2)},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("second publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
@@ -152,16 +160,15 @@ func TestOraclePublishArticle(t *testing.T) {
 		}
 
 		oracleCDAssertRows(t, "A2", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=published slug="a2-first" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:03Z`+"\n"+
-			`CD entity=article/1 stage=published locale=en rev=5 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eSecond publish\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A2 Second"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=4 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="cc0c49f38b5ec843cfb62e96f4f7ec89e2f21d2470e02bcc3a3c79c141618b50" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eSecond publish\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A2 Second"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// Same shape as A1: the second publish adds exactly two more audit
-		// rows (article_saved, article_published) on top of the first
-		// publish's two.
+			`ARTICLE id=1 status=published slug="a2-seed" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:03Z`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=3 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eAutosaved change\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A2 Autosaved"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="cc0c49f38b5ec843cfb62e96f4f7ec89e2f21d2470e02bcc3a3c79c141618b50" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eAutosaved change\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A2 Autosaved"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=3 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+		// Two article_published entries and nothing else: the second
+		// publish's posted title/body are ignored too, so the Published
+		// Copy comes from the autosaved Working Copy ("A2 Autosaved"), and
+		// the slug stays frozen from the first publish ("a2-seed").
 	})
 
 	t.Run("A3_publish_when_up_to_date", func(t *testing.T) { // FLIPPED BY: T5 Article Publish
@@ -173,36 +180,32 @@ func TestOraclePublishArticle(t *testing.T) {
 			`{"schema":1,"title":"A3 Seed","blocks":[{"id":"a3000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
 
 		app.Clock.Advance(time.Second)
-		publishDoc := `{"schema":1,"title":"A3","blocks":[{"id":"a3000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>Up to date body</p>"}]}`
+		rev := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken}, "title": {"A3"}, "body": {publishDoc},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("first publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
 
+		afterFirstPublish := oraclePublishDumpArticle(t, app, id)
+
 		app.Clock.Advance(time.Second)
-		// Publish again with the exact same title and document: nothing
-		// changed, but today's code has no up-to-date check.
+		// Publish again at the same rev: nothing changed since the first
+		// publish (no Unpublished changes, ADR-0042), so this is a no-op.
+		// Today's code has no up-to-date check and re-promotes anyway.
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr = postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken}, "title": {"A3"}, "body": {publishDoc},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("up-to-date publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
 
-		oracleCDAssertRows(t, "A3", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=published slug="a3" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:02Z`+"\n"+
-			`CD entity=article/1 stage=published locale=en rev=4 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eUp to date body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A3"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="2bc3d570493ccdb2a0a5f5514f6af99a50ae3334ce5cc7be3ae32fe5e39682b0" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eUp to date body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A3"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:02Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:02Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// It promotes again, writes two more audit rows, and moves
-		// last-published-at even though nothing actually changed.
+		if got := oraclePublishDumpArticle(t, app, id); got != afterFirstPublish {
+			t.Errorf("A3: an up-to-date publish wrote something\n--- got ---\n%s--- after first publish ---\n%s", got, afterFirstPublish)
+		}
 	})
 
 	t.Run("A4_empty_title", func(t *testing.T) { // FLIPPED BY: T5 Article Publish
@@ -211,22 +214,22 @@ func TestOraclePublishArticle(t *testing.T) {
 		cookies := adminLogin(t, app)
 
 		id := oraclePublishCreateDraft(t, app, cookies,
-			`{"schema":1,"title":"A4 Seed","blocks":[{"id":"a4000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
+			`{"schema":1,"title":"","blocks":[{"id":"a4000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>Body</p>"}]}`)
 
 		before := oraclePublishDumpArticle(t, app, id)
 
 		app.Clock.Advance(time.Second)
+		rev := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken},
-			"title":      {""},
-			"body":       {`{"schema":1,"title":"","blocks":[{"id":"a4000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>Body</p>"}]}`},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
-		if rr.Code != http.StatusUnprocessableEntity {
-			t.Fatalf("status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
-		if got := rr.Body.String(); got != "title is required\n" {
-			t.Errorf("body = %q, want %q", got, "title is required\n")
+		wantLocation := "/admin/articles/" + itoa(id) + "/edit?publish=no_title"
+		if got := rr.Header().Get("Location"); got != wantLocation {
+			t.Errorf("Location = %q, want %q", got, wantLocation)
 		}
 
 		if got := oraclePublishDumpArticle(t, app, id); got != before {
@@ -240,28 +243,30 @@ func TestOraclePublishArticle(t *testing.T) {
 		cookies := adminLogin(t, app)
 
 		id := oraclePublishCreateDraft(t, app, cookies,
-			`{"schema":1,"title":"A5 Seed","blocks":[{"id":"a5000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
+			`{"schema":1,"title":"A5 Title","blocks":[{"id":"a5000000-0000-4000-8000-000000000001","type":"rich_text","html":""}]}`)
+
+		before := oraclePublishDumpArticle(t, app, id)
 
 		app.Clock.Advance(time.Second)
+		rev := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken},
-			"title":      {"A5 Title"},
-			"body":       {`{"schema":1,"title":"A5 Title","blocks":[{"id":"a5000000-0000-4000-8000-000000000002","type":"rich_text","html":""}]}`},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
+		wantLocation := "/admin/articles/" + itoa(id) + "/edit?publish=no_visible_text"
+		if got := rr.Header().Get("Location"); got != wantLocation {
+			t.Errorf("Location = %q, want %q", got, wantLocation)
+		}
 
-		oracleCDAssertRows(t, "A5", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=published slug="a5-title" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
-			`CD entity=article/1 stage=published locale=en rev=2 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A5 Title"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="fcf66e4a21f55da312ce51ee07fb8510f77d460ad43ee846e50dbba4eea94ae7" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A5 Title"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// A document whose only Block has no Visible Text still publishes:
-		// today's emptiness check runs on the raw posted "body" string (the
-		// document's JSON text), never on the decoded document.
+		if got := oraclePublishDumpArticle(t, app, id); got != before {
+			t.Errorf("A5: a refusal wrote something\n--- got ---\n%s--- before ---\n%s", got, before)
+		}
+		// A document whose only Block has no Visible Text is now refused: the
+		// check runs on the decoded, stored Working Copy, never on a posted
+		// string.
 	})
 
 	t.Run("A6_image_no_alt", func(t *testing.T) { // FLIPPED BY: T5 Article Publish
@@ -270,23 +275,22 @@ func TestOraclePublishArticle(t *testing.T) {
 		cookies := adminLogin(t, app)
 
 		id := oraclePublishCreateDraft(t, app, cookies,
-			`{"schema":1,"title":"A6 Seed","blocks":[{"id":"a6000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
+			`{"schema":1,"title":"A6 Title","blocks":[{"id":"a6000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>Some text</p>"},{"id":"a6000000-0000-4000-8000-000000000002","type":"image","src":"https://example.org/x.jpg","alt":""}]}`)
 
 		before := oraclePublishDumpArticle(t, app, id)
 
 		app.Clock.Advance(time.Second)
+		rev := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken},
-			"title":      {"A6 Title"},
-			"body":       {`{"schema":1,"title":"A6 Title","blocks":[{"id":"a6000000-0000-4000-8000-000000000002","type":"image","src":"https://example.org/x.jpg","alt":""}]}`},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
-		if rr.Code != http.StatusUnprocessableEntity {
-			t.Fatalf("status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
-		wantBody := "image block a6000000-0000-4000-8000-000000000002 has no alt text and is not marked decorative\n"
-		if got := rr.Body.String(); got != wantBody {
-			t.Errorf("body = %q, want %q", got, wantBody)
+		wantLocation := "/admin/articles/" + itoa(id) + "/edit?publish=image_alt"
+		if got := rr.Header().Get("Location"); got != wantLocation {
+			t.Errorf("Location = %q, want %q", got, wantLocation)
 		}
 
 		if got := oraclePublishDumpArticle(t, app, id); got != before {
@@ -313,25 +317,28 @@ func TestOraclePublishArticle(t *testing.T) {
 			t.Fatalf("second client autosave: status = %d, want 200\nbody: %s", status, body)
 		}
 
+		before := oraclePublishDumpArticle(t, app, id)
+
 		app.Clock.Advance(time.Second)
-		// The editor publishes, posting the first document it loaded — it
-		// never learned about the second client's save.
+		// The editor publishes at the rev it originally loaded (1): it never
+		// learned about the second client's save, now at rev 2.
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken}, "title": {"A7 First"}, "body": {firstDoc},
+			"csrf_token": {csrfToken}, "rev": {"1"},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
+		wantLocation := "/admin/articles/" + itoa(id) + "/edit?publish=conflict"
+		if got := rr.Header().Get("Location"); got != wantLocation {
+			t.Errorf("Location = %q, want %q", got, wantLocation)
+		}
 
-		oracleCDAssertRows(t, "A7", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=published slug="a7-first" published_at=2025-01-01T00:00:02Z published_image_path="" last_published_at=2025-01-01T00:00:02Z`+"\n"+
-			`CD entity=article/1 stage=published locale=en rev=3 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eFirst document\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A7 First"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:01Z last_saved_hash="7ae8834b6492dc81ccc570e2450a95cd30c584f8cc34f0f391fceca8daf101e4" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eFirst document\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"A7 First"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:02Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:02Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// The first document is re-saved and published; the second
-		// client's save is silently overwritten and never published.
+		if got := oraclePublishDumpArticle(t, app, id); got != before {
+			t.Errorf("A7: a conflicting publish wrote something\n--- got ---\n%s--- before ---\n%s", got, before)
+		}
+		// The rev the editor held no longer matches: a conflict, nothing
+		// published. The second client's save (now at rev 2) stays.
 	})
 }
 
@@ -556,12 +563,13 @@ func TestOraclePublishPetition(t *testing.T) {
 // expected value below is a literal observed by running the current code.
 // Rows D1-D2 are issue #231's.
 //
-// Both rows share the same setup: publish an Article (Working Copy lands at
-// rev 2, Published Copy inserted at rev 2 too — promote's insert branch
-// copies the Working Copy's own rev), then autosave once more (rev 3). The
-// Working Copy's rev before Discard (3) and Discard's computed rev
-// (published rev 2 + 1 = 3) coincide here: that is #219's bug, not a
-// contrivance of this test — it holds for any first publish followed by
+// Both rows share the same setup: publish an Article (Working Copy stays at
+// rev 1, Published Copy inserted at rev 1 too -- promote's insert branch
+// copies the Working Copy's own rev; the Article Publish ticket, T5, no
+// longer bumps the Working Copy on Publish), then autosave once more
+// (rev 2). The Working Copy's rev before Discard (2) and Discard's computed
+// rev (published rev 1 + 1 = 2) coincide here: that is #219's bug, not a
+// contrivance of this test -- it holds for any first publish followed by
 // exactly one autosave.
 func TestOraclePublishDiscard(t *testing.T) {
 	t.Run("D2_stamps_after_discard_describe_discarded_save", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
@@ -573,11 +581,10 @@ func TestOraclePublishDiscard(t *testing.T) {
 			`{"schema":1,"title":"D2 Seed","blocks":[{"id":"d2000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
 
 		app.Clock.Advance(time.Second)
+		rev := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken},
-			"title":      {"D2 Published"},
-			"body":       {`{"schema":1,"title":"D2 Published","blocks":[{"id":"d2000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>Published body</p>"}]}`},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
@@ -586,7 +593,7 @@ func TestOraclePublishDiscard(t *testing.T) {
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies,
-			`{"schema":1,"title":"D2 Autosaved","blocks":[{"id":"d2000000-0000-4000-8000-000000000003","type":"rich_text","html":"<p>Autosaved over the publish</p>"}]}`, 2)
+			`{"schema":1,"title":"D2 Autosaved","blocks":[{"id":"d2000000-0000-4000-8000-000000000003","type":"rich_text","html":"<p>Autosaved over the publish</p>"}]}`, rev)
 		if status != http.StatusOK {
 			t.Fatalf("autosave: status = %d, want 200\nbody: %s", status, body)
 		}
@@ -599,17 +606,15 @@ func TestOraclePublishDiscard(t *testing.T) {
 		}
 
 		oracleCDAssertRows(t, "D2", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=published slug="d2-published" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
-			`CD entity=article/1 stage=published locale=en rev=2 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D2 Published"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="331930aff3fe6589764d6366bd90c87535148ce57ef82b7540dee47b6dfb8564" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D2 Published"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
-		// The Working Copy's document is now the Published Copy's (the
-		// publish-form's content), but its last_saved_by/at/hash still name
-		// the autosave from the step before Discard (#221): reset's stamp
-		// columns are untouched, not cleared and not set to the discard
-		// itself.
+			`ARTICLE id=1 status=published slug="d2-seed" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D2 Seed"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="331930aff3fe6589764d6366bd90c87535148ce57ef82b7540dee47b6dfb8564" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D2 Seed"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=3 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
+		// The Working Copy's document is now the Published Copy's, but its
+		// last_saved_by/at/hash still name the autosave from the step before
+		// Discard (#221): reset's stamp columns are untouched, not cleared and
+		// not set to the discard itself.
 	})
 
 	t.Run("D1_stale_autosave_writes_discarded_content_back", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
@@ -621,22 +626,21 @@ func TestOraclePublishDiscard(t *testing.T) {
 			`{"schema":1,"title":"D1 Seed","blocks":[{"id":"d1000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>seed</p>"}]}`)
 
 		app.Clock.Advance(time.Second)
+		rev := fixtureArticleRev(t, app, cookies, id)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken},
-			"title":      {"D1 Published"},
-			"body":       {`{"schema":1,"title":"D1 Published","blocks":[{"id":"d1000000-0000-4000-8000-000000000002","type":"rich_text","html":"<p>Published body</p>"}]}`},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
 		}, allCookies)
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
 
-		// Working Copy rev is now 2 (N). One autosave takes it to N+1 (3) —
+		// Working Copy rev is still N (rev). One autosave takes it to N+1 --
 		// this is the content a second, still-open tab believes is current.
 		discardedDoc := `{"schema":1,"title":"D1 Autosaved","blocks":[{"id":"d1000000-0000-4000-8000-000000000003","type":"rich_text","html":"<p>Content that will be discarded</p>"}]}`
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-		status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, discardedDoc, 2)
+		status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, discardedDoc, rev)
 		if status != http.StatusOK {
 			t.Fatalf("autosave: status = %d, want 200\nbody: %s", status, body)
 		}
@@ -648,27 +652,26 @@ func TestOraclePublishDiscard(t *testing.T) {
 			t.Fatalf("discard: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
 		// Discard computes the new Working Copy rev as the Published Copy's
-		// rev (2) + 1 = 3 — the same number the second tab already holds as
+		// rev (rev) + 1 -- the same number the second tab already holds as
 		// "current" from its own autosave above. PRESERVED: see #219.
 
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-		status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, discardedDoc, 3)
+		status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, discardedDoc, rev+1)
 		if status != http.StatusOK {
 			t.Fatalf("stale autosave at Discard's rev: status = %d, want 200 (accepted, not a conflict)\nbody: %s", status, body)
 		}
 
 		oracleCDAssertRows(t, "D1", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=published slug="d1-published" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
-			`CD entity=article/1 stage=published locale=en rev=2 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D1 Published"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=4 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="eab524a5f126eef4530402369933383dc2267412c4201db63d815b912b86c4e5" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eContent that will be discarded\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D1 Autosaved"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
-		// The autosave at rev 3 — the rev Discard computed — is accepted as
-		// an ordinary save, not refused as a conflict. Its content is the
-		// very document Discard had just thrown away, so it is written
-		// straight back: the Discard does not stick.
+			`ARTICLE id=1 status=published slug="d1-seed" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
+			`CD entity=article/1 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D1 Seed"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="eab524a5f126eef4530402369933383dc2267412c4201db63d815b912b86c4e5" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eContent that will be discarded\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D1 Autosaved"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=3 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
+		// The autosave at Discard's computed rev is accepted as an ordinary
+		// save, not refused as a conflict. Its content is the very document
+		// Discard had just thrown away, so it is written straight back: the
+		// Discard does not stick.
 	})
 }
 

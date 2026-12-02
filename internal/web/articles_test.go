@@ -10,12 +10,29 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"petition/internal/testhelper"
 )
+
+// articleEditPublishButtonLabelRe extracts the Publish button's visible
+// text, distinct from its always-present data-label-dirty attribute (which
+// carries the "dirty" label text regardless of the article's actual state,
+// for client-side use).
+var articleEditPublishButtonLabelRe = regexp.MustCompile(`<button type="submit" class="btn-primary"[^>]*>\s*([^<\s][^<]*?)\s*</button>`)
+
+func articleEditPublishButtonLabel(t *testing.T, body string) string {
+	t.Helper()
+	m := articleEditPublishButtonLabelRe.FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no publish button found\nbody: %s", body)
+	}
+	return m[1]
+}
 
 // getArticleBodyHTML queries the given stage content_document for an article and
 // returns the rich_text block's HTML. Returns empty if no document exists.
@@ -325,11 +342,11 @@ func TestArticles_auditLog(t *testing.T) {
 	var id int64
 	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Audit Article'`).Scan(&id) //nolint:errcheck
 
+	rev := fixtureArticleRev(t, app, cookies, id)
 	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {"Audit Article"},
-		"body":       {"<p>Audited</p>"},
+		"rev":        {strconv.Itoa(rev)},
 	}, allCookies)
 
 	var publishCount int
@@ -486,27 +503,83 @@ func TestArticles_saveEmptyBodyRejected(t *testing.T) {
 	}
 }
 
-func TestArticles_publishEmptyBodyRejected(t *testing.T) {
+// FLIPPED BY: T5 Article Publish -- replaces both the old
+// TestArticles_publishEmptyBodyRejected and TestArticles_publishRejectsEmptyBody:
+// Publish no longer reads a posted body at all (ADR-0043), so a posted empty
+// body can no longer trigger a 422 -- it is simply ignored, and the Working
+// Copy already on file (non-empty) is what gets published.
+func TestArticles_publishIgnoresPostedBody(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	id := fixtureCreateArticle(t, app, cookies, "Empty Publish", "<p>Content</p>")
+	id := fixtureCreateArticle(t, app, cookies, "Valid Title", "<p>Valid body</p>")
+	rev := fixtureArticleRev(t, app, cookies, id)
 
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {"Empty Publish"},
+		"title":      {"Different Title"},
 		"body":       {""},
+		"rev":        {strconv.Itoa(rev)},
 	}, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("publish with empty body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish with empty posted body: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 
 	var status string
 	app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status) //nolint:errcheck
-	if status != "draft" {
-		t.Errorf("publish rejected but status changed to %q, want 'draft'", status)
+	if status != "published" {
+		t.Errorf("article status = %q, want 'published'", status)
+	}
+
+	storedBody := getArticleBodyHTML(app.DB, id, "working")
+	if storedBody != "<p>Valid body</p>" {
+		t.Errorf("posted body/title were not ignored: working body = %q, want %q", storedBody, "<p>Valid body</p>")
+	}
+}
+
+// FLIPPED BY: T5 Article Publish -- the Publish form now carries the rev
+// as its only non-CSRF field (ADR-0043); a missing or unparsable rev can
+// never match a real Working Copy rev, so it is treated as a conflict,
+// same as a stale one.
+func TestArticles_publishMissingOrUnparsableRevConflicts(t *testing.T) {
+	tests := []struct {
+		name string
+		rev  string
+	}{
+		{"missing", ""},
+		{"unparsable", "not-a-number"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := testhelper.NewApp(t)
+			testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+			cookies := adminLogin(t, app)
+
+			id := fixtureCreateArticle(t, app, cookies, "Missing Rev", "<p>Content</p>")
+
+			csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+			form := url.Values{"csrf_token": {csrfToken}}
+			if tt.rev != "" {
+				form.Set("rev", tt.rev)
+			}
+			rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", form, allCookies)
+			if rr.Code != http.StatusSeeOther {
+				t.Fatalf("publish with rev=%q: status = %d, want 303\nbody: %s", tt.rev, rr.Code, rr.Body.String())
+			}
+			wantLocation := "/admin/articles/" + itoa(id) + "/edit?publish=conflict"
+			if got := rr.Header().Get("Location"); got != wantLocation {
+				t.Errorf("Location = %q, want %q", got, wantLocation)
+			}
+
+			var status string
+			app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status) //nolint:errcheck
+			if status != "draft" {
+				t.Errorf("publish with rev=%q changed status to %q, want 'draft'", tt.rev, status)
+			}
+		})
 	}
 }
 
@@ -532,69 +605,40 @@ func TestArticles_scriptOnlyBodyIsEmpty(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T5 Article Publish -- Publish now reads and publishes the
+// stored Working Copy; a title/body posted alongside the rev (as the
+// pre-flip form did) is ignored (ADR-0043).
 func TestArticles_publishCommitsEditorContent(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
+	id := fixtureCreateArticle(t, app, cookies, "Original Title", "<p>Original body</p>")
+	rev := fixtureArticleRev(t, app, cookies, id)
+
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Original Title"},
-		"body":       {"<p>Original body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Original Title'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
 		"title":      {"Original Title"},
 		"body":       {"<p>Editor content typed just before publish</p>"},
+		"rev":        {strconv.Itoa(rev)},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 
-	// Check body from working content_document (the editor content was saved before publish)
+	// The posted body is ignored; the Working Copy already on file (from
+	// autosave) is what gets published.
 	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>Editor content typed just before publish</p>" {
-		t.Errorf("publish did not commit editor content: body = %q, want %q",
-			storedBody, "<p>Editor content typed just before publish</p>")
+	if storedBody != "<p>Original body</p>" {
+		t.Errorf("publish did not publish the stored Working Copy: body = %q, want %q",
+			storedBody, "<p>Original body</p>")
 	}
 
 	var status string
 	app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status) //nolint:errcheck
 	if status != "published" {
 		t.Errorf("article status = %q, want 'published'", status)
-	}
-}
-
-func TestArticles_publishRejectsEmptyBody(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	id := fixtureCreateArticle(t, app, cookies, "Valid Title", "<p>Valid body</p>")
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Valid Title"},
-		"body":       {""},
-	}, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("publish with empty body: status = %d, want 422", rr.Code)
-	}
-
-	// Body should remain unchanged
-	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>Valid body</p>" {
-		t.Errorf("body changed after rejected publish: got %q, want %q", storedBody, "<p>Valid body</p>")
 	}
 }
 
@@ -1008,8 +1052,14 @@ func TestArticles_staging_editScreenShowsBadgeForDirty(t *testing.T) {
 	if !strings.Contains(body, "Unpublished changes") {
 		t.Errorf("edit page should show 'Unpublished changes' badge for dirty article\ngot: %s", body)
 	}
-	if !strings.Contains(body, "Publish changes") {
-		t.Errorf("publish button should read 'Publish changes' for dirty published article\ngot: %s", body)
+	if label := articleEditPublishButtonLabel(t, body); label != "Publish changes" {
+		t.Errorf("publish button label = %q, want 'Publish changes' for dirty published article", label)
+	}
+	if !strings.Contains(body, `data-label-dirty="Publish changes"`) {
+		t.Errorf("publish button missing data-label-dirty attribute\ngot: %s", body)
+	}
+	if strings.Contains(body, `class="btn-primary" disabled`) {
+		t.Errorf("publish button should not be disabled for a dirty published article\ngot: %s", body)
 	}
 }
 
@@ -1030,8 +1080,11 @@ func TestArticles_staging_editScreenUpToDate(t *testing.T) {
 	if strings.Contains(body, "Unpublished changes") {
 		t.Errorf("edit page should NOT show 'Unpublished changes' badge for clean published article\ngot: %s", body)
 	}
-	if !strings.Contains(body, "Up to date") {
-		t.Errorf("publish button should read 'Up to date' for clean published article\ngot: %s", body)
+	if label := articleEditPublishButtonLabel(t, body); label != "Up to date" {
+		t.Errorf("publish button label = %q, want 'Up to date' for clean published article", label)
+	}
+	if !strings.Contains(body, `class="btn-primary" disabled`) {
+		t.Errorf("publish button should be disabled for an up-to-date published article\ngot: %s", body)
 	}
 }
 
@@ -1050,8 +1103,11 @@ func TestArticles_staging_editScreenDraftShowsPublishLabel(t *testing.T) {
 	if strings.Contains(body, "Unpublished changes") {
 		t.Errorf("edit page should NOT show 'Unpublished changes' badge for draft\ngot: %s", body)
 	}
-	if strings.Contains(body, "Publish changes") || strings.Contains(body, "Up to date") {
-		t.Errorf("publish button should read 'Publish' for draft, got: %s", body)
+	if label := articleEditPublishButtonLabel(t, body); label != "Publish" {
+		t.Errorf("publish button label = %q, want 'Publish' for draft", label)
+	}
+	if strings.Contains(body, `class="btn-primary" disabled`) {
+		t.Errorf("publish button should not be disabled for a draft (a draft always publishes)\ngot: %s", body)
 	}
 }
 
@@ -1119,14 +1175,26 @@ func TestArticles_staging_multiBlockDocumentRenders(t *testing.T) {
 
 	id := fixtureCreateArticle(t, app, cookies, "Multi-Block Article", "<p>Initial</p>")
 
-	// Publish with a multi-block JSON document containing rich_text, heading, and quote blocks
+	// Publish is one act (ADR-0043): it publishes the stored Working Copy,
+	// so the multi-block document is autosaved first.
+	rev := fixtureArticleRev(t, app, cookies, id)
 	multiBlockJSON := `{"schema":1,"title":"Multi-Block Article","blocks":[{"id":"rb1","type":"rich_text","html":"<p>First paragraph text.</p>"},{"id":"hb1","type":"heading","text":"Section Heading","level":2},{"id":"qb1","type":"quote","text":"A memorable quote.","attribution":"Author Name"}]}`
-
 	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken2, allCookies2, multiBlockJSON, rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave multi-block: status = %d, want 200\nbody: %s", status, body)
+	}
+	var autosaveResp struct {
+		Rev int `json:"rev"`
+	}
+	if err := json.Unmarshal([]byte(body), &autosaveResp); err != nil {
+		t.Fatalf("decode autosave response: %v", err)
+	}
+	rev = autosaveResp.Rev
+
+	csrfToken2, allCookies2 = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken2},
-		"title":      {"Multi-Block Article"},
-		"body":       {multiBlockJSON},
+		"csrf_token": {csrfToken2}, "rev": {strconv.Itoa(rev)},
 	}, allCookies2)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish multi-block: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
@@ -1153,7 +1221,7 @@ func TestArticles_staging_multiBlockDocumentRenders(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
 	}
-	body := rr.Body.String()
+	body = rr.Body.String()
 	if !strings.Contains(body, "First paragraph text.") {
 		t.Errorf("public page missing rich_text content\ngot: %s", body)
 	}
@@ -1168,6 +1236,7 @@ func TestArticles_staging_multiBlockDocumentRenders(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T5 Article Publish
 func TestArticles_publishRejectsImageBlockWithoutAltOrDecorative(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
@@ -1175,43 +1244,86 @@ func TestArticles_publishRejectsImageBlockWithoutAltOrDecorative(t *testing.T) {
 
 	id := fixtureCreateArticle(t, app, cookies, "Image Alt Gate", "<p>test</p>")
 
-	// Publish with an image block that has no alt and is not decorative — should fail
-	badJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img1","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":false,"title":"","caption":""}]}`
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken2},
-		"title":      {"Image Alt Gate"},
-		"body":       {badJSON},
-	}, allCookies2)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("publish with bad image: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+	// Publish is one act (ADR-0043): the image-alt check runs on the stored
+	// Working Copy, never a posted body, so the document under test is
+	// autosaved first. A rich_text block carries the Visible Text so the
+	// no_visible_text rule (checked first) never masks the image_alt rule.
+	rev := fixtureArticleRev(t, app, cookies, id)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	badJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"ia000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>test</p>"},{"id":"ia000000-0000-4000-8000-000000000002","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":false,"title":"","caption":""}]}`
+	status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, badJSON, rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave bad image: status = %d, want 200\nbody: %s", status, body)
 	}
-	if !strings.Contains(rr.Body.String(), "img1") {
-		t.Errorf("response should name the offending block (img1), got: %s", rr.Body.String())
+	var autosaveResp struct {
+		Rev int `json:"rev"`
+	}
+	if err := json.Unmarshal([]byte(body), &autosaveResp); err != nil {
+		t.Fatalf("decode autosave response: %v", err)
+	}
+	rev = autosaveResp.Rev
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
+		"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
+	}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish with bad image: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+	wantLocation := "/admin/articles/" + itoa(id) + "/edit?publish=image_alt"
+	if got := rr.Header().Get("Location"); got != wantLocation {
+		t.Errorf("Location = %q, want %q", got, wantLocation)
+	}
+	var status2 string
+	app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status2) //nolint:errcheck
+	if status2 != "draft" {
+		t.Errorf("publish refused but status = %q, want 'draft'", status2)
 	}
 
-	// Publish with decorative=true should work
-	decorativeJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img2","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":true,"title":"","caption":""}]}`
-	csrfToken3, allCookies3 := getCSRFTokenWithCookies(t, app, cookies)
+	// Autosave decorative=true -- should publish fine.
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	decorativeJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"ia000000-0000-4000-8000-000000000003","type":"rich_text","html":"<p>test</p>"},{"id":"ia000000-0000-4000-8000-000000000004","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":true,"title":"","caption":""}]}`
+	status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, decorativeJSON, rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave decorative image: status = %d, want 200\nbody: %s", status, body)
+	}
+	if err := json.Unmarshal([]byte(body), &autosaveResp); err != nil {
+		t.Fatalf("decode autosave response: %v", err)
+	}
+	rev = autosaveResp.Rev
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr2 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken3},
-		"title":      {"Image Alt Gate"},
-		"body":       {decorativeJSON},
-	}, allCookies3)
+		"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
+	}, allCookies)
 	if rr2.Code != http.StatusSeeOther {
 		t.Fatalf("publish with decorative image: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 	}
+	if got := rr2.Header().Get("Location"); got != "/admin/articles/"+itoa(id)+"/edit" {
+		t.Errorf("Location = %q, want no refusal code", got)
+	}
 
-	// Publish with alt text should work
-	altJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img3","type":"image","src":"/uploads/abc.jpg","alt":"Description","decorative":false,"title":"","caption":""}]}`
-	csrfToken4, allCookies4 := getCSRFTokenWithCookies(t, app, cookies)
+	// Autosave alt text present -- a re-publish should work too.
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	altJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"ia000000-0000-4000-8000-000000000005","type":"rich_text","html":"<p>test</p>"},{"id":"ia000000-0000-4000-8000-000000000006","type":"image","src":"/uploads/abc.jpg","alt":"Description","decorative":false,"title":"","caption":""}]}`
+	status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, altJSON, rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave alt-text image: status = %d, want 200\nbody: %s", status, body)
+	}
+	if err := json.Unmarshal([]byte(body), &autosaveResp); err != nil {
+		t.Fatalf("decode autosave response: %v", err)
+	}
+	rev = autosaveResp.Rev
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr3 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken4},
-		"title":      {"Image Alt Gate"},
-		"body":       {altJSON},
-	}, allCookies4)
+		"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
+	}, allCookies)
 	if rr3.Code != http.StatusSeeOther {
 		t.Fatalf("publish with alt text: status = %d, want 303\nbody: %s", rr3.Code, rr3.Body.String())
+	}
+	if got := rr3.Header().Get("Location"); got != "/admin/articles/"+itoa(id)+"/edit" {
+		t.Errorf("Location = %q, want no refusal code", got)
 	}
 }
 

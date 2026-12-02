@@ -86,13 +86,13 @@
   </div>
 
   {{if and .Article (not .ReadOnly)}}
+  {{template "publish_banner" .PublishBanner}}
   <div class="flex gap-2 items-center flex-wrap mb-4">
     <!-- Publish form -->
     <form method="POST" action="/admin/articles/{{.Article.ID}}/publish">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <input type="hidden" name="title" value="{{.Article.Title}}">
-      <textarea name="body" class="hidden">{{.Article.Body}}</textarea>
-      <button type="submit" class="btn-primary">
+      <input type="hidden" name="rev" value="{{.Rev}}">
+      <button type="submit" class="btn-primary"{{if and (eq .Article.Status "published") (not .UnpublishedChanges)}} disabled{{end}} data-label-dirty="{{$.T "admin.article_edit.publish_changes"}}">
         {{if eq .Article.Status "published"}}{{if .UnpublishedChanges}}{{$.T "admin.article_edit.publish_changes"}}{{else}}{{$.T "admin.article_edit.up_to_date"}}{{end}}{{else}}{{$.T "admin.article_edit.publish"}}{{end}}
       </button>
     </form>
