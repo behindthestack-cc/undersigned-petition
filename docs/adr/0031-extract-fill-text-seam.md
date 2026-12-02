@@ -55,3 +55,6 @@ ordering guarantee, one round-trip property.
   `Fill`; the second is what catches that.
 - The same fuzz target later carries canonicalizer idempotence (ADR-0032) and byte-level
   preservation of unknown blocks — four properties on one target.
+- Later properties may live on their own fuzz targets in their own files, seeded from the same
+  corpus (`FuzzSummary`, `FuzzStaleSlots`): one corpus, several targets, so parallel work does not
+  collide in one function.

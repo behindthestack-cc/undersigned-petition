@@ -150,11 +150,20 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
 - **Text Slot** — a single translatable string inside a Block Document, addressed by a stable
   **Slot Path** (`$.title`, `<block id>.<field>`) and carrying a **Slot Policy**. `Extract` yields
   every slot in document reading order; `Fill` writes them back. One seam serves the editor, the
-  translator, the emptiness check and the meta-description builder. See ADR-0031.
+  translator, the **Visible Text** check, the **Summary** and **staleness**. See ADR-0031.
 - **Slot Policy** — a *permission* declared statically by the Block Type: **machine** (the
   translator may write it) or **manual** (per-**Locale**, human-set — e.g. a different image on
   the German page; unset means *inherited from the Source Locale*). Distinct from **Provenance**,
   which is a fact rather than a permission.
+- **Visible Text** — the words a reader sees as page content: Rich Text, Heading text, Quote text
+  and attribution, Image caption. **Not** the document title (rendered apart from the body), Image
+  alt text, Image title (a tooltip) or Image source. Which fields count is declared by the Block
+  Type, like Slot Policy. Whitespace and markup alone are not Visible Text. One definition serves
+  both the "Body is required" rule and the **Summary**.
+- **Summary** — a Block Document's **Visible Text** in reading order, with a space between Text
+  Slots and between paragraphs, list items and line breaks, and whitespace runs collapsed — never two words
+  glued together. News excerpts and meta descriptions are cut from it. *Avoid*: "plain text" (the
+  old tag-stripped rendering, which glued Blocks together).
 - **Canonicalizer** — the allowlist pass that rewrites rich text into one canonical form on both
   decode and encode, so a Block Document in memory is canonical whatever the row said. It replaces
   the old regex denylist and is what makes translation **staleness** stable against markup churn.
@@ -171,7 +180,7 @@ to synonyms. Load-bearing decisions live in `docs/adr/`. Unresolved items are in
   outside the document, served from `/uploads/`. Has a **draft / published** state and a
   **slug**-based URL frozen on publish. Its content is **staged**: an editable **Working Copy**
   the admin edits vs. a **Published Copy** the public renders (see below). **No public comments.**
-  The **Body is required**: at least one **Text Slot** must hold visible text — whitespace- or
+  The **Body is required**: the document must hold **Visible Text** — whitespace- or
   markup-only does not count. Enforced at save and publish; a published Article therefore always
   has content. (Named **Article**, not "Update" or "Post" — "update"
   collides with the software sense of updating a record / an **audited mutation**'s "content edit,"
@@ -287,6 +296,12 @@ above; this half is about **Translatable Entities**.
   renders, with a notice — a typo fix must never flip a whole page to another language. Public
   pages see one document-level notice; only the admin editor sees per-Block markers. A **Petition
   Version**'s translation can never go stale after approval, because its source text is frozen.
+  The hash covers the source **exactly as the translator receives it**, with inline markup reduced
+  to **Tokens**. So any change to the words, including a fix to a typo, case, punctuation or an
+  accent, makes the slot stale. Swapping one tag for another (bold → italic) or editing a link
+  target does not, because Tokens carry neither; adding or removing markup does, because the
+  translation lacks that Token. A source slot that was deleted or emptied leaves its translation
+  stale. See ADR-0040.
 - **Carry-forward** — what the "this changes the meaning" checkbox chooses when an edit mints a
   new **Petition Version**: unchecked copies the old translations into both stages (the German
   page stays live, marked out of date); checked copies them into the **Working Copy** only, so the
@@ -400,7 +415,8 @@ regex denylist · 0033 legacy bodies move in a **clean cut**, no converter · 00
 one call per **Text Slot**, positional paired **Tokens**, OpenRouter · 0036 the **Fallback Chain**
 is data, and it outranks the **Source Locale** · 0037 search engines see only the Locales an
 entity really has · 0038 the block editor **autosaves** the Working Copy; **Publish is the only
-act** · 0039 the block editor **is** the translation review surface.
+act** · 0039 the block editor **is** the translation review surface · 0040 **staleness** is
+the exact source hash: a typo fix is stale, a tag swap is not.
 
 ## Deferred (decided: later, not unknown)
 
@@ -429,3 +445,7 @@ Everything left unresolved during design. Resolve before the code that depends o
 2. **Transactional email copy** — the actual templates for the confirmation email (with the
    embedded Withdrawal Token link) and any follow-up mail. Now authored per locale (en/de/fr),
    selected by **Email Locale** (ADR-0022/0023).
+3. **Source slots a translation does not cover** — a Block added to the source after a Locale was
+   translated has no entry in that Locale's translation record. The translated page simply lacks
+   it, and no **Stale** notice appears. Whether an uncovered source slot counts as stale belongs
+   with the **Provenance** workflow (absence of an entry means *inherited*), not with staleness.
