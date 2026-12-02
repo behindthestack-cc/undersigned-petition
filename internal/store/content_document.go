@@ -307,21 +307,35 @@ func promote(q querier, ref entityRef, locale string, now time.Time) error {
 	return nil
 }
 
-// reset is the mirror of promote, Published → Working. Rev is the Published
-// Copy's rev on insert, or the Published Copy's rev + 1 on update. Stamps are
-// untouched. This is today's non-monotonic behaviour, tracked in #219; it is
-// not fixed here.
-func reset(q querier, ref entityRef, locale string, now time.Time) error {
-	_, err := q.Exec(`
+// reset is the mirror of promote, Published → Working. On insert (no
+// existing Working Copy) it is unchanged: rev is the Published Copy's rev,
+// stamps stay NULL. On update (#219) it sets rev to one more than the larger
+// of the existing Working Copy's rev and the Published Copy's rev, so the
+// new Working Copy's rev is never lower than either, and stamps
+// last_saved_by/at/hash with actor, now, and the digest of the reset bytes
+// (#221), using the same digest function autosave uses. No-op if no
+// Published Copy exists.
+func reset(q querier, ref entityRef, locale, actor string, now time.Time) error {
+	pub, err := load(q, ref, stagePublished, locale)
+	if err != nil {
+		return fmt.Errorf("reset content document: %w", err)
+	}
+	if pub == nil {
+		return nil
+	}
+	hash := blocks.DocumentDigest([]byte(pub.Raw))
+	_, err = q.Exec(`
 		INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-		SELECT entity_type, entity_id, 'working', locale, document, rev, ?
-		FROM content_documents
-		WHERE entity_type = ? AND entity_id = ? AND stage = 'published' AND locale = ?
+		VALUES (?, ?, 'working', ?, ?, ?, ?)
 		ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
 			document = excluded.document,
-			rev = excluded.rev + 1,
+			rev = max(excluded.rev, content_documents.rev) + 1,
+			last_saved_hash = ?,
+			last_saved_by = ?,
+			last_saved_at = ?,
 			updated_at = excluded.updated_at`,
-		now, ref.kind, ref.id, locale,
+		ref.kind, ref.id, locale, pub.Raw, pub.Rev, now,
+		hash, actor, now,
 	)
 	if err != nil {
 		return fmt.Errorf("reset content document: %w", err)

@@ -537,7 +537,7 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 			return AuditEntry{}, fmt.Errorf("discard article changes: article %d has no unpublished changes", id)
 		}
 
-		if err := reset(tx, ref, editorLocale, now); err != nil {
+		if err := reset(tx, ref, editorLocale, actor, now); err != nil {
 			return AuditEntry{}, fmt.Errorf("discard article changes: %w", err)
 		}
 

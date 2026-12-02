@@ -331,7 +331,7 @@ func TestContentDocumentReset(t *testing.T) {
 			t.Fatalf("insert published: %v", err)
 		}
 
-		if err := reset(db, ref, editorLocale, later); err != nil {
+		if err := reset(db, ref, editorLocale, "dave", later); err != nil {
 			t.Fatalf("reset: %v", err)
 		}
 		working, err := load(db, ref, stageWorking, editorLocale)
@@ -345,11 +345,11 @@ func TestContentDocumentReset(t *testing.T) {
 			t.Errorf("working = %+v, want published's rev(1) and document", working)
 		}
 		if working.Hash != "" || working.SavedBy != "" || !working.SavedAt.IsZero() {
-			t.Errorf("working stamp = %+v, want untouched (NULL)", working)
+			t.Errorf("working stamp = %+v, want untouched (NULL): the insert branch is unchanged", working)
 		}
 	})
 
-	t.Run("update branch (#219 PRESERVED): publish at rev 5, save to 6, reset gives 6", func(t *testing.T) {
+	t.Run("update branch (#219 fixed): publish at rev 5, save to 6, reset gives 7", func(t *testing.T) { // FLIPPED: T6
 		db := newContentDocumentTestDB(t)
 		ref := entityRef{kind: entityKindArticle, id: 2}
 
@@ -379,21 +379,26 @@ func TestContentDocumentReset(t *testing.T) {
 			t.Fatalf("saveWorking = (%d, %+v), want (6, nil)", newRev, conflict)
 		}
 
-		// PRESERVED: see #219 — reset derives the new Working rev from the
-		// Published Copy's rev + 1, not from the current Working rev, so it
-		// lands back on 6 here only by coincidence of these numbers.
-		if err := reset(db, ref, editorLocale, later); err != nil {
+		// FLIPPED: T6 — reset now derives the new Working rev from one more
+		// than the larger of the Working (6) and Published (5) revs, so it
+		// never lands below either (#219), and stamps the actor, the time
+		// and the digest of the reset (published) bytes (#221).
+		if err := reset(db, ref, editorLocale, "erin", later); err != nil {
 			t.Fatalf("reset: %v", err)
 		}
 		working, err := load(db, ref, stageWorking, editorLocale)
 		if err != nil {
 			t.Fatalf("load working: %v", err)
 		}
-		if working.Rev != 6 {
-			t.Errorf("working rev = %d, want 6 (published rev 5 + 1)", working.Rev)
+		if working.Rev != 7 {
+			t.Errorf("working rev = %d, want 7 (max(working 6, published 5) + 1)", working.Rev)
 		}
 		if working.Raw != `{"v":5}` {
 			t.Errorf("working document = %q, want published's document", working.Raw)
+		}
+		wantHash := blocks.DocumentDigest([]byte(`{"v":5}`))
+		if working.Hash != wantHash || working.SavedBy != "erin" || !working.SavedAt.Equal(later) {
+			t.Errorf("working stamp = %+v, want hash=%q by=%q at=%v", working, wantHash, "erin", later)
 		}
 	})
 }

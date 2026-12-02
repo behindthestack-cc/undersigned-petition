@@ -274,17 +274,19 @@ func TestOracleContentDocumentRows(t *testing.T) {
 			`AUDIT id=5 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
 
 		app.Clock.Advance(time.Second)
-		// 8. Discard changes — reset: working rev = published rev + 1,
-		// regardless of the Working Copy's own prior rev (5, here coinciding
-		// with published's prior rev). PRESERVED: see #219.
+		// 8. Discard changes — reset: working rev = max(working rev,
+		// published rev) + 1 = max(5, 5) + 1 = 6, here coinciding with
+		// #219's old (buggy) published-rev-+1 number; FLIPPED: T6 is the
+		// stamp, now set to Discard's own actor/time/digest (#221) instead
+		// of being left over from the autosave before it.
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr8 := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{"csrf_token": {csrfToken}}, allCookies)
 		if rr8.Code != http.StatusSeeOther {
 			t.Fatalf("discard: status = %d, want 303\nbody: %s", rr8.Code, rr8.Body.String())
 		}
-		oracleCDAssertRows(t, "8_discard", oracleCDDumpRows(t, app, "article", id), ""+ // PRESERVED: see #219
+		oracleCDAssertRows(t, "8_discard", oracleCDDumpRows(t, app, "article", id), ""+ // FLIPPED: T6
 			`CD entity=article/1 stage=published locale=en rev=5 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=6 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:06Z last_saved_hash="f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc" updated_at=2025-01-01T00:00:07Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=6 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:07Z last_saved_hash="0f98800b55f51022c6f0ed1daea496fad74d7cdf639ab682b1ddcd747d6f48c6" updated_at=2025-01-01T00:00:07Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
 			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
 			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+

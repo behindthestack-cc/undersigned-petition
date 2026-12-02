@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -642,29 +644,24 @@ func TestArticles_publishCommitsEditorContent(t *testing.T) {
 	}
 }
 
-func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
+// TestArticles_imageUploadLeavesWorkingCopyUntouched replaces the old
+// "image upload commits editor content" test (ADR-0043, spec #230's T6):
+// a hero image upload no longer saves the Working Copy at all, so a posted
+// title/body is simply ignored and the stored document is unchanged.
+func TestArticles_imageUploadLeavesWorkingCopyUntouched(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
+	id := fixtureCreateArticle(t, app, cookies, "Image Upload Test", "<p>Original body</p>")
+	before := getArticleBodyHTML(app.DB, id, "working")
+
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Image Upload Test"},
-		"body":       {"<p>Original body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Image Upload Test'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	imgContent := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+	t.Cleanup(func() { os.Remove(filepath.Join("uploads", sha256Hex(imgContent)+".png")) })
 	body, contentType, _ := multipartFileUpload("image", "photo.png", imgContent, url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {"Image Upload Test"},
+		"title":      {"Ignored Title"},
 		"body":       {"<p>Editor content typed just before image upload</p>"},
 	})
 
@@ -680,9 +677,15 @@ func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
 	}
 
 	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>Editor content typed just before image upload</p>" {
-		t.Errorf("image upload did not commit editor content: body = %q, want %q",
-			storedBody, "<p>Editor content typed just before image upload</p>")
+	if storedBody != before {
+		t.Errorf("image upload changed the Working Copy: body = %q, want unchanged %q",
+			storedBody, before)
+	}
+
+	var saveCount int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_saved' AND target_id = ?`, id).Scan(&saveCount) //nolint:errcheck
+	if saveCount != 0 {
+		t.Errorf("audit_log article_saved count = %d, want 0 (hero upload is not audited)", saveCount)
 	}
 }
 

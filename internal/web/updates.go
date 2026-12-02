@@ -313,22 +313,14 @@ func (h *Handler) adminArticleDiscard(w http.ResponseWriter, r *http.Request, ad
 	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
+// adminArticleImage is the hero image upload handler (ADR-0043): it reads
+// only the CSRF token (handled by adminPost) and the image, never the
+// posted title or body, and never touches the Working Copy — a hero image
+// change is Working Copy state like Autosave, and Publish audits its
+// promotion.
 func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
-		return
-	}
-
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
-	}
-
-	doc := formBodyToDocument(title, body)
-	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 

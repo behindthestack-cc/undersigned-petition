@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"petition/internal/blocks"
 	"petition/internal/testhelper"
 )
 
@@ -673,16 +672,17 @@ func TestOraclePublishDiscard(t *testing.T) {
 			t.Fatalf("discard: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
 
-		oracleCDAssertRows(t, "D2", oraclePublishDumpArticle(t, app, id), ""+
+		oracleCDAssertRows(t, "D2", oraclePublishDumpArticle(t, app, id), ""+ // FLIPPED: T6
 			`ARTICLE id=1 status=published slug="d2-seed" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
 			`CD entity=article/1 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D2 Seed"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="331930aff3fe6589764d6366bd90c87535148ce57ef82b7540dee47b6dfb8564" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D2 Seed"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:03Z last_saved_hash="fd6f60e07cc78eb8a91312346014a3ab735f41f7defbd0ba28ecce82838925c0" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D2 Seed"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
 			`AUDIT id=3 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
-		// The Working Copy's document is now the Published Copy's, but its
-		// last_saved_by/at/hash still name the autosave from the step before
-		// Discard (#221): reset's stamp columns are untouched, not cleared and
-		// not set to the discard itself.
+		// FLIPPED: T6 -- reset now sets the Working Copy's rev to one more
+		// than the larger of the Working (2) and Published (1) revs, and
+		// stamps last_saved_by/at/hash with Discard's own actor, time and
+		// the digest of the reset (published) bytes (#221) -- not left
+		// over from the autosave before it.
 	})
 
 	t.Run("D1_stale_autosave_writes_discarded_content_back", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
@@ -719,27 +719,29 @@ func TestOraclePublishDiscard(t *testing.T) {
 		if rr.Code != http.StatusSeeOther {
 			t.Fatalf("discard: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
-		// Discard computes the new Working Copy rev as the Published Copy's
-		// rev (rev) + 1 -- the same number the second tab already holds as
-		// "current" from its own autosave above. PRESERVED: see #219.
+		// FLIPPED: T6 -- Discard now computes the new Working Copy rev as
+		// one more than the larger of the Working and Published revs, so
+		// it lands strictly above the number the second tab already holds
+		// as "current" from its own autosave above (#219 fixed).
 
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, discardedDoc, rev+1)
-		if status != http.StatusOK {
-			t.Fatalf("stale autosave at Discard's rev: status = %d, want 200 (accepted, not a conflict)\nbody: %s", status, body)
+		if status != http.StatusConflict { // FLIPPED: T6
+			t.Fatalf("stale autosave at Discard's rev: status = %d, want 409 (a real conflict)\nbody: %s", status, body)
 		}
 
-		oracleCDAssertRows(t, "D1", oraclePublishDumpArticle(t, app, id), ""+
+		oracleCDAssertRows(t, "D1", oraclePublishDumpArticle(t, app, id), ""+ // FLIPPED: T6
 			`ARTICLE id=1 status=published slug="d1-seed" published_at=2025-01-01T00:00:01Z published_image_path="" last_published_at=2025-01-01T00:00:01Z`+"\n"+
 			`CD entity=article/1 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D1 Seed"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="eab524a5f126eef4530402369933383dc2267412c4201db63d815b912b86c4e5" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eContent that will be discarded\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D1 Autosaved"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:03Z last_saved_hash="19d90183f52fbe6964334abbbbe6fcd704a47663e1f23049451dea6a58448a51" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eseed\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"D1 Seed"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
 			`AUDIT id=3 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
-		// The autosave at Discard's computed rev is accepted as an ordinary
-		// save, not refused as a conflict. Its content is the very document
-		// Discard had just thrown away, so it is written straight back: the
-		// Discard does not stick.
+		// The second tab's stale autosave at Discard's old rev (rev+1) no
+		// longer matches the Working Copy's new rev (3, one above both the
+		// prior Working rev 2 and Published rev 1): it is refused as a
+		// conflict, and the Working Copy keeps the Published (Discard-reset)
+		// content -- the Discard sticks.
 	})
 }
 
@@ -763,19 +765,6 @@ func oraclePublishHeroSeedDoc(prefix, title string) (docJSON string, blockIDs ma
 	return docJSON, map[string]bool{headingID: true, richTextID: true, imageID: true}
 }
 
-// oraclePublishCurrentBodyField reads an article's Working Copy and renders
-// it exactly as the edit page's hidden "body" field does today
-// (store.Article.Body / blocks.RenderHTML) — see renderedBodyField in
-// oracle_hero_image_test.go.
-func oraclePublishCurrentBodyField(t *testing.T, app *testhelper.App, id int64) string {
-	t.Helper()
-	var docJSON string
-	if err := app.DB.QueryRow(`SELECT document FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`, id).Scan(&docJSON); err != nil {
-		t.Fatalf("read working copy: %v", err)
-	}
-	return renderedBodyField(docJSON)
-}
-
 // TestOraclePublishHero pins today's behaviour of
 // POST /admin/articles/{id}/image, before spec #230's Discard + hero ticket
 // (T6) makes a hero image upload change only the hero image. Every expected
@@ -783,21 +772,21 @@ func oraclePublishCurrentBodyField(t *testing.T, app *testhelper.App, id int64) 
 // H1-H3 are issue #231's; see also #214/#215's TestOracleHeroImage, which
 // this does not duplicate beyond what T6's rows need.
 func TestOraclePublishHero(t *testing.T) {
-	t.Run("H1_success_rewrites_working_copy", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
+	t.Run("H1_success_leaves_working_copy_untouched", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
 		app := testhelper.NewApp(t)
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
 
 		docJSON, originalIDs := oraclePublishHeroSeedDoc("11000000", "H1 Hero")
 		id := oraclePublishCreateDraft(t, app, cookies, docJSON)
-		body := oraclePublishCurrentBodyField(t, app, id)
+		before := oraclePublishDumpArticle(t, app, id)
 
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		imgContent := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x21}
 		t.Cleanup(func() { os.Remove(filepath.Join("uploads", sha256Hex(imgContent)+".jpg")) })
 		reqBody, contentType, _ := multipartFileUpload("image", "f.jpg", imgContent, url.Values{
-			"csrf_token": {csrfToken}, "title": {"H1 Hero"}, "body": {body},
+			"csrf_token": {csrfToken}, "title": {"Ignored Title"}, "body": {"<p>Ignored posted body</p>"},
 		})
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest("POST", "/admin/articles/"+itoa(id)+"/image", reqBody)
@@ -824,37 +813,38 @@ func TestOraclePublishHero(t *testing.T) {
 			t.Errorf("image_path = %q, want %q", imagePath, wantPath)
 		}
 
-		gotBlocks := workingCopyBlocks(t, app, id)
-		if len(gotBlocks) != 1 || gotBlocks[0].Type != blocks.BlockTypeRichText {
-			t.Fatalf("working copy blocks = %+v, want one rich_text block", gotBlocks)
+		gotBlocks := workingCopyBlocks(t, app, id) // FLIPPED: T6
+		if len(gotBlocks) != 3 {
+			t.Fatalf("working copy blocks = %+v, want the original three, untouched", gotBlocks)
 		}
-		if originalIDs[gotBlocks[0].ID] {
-			t.Errorf("working copy block id = %q, want a new id", gotBlocks[0].ID)
+		for _, b := range gotBlocks {
+			if !originalIDs[b.ID] {
+				t.Errorf("working copy block id = %q, want one of the original three", b.ID)
+			}
 		}
 
-		oracleCDAssertRows(t, "H1", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=draft slug="" published_at=NULL published_image_path="" last_published_at=NULL`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="93ca6dd87351fb6cc26f6649cc63c22e3f89540d9b5721410c7f6f74e632ed41" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eA Heading\u003c/p\u003e\u003cp\u003eRich text\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"H1 Hero"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n")
-		// The three-block Working Copy collapses to one Rich Text Block
-		// with a fresh id, and an article_saved entry is written —
-		// SUPERSEDED-BY-C3: T6 removes this re-save.
+		if got := oraclePublishDumpArticle(t, app, id); got != before { // FLIPPED: T6
+			t.Errorf("H1: hero upload changed the Working Copy or audit log\n--- got ---\n%s--- before ---\n%s", got, before)
+		}
+		// A hero image upload changes only the hero image: no Working Copy
+		// rewrite (the three Blocks, their ids, the rev and the stamps all
+		// survive untouched), and no article_saved entry -- SUPERSEDES-C3.
 	})
 
-	t.Run("H2_refused_upload_rewrites_anyway", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
+	t.Run("H2_refused_upload_leaves_working_copy_untouched", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
 		app := testhelper.NewApp(t)
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
 
 		docJSON, originalIDs := oraclePublishHeroSeedDoc("22000000", "H2 Hero")
 		id := oraclePublishCreateDraft(t, app, cookies, docJSON)
-		body := oraclePublishCurrentBodyField(t, app, id)
+		before := oraclePublishDumpArticle(t, app, id)
 
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		svgContent := []byte(`<?xml version="1.0"?><svg></svg>`)
 		reqBody, contentType, _ := multipartFileUpload("image", "f.svg", svgContent, url.Values{
-			"csrf_token": {csrfToken}, "title": {"H2 Hero"}, "body": {body},
+			"csrf_token": {csrfToken}, "title": {"Ignored Title"}, "body": {"<p>Ignored posted body</p>"},
 		})
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest("POST", "/admin/articles/"+itoa(id)+"/image", reqBody)
@@ -879,24 +869,25 @@ func TestOraclePublishHero(t *testing.T) {
 			t.Errorf("image_path = %q, want empty (the upload was refused)", imagePath)
 		}
 
-		gotBlocks := workingCopyBlocks(t, app, id)
-		if len(gotBlocks) != 1 || gotBlocks[0].Type != blocks.BlockTypeRichText {
-			t.Fatalf("working copy blocks = %+v, want one rich_text block", gotBlocks)
+		gotBlocks := workingCopyBlocks(t, app, id) // FLIPPED: T6
+		if len(gotBlocks) != 3 {
+			t.Fatalf("working copy blocks = %+v, want the original three, untouched", gotBlocks)
 		}
-		if originalIDs[gotBlocks[0].ID] {
-			t.Errorf("working copy block id = %q, want a new id", gotBlocks[0].ID)
+		for _, b := range gotBlocks {
+			if !originalIDs[b.ID] {
+				t.Errorf("working copy block id = %q, want one of the original three", b.ID)
+			}
 		}
 
-		oracleCDAssertRows(t, "H2", oraclePublishDumpArticle(t, app, id), ""+
-			`ARTICLE id=1 status=draft slug="" published_at=NULL published_image_path="" last_published_at=NULL`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="a34230376c737750b371b4a6ec68c12173826c6146d540b76fd6a67092a1cf28" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eA Heading\u003c/p\u003e\u003cp\u003eRich text\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"H2 Hero"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n")
-		// Even a refused upload rewrites the Working Copy to the one
-		// Rich Text Block and writes article_saved — SUPERSEDED-BY-C3:
-		// T6 removes this re-save.
+		if got := oraclePublishDumpArticle(t, app, id); got != before { // FLIPPED: T6
+			t.Errorf("H2: a refused upload changed the Working Copy or audit log\n--- got ---\n%s--- before ---\n%s", got, before)
+		}
+		// A refused upload changes nothing at all: the Working Copy is
+		// untouched (no collapse to one Rich Text Block, no article_saved)
+		// -- SUPERSEDES-C3.
 	})
 
-	t.Run("H3_no_visible_text_refused", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
+	t.Run("H3_no_visible_text_upload_still_succeeds", func(t *testing.T) { // FLIPPED BY: T6 Discard + hero
 		app := testhelper.NewApp(t)
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
@@ -908,8 +899,9 @@ func TestOraclePublishHero(t *testing.T) {
 		app.Clock.Advance(time.Second)
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 		imgContent := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x22}
+		t.Cleanup(func() { os.Remove(filepath.Join("uploads", sha256Hex(imgContent)+".jpg")) })
 		reqBody, contentType, _ := multipartFileUpload("image", "f.jpg", imgContent, url.Values{
-			"csrf_token": {csrfToken}, "title": {"H3 Hero"}, "body": {""},
+			"csrf_token": {csrfToken}, "title": {"Ignored Title"}, "body": {""},
 		})
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest("POST", "/admin/articles/"+itoa(id)+"/image", reqBody)
@@ -919,16 +911,25 @@ func TestOraclePublishHero(t *testing.T) {
 		}
 		app.Handler.ServeHTTP(rr, req)
 
-		if rr.Code != http.StatusUnprocessableEntity {
-			t.Fatalf("status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusSeeOther { // FLIPPED: T6
+			t.Fatalf("status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 		}
-		if got := rr.Body.String(); got != "body must have visible text\n" {
-			t.Errorf("body = %q, want %q", got, "body must have visible text\n")
+
+		var imagePath string
+		if err := app.DB.QueryRow(`SELECT COALESCE(image_path,'') FROM articles WHERE id = ?`, id).Scan(&imagePath); err != nil {
+			t.Fatal(err)
+		}
+		wantPath := "/uploads/" + sha256Hex(imgContent) + ".jpg"
+		if imagePath != wantPath { // FLIPPED: T6
+			t.Errorf("image_path = %q, want %q", imagePath, wantPath)
 		}
 
 		if got := oraclePublishDumpArticle(t, app, id); got != before {
-			t.Errorf("H3: a refusal wrote something\n--- got ---\n%s--- before ---\n%s", got, before)
+			t.Errorf("H3: hero upload changed the Working Copy or audit log\n--- got ---\n%s--- before ---\n%s", got, before)
 		}
+		// FLIPPED: T6 -- the hero upload no longer validates the document at
+		// all, so it works whether or not the document has visible text yet;
+		// only the hero image path changes.
 	})
 }
 
