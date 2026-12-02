@@ -157,7 +157,6 @@ admin.petition.goal_none: "No goal set."
 admin.petition.goal_label: "Goal (leave empty to clear):"
 admin.petition.goal_set: "Set/clear goal"
 admin.petition.body_heading: "Edit Petition Body"
-admin.petition.body_saved: "Saved."
 admin.petition.body_label: "Text supporters endorse:"
 admin.petition.body_save: "Save new version"
 

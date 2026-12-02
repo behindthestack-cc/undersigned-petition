@@ -87,8 +87,8 @@ func oracleCDPublishedPetitionVersion(t *testing.T, app *testhelper.App, cookies
 
 	app.Clock.Advance(time.Second)
 	rr2 := fixturePublishPetition(t, app, cookies)
-	if rr2.Code != http.StatusOK {
-		t.Fatalf("petition publish: status = %d, want 200\nbody: %s", rr2.Code, rr2.Body.String())
+	if rr2.Code != http.StatusSeeOther {
+		t.Fatalf("petition publish: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 	}
 
 	var versionID int64

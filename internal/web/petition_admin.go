@@ -15,15 +15,14 @@ type adminPetitionData struct {
 	AdminEmail         string
 	CSRFToken          string
 	BypassActive       bool
-	CurrentBody        string
 	CurrentGoal        *int64
 	PetitionOpen       bool
-	Saved              bool
 	ActiveAdminNav     string
 	UnpublishedChanges bool
 	Rev                int
 	LastHash           string
 	DocumentJSON       string
+	PublishBanner      string
 }
 
 func (h *Handler) registerPetitionAdminRoutes() {
@@ -69,7 +68,6 @@ func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
 		AdminEmail:         adminEmail,
 		CSRFToken:          csrfToken,
 		BypassActive:       h.bypassActive(),
-		CurrentBody:        view.Body,
 		CurrentGoal:        view.Goal,
 		PetitionOpen:       view.Open,
 		ActiveAdminNav:     "petition",
@@ -77,6 +75,7 @@ func (h *Handler) adminPetitionPage(w http.ResponseWriter, r *http.Request) {
 		UnpublishedChanges: unpublishedChanges,
 		Rev:                rev,
 		LastHash:           lastHash,
+		PublishBanner:      publishBanner(loc, r.URL.Query().Get("publish")),
 	})
 }
 
@@ -114,53 +113,24 @@ func (h *Handler) adminPetitionAutosave(w http.ResponseWriter, r *http.Request, 
 }
 
 func (h *Handler) adminPetitionPublish(w http.ResponseWriter, r *http.Request, adminEmail string) {
-	loc := h.adminLoc(r)
-
-	body := r.FormValue("body")
-	if body == "" {
-		http.Error(w, "body is required", http.StatusUnprocessableEntity)
+	rev, err := strconv.Atoi(r.FormValue("rev"))
+	if err != nil {
+		http.Redirect(w, r, "/admin/petition?publish="+publishCodeConflict, http.StatusSeeOther)
 		return
 	}
 
-	var doc *blocks.Document
-	if len(body) > 0 && body[0] == '{' {
-		var parsed blocks.Document
-		if err := json.Unmarshal([]byte(body), &parsed); err == nil {
-			doc = &parsed
-		}
-	}
-	if doc == nil {
-		http.Error(w, "body must be a valid JSON document", http.StatusUnprocessableEntity)
-		return
-	}
-
-	// Save the working copy first (ensures what the editor shows is what gets published)
-	if err := h.svc.EditBody(doc, adminEmail); err != nil {
+	err = h.svc.PublishPetition(rev, adminEmail)
+	code := publishOutcomeCode(err)
+	if err != nil && code == "" {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
-	// Publish (mints a new Version)
-	if _, err := h.svc.PublishBody(adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
+	redirectURL := "/admin/petition"
+	if code != "" {
+		redirectURL += "?publish=" + code
 	}
-
-	view, _ := h.svc.GetPublicView()
-	bodyInfo, _ := h.svc.GetBodyInfo()
-	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_petition.html", adminPetitionData{
-		Loc:            loc,
-		AdminEmail:     adminEmail,
-		CSRFToken:      csrfToken,
-		BypassActive:   h.bypassActive(),
-		CurrentBody:    view.Body,
-		CurrentGoal:    view.Goal,
-		PetitionOpen:   view.Open,
-		Saved:          true,
-		ActiveAdminNav: "petition",
-		DocumentJSON:   bodyInfo.WorkingDocJSON,
-	})
+	http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 }
 
 func (h *Handler) adminPetitionGoal(w http.ResponseWriter, r *http.Request, adminEmail string) {

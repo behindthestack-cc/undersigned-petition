@@ -85,6 +85,12 @@ type ResolvedDocument struct {
 // Copy at all. Each entity maps this sentinel onto its own error text.
 var errNoWorkingCopy = errors.New("content document: no working copy")
 
+// ErrPublishConflict is returned by a Publish operation's audited
+// transaction when the Working Copy's rev no longer matches the rev
+// validated outside the transaction: something else saved over it in
+// between. See ADR-0043.
+var ErrPublishConflict = errors.New("content document: publish conflict")
+
 // load returns the stored Content Document for ref at stage and locale, or
 // nil if absent.
 func load(q querier, ref entityRef, stage, locale string) (*storedDocument, error) {

@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -327,5 +328,151 @@ func TestPetitionStaging_columnDrop(t *testing.T) {
 	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('petition_versions') WHERE name = 'source_locale'`).Scan(&hasLocale) //nolint:errcheck
 	if !hasLocale {
 		t.Error("source_locale column should still exist after migration")
+	}
+}
+
+// TestPetitionStore_PublishPetitionBody_conflictAtRecheck verifies that
+// PublishPetitionBody re-checks the rev inside its audited transaction: a
+// save landing between the caller's read and this call is a conflict, and
+// mints nothing.
+func TestPetitionStore_PublishPetitionBody_conflictAtRecheck(t *testing.T) {
+	s, db, clock := newPetitionStagingTestStore(t)
+
+	wc, err := s.GetPetitionWorkingCopy()
+	if err != nil {
+		t.Fatalf("GetPetitionWorkingCopy: %v", err)
+	}
+	staleRev := wc.Rev
+
+	// Another save lands between the caller's read and PublishPetitionBody.
+	doc := blocks.PetitionBodyToDocument("Someone else's save")
+	if _, conflict, err := s.EditPetitionBodyOptimistic(doc, staleRev, "h", "other@example.com", clock.Now()); err != nil || conflict != nil {
+		t.Fatalf("EditPetitionBodyOptimistic: conflict=%v err=%v", conflict, err)
+	}
+
+	var versionsBefore int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM petition_versions`).Scan(&versionsBefore); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = s.PublishPetitionBody(staleRev, "admin@example.com", clock.Now())
+	if !errors.Is(err, ErrPublishConflict) {
+		t.Fatalf("PublishPetitionBody with a stale rev: err = %v, want ErrPublishConflict", err)
+	}
+
+	var versionsAfter int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM petition_versions`).Scan(&versionsAfter); err != nil {
+		t.Fatal(err)
+	}
+	if versionsAfter != versionsBefore {
+		t.Errorf("petition_versions count changed on conflict: before=%d after=%d, want no change", versionsBefore, versionsAfter)
+	}
+
+	var auditCount int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'petition_published'`).Scan(&auditCount); err != nil {
+		t.Fatal(err)
+	}
+	if auditCount != 0 {
+		t.Errorf("petition_published audit entries = %d, want 0", auditCount)
+	}
+}
+
+// TestPetitionStore_PublishPetitionBody_nothingToPublishWritesNoAudit
+// verifies that publishing an up-to-date Petition mints no Version and
+// writes no audit entry.
+func TestPetitionStore_PublishPetitionBody_nothingToPublishWritesNoAudit(t *testing.T) {
+	s, db, clock := newPetitionStagingTestStore(t)
+
+	wc, err := s.GetPetitionWorkingCopy()
+	if err != nil {
+		t.Fatalf("GetPetitionWorkingCopy: %v", err)
+	}
+
+	var versionsBefore int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM petition_versions`).Scan(&versionsBefore); err != nil {
+		t.Fatal(err)
+	}
+
+	versionID, err := s.PublishPetitionBody(wc.Rev, "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("PublishPetitionBody: %v", err)
+	}
+	if versionID != 0 {
+		t.Errorf("versionID = %d, want 0 (nothing minted)", versionID)
+	}
+
+	var versionsAfter int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM petition_versions`).Scan(&versionsAfter); err != nil {
+		t.Fatal(err)
+	}
+	if versionsAfter != versionsBefore {
+		t.Errorf("petition_versions count changed: before=%d after=%d, want no change", versionsBefore, versionsAfter)
+	}
+
+	var auditCount int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'petition_published'`).Scan(&auditCount); err != nil {
+		t.Fatal(err)
+	}
+	if auditCount != 0 {
+		t.Errorf("petition_published audit entries = %d, want 0", auditCount)
+	}
+}
+
+// TestPetitionStore_PublishPetitionBody_mintedWorkingCopyStamped verifies
+// that the minted Version's Working Copy is stamped with the actor, the
+// time and the digest of the stored bytes (#221), while its Published
+// Copy stays unstamped.
+func TestPetitionStore_PublishPetitionBody_mintedWorkingCopyStamped(t *testing.T) {
+	s, db, clock := newPetitionStagingTestStore(t)
+
+	wc, err := s.GetPetitionWorkingCopy()
+	if err != nil {
+		t.Fatalf("GetPetitionWorkingCopy: %v", err)
+	}
+	doc := blocks.PetitionBodyToDocument("Changed for publish")
+	newRev, conflict, err := s.EditPetitionBodyOptimistic(doc, wc.Rev, "ignored-hash", "editor@example.com", clock.Now())
+	if err != nil || conflict != nil {
+		t.Fatalf("EditPetitionBodyOptimistic: rev=%d conflict=%v err=%v", newRev, conflict, err)
+	}
+
+	clock.t = clock.t.Add(time.Second)
+	versionID, err := s.PublishPetitionBody(newRev, "admin@example.com", clock.Now())
+	if err != nil {
+		t.Fatalf("PublishPetitionBody: %v", err)
+	}
+	if versionID == 0 {
+		t.Fatal("expected a minted version")
+	}
+
+	var workingRaw, workingHash, workingBy string
+	var workingAt sql.NullTime
+	if err := db.QueryRow(
+		`SELECT document, last_saved_hash, last_saved_by, last_saved_at
+		 FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='working' AND locale='en'`,
+		versionID,
+	).Scan(&workingRaw, &workingHash, &workingBy, &workingAt); err != nil {
+		t.Fatalf("read minted working copy: %v", err)
+	}
+	wantHash := blocks.DocumentDigest([]byte(workingRaw))
+	if workingHash != wantHash {
+		t.Errorf("minted working copy hash = %q, want digest of the stored bytes %q", workingHash, wantHash)
+	}
+	if workingBy != "admin@example.com" {
+		t.Errorf("minted working copy last_saved_by = %q, want admin@example.com", workingBy)
+	}
+	if !workingAt.Valid || !workingAt.Time.Equal(clock.Now()) {
+		t.Errorf("minted working copy last_saved_at = %v, want %v", workingAt, clock.Now())
+	}
+
+	var publishedHash, publishedBy sql.NullString
+	if err := db.QueryRow(
+		`SELECT last_saved_hash, last_saved_by
+		 FROM content_documents WHERE entity_type='petition_version' AND entity_id=? AND stage='published' AND locale='en'`,
+		versionID,
+	).Scan(&publishedHash, &publishedBy); err != nil {
+		t.Fatalf("read minted published copy: %v", err)
+	}
+	if publishedHash.Valid || publishedBy.Valid {
+		t.Errorf("minted published copy should be unstamped, got hash=%v by=%v", publishedHash, publishedBy)
 	}
 }

@@ -102,8 +102,8 @@ func setupOracleSummaryPetitionBody(t *testing.T, app *testhelper.App) {
 	}
 
 	rr := fixturePublishPetition(t, app, cookies)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("publish oracle petition body: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish oracle petition body: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 }
 

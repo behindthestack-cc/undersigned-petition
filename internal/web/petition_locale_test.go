@@ -48,8 +48,8 @@ func setupPetitionWithTranslations(t *testing.T, app *testhelper.App, chain stri
 	// Publish to create a version
 	app.Clock.Advance(0)
 	rr2 := fixturePublishPetition(t, app, cookies)
-	if rr2.Code != http.StatusOK {
-		t.Fatalf("publish petition: status = %d, want 200\nbody: %s", rr2.Code, rr2.Body.String())
+	if rr2.Code != http.StatusSeeOther {
+		t.Fatalf("publish petition: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 	}
 
 	var versionID int64
