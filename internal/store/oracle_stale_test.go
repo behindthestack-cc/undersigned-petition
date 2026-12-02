@@ -42,14 +42,14 @@ func oracleStaleDocNoQuote(headingText, richHTML string) *blocks.Document {
 }
 
 // oracleStaleSidecar builds a translation record covering every Text Slot of
-// src, hashed through blocks.SourceHashForSlot. This is the single helper
-// every staleness fixture in this package builds its sidecar with — T3
-// changes only this helper's hashing (ADR-0040), per issue #211.
+// src, hashed through blocks.Extract + blocks.SourceHash. This is the single
+// helper every staleness fixture in this package builds its sidecar with —
+// T3 changes only this helper's hashing (ADR-0040), per issue #211.
 func oracleStaleSidecar(src *blocks.Document) blocks.TranslationSidecar {
 	sidecar := blocks.TranslationSidecar{}
 	for _, slot := range blocks.Extract(src) {
 		sidecar[slot.Path] = blocks.TranslationEntry{
-			SourceHash: blocks.SourceHashForSlot(src, slot.Path),
+			SourceHash: blocks.SourceHash(slot.Text, slot.Markup),
 			Provenance: "machine",
 		}
 	}
@@ -79,16 +79,24 @@ type oracleStaleRow struct {
 func oracleStaleRows() []oracleStaleRow {
 	return []oracleStaleRow{
 		{
-			name:        "a_word_change",
-			buildBefore: func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour") },
-			buildAfter:  func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign today</p>", "Every tree counts", "A neighbour") },
-			wantStale:   true,
+			name: "a_word_change",
+			buildBefore: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour")
+			},
+			buildAfter: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign today</p>", "Every tree counts", "A neighbour")
+			},
+			wantStale: true,
 		},
 		{
-			name:        "b1_tag_swap",
-			buildBefore: func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign <strong>now</strong></p>", "Every tree counts", "A neighbour") },
-			buildAfter:  func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign <em>now</em></p>", "Every tree counts", "A neighbour") },
-			wantStale:   true,
+			name: "b1_tag_swap",
+			buildBefore: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign <strong>now</strong></p>", "Every tree counts", "A neighbour")
+			},
+			buildAfter: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign <em>now</em></p>", "Every tree counts", "A neighbour")
+			},
+			wantStale: false,
 		},
 		{
 			name: "b2_href_edit",
@@ -98,43 +106,65 @@ func oracleStaleRows() []oracleStaleRow {
 			buildAfter: func() *blocks.Document {
 				return oracleStaleDoc("Why we act", `<p>Sign <a href="https://example.org/b">now</a></p>`, "Every tree counts", "A neighbour")
 			},
+			wantStale: false,
+		},
+		{
+			name: "b3_wrap_new_element",
+			buildBefore: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour")
+			},
+			buildAfter: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign <strong>now</strong></p>", "Every tree counts", "A neighbour")
+			},
 			wantStale: true,
 		},
 		{
-			name:        "b3_wrap_new_element",
-			buildBefore: func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour") },
-			buildAfter:  func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign <strong>now</strong></p>", "Every tree counts", "A neighbour") },
-			wantStale:   true,
+			name: "c_case_only",
+			buildBefore: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour")
+			},
+			buildAfter: func() *blocks.Document {
+				return oracleStaleDoc("Why We Act", "<p>Sign now</p>", "Every tree counts", "A neighbour")
+			},
+			wantStale: true,
 		},
 		{
-			name:        "c_case_only",
-			buildBefore: func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour") },
-			buildAfter:  func() *blocks.Document { return oracleStaleDoc("Why We Act", "<p>Sign now</p>", "Every tree counts", "A neighbour") },
-			wantStale:   false,
+			name: "d_punctuation_only",
+			buildBefore: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour")
+			},
+			buildAfter: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign now!</p>", "Every tree counts", "A neighbour")
+			},
+			wantStale: true,
 		},
 		{
-			name:        "d_punctuation_only",
-			buildBefore: func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour") },
-			buildAfter:  func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign now!</p>", "Every tree counts", "A neighbour") },
-			wantStale:   false,
+			name: "e_accent_only",
+			buildBefore: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Wir kämpfen für Bäume</p>", "Every tree counts", "A neighbour")
+			},
+			buildAfter: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Wir kämpfen för Bäume</p>", "Every tree counts", "A neighbour")
+			},
+			wantStale: true,
 		},
 		{
-			name:        "e_accent_only",
-			buildBefore: func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Wir kämpfen für Bäume</p>", "Every tree counts", "A neighbour") },
-			buildAfter:  func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Wir kämpfen för Bäume</p>", "Every tree counts", "A neighbour") },
-			wantStale:   false,
+			name: "f_block_deleted",
+			buildBefore: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour")
+			},
+			buildAfter: func() *blocks.Document { return oracleStaleDocNoQuote("Why we act", "<p>Sign now</p>") },
+			wantStale:  true,
 		},
 		{
-			name:        "f_block_deleted",
-			buildBefore: func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour") },
-			buildAfter:  func() *blocks.Document { return oracleStaleDocNoQuote("Why we act", "<p>Sign now</p>") },
-			wantStale:   false,
-		},
-		{
-			name:        "g_slot_emptied",
-			buildBefore: func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour") },
-			buildAfter:  func() *blocks.Document { return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "") },
-			wantStale:   false,
+			name: "g_slot_emptied",
+			buildBefore: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "A neighbour")
+			},
+			buildAfter: func() *blocks.Document {
+				return oracleStaleDoc("Why we act", "<p>Sign now</p>", "Every tree counts", "")
+			},
+			wantStale: true,
 		},
 	}
 }
