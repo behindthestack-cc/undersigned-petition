@@ -269,22 +269,15 @@ func TestOracleUploadRoute(t *testing.T) {
 		}
 		app.Handler.ServeHTTP(rr, req)
 
-		// CHARACTERIZATION: flipped by T3 to 422 "file too large: maximum 10MB\n"
-		// with no file written.
-		if rr.Code != http.StatusOK {
-			t.Fatalf("status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
 		}
-		wantBody := `{"path":"/uploads/` + sha256Hex(content) + `.jpg"}` + "\n"
-		if got := rr.Body.String(); got != wantBody {
-			t.Errorf("body = %q, want %q", got, wantBody)
+		if got := rr.Body.String(); got != "file too large: maximum 10MB\n" {
+			t.Errorf("body = %q, want %q", got, "file too large: maximum 10MB\n")
 		}
 
-		onDisk, err := os.ReadFile(filepath.Join("uploads", sha256Hex(content)+".jpg"))
-		if err != nil {
-			t.Fatalf("reading uploaded file: %v", err)
-		}
-		if !bytes.Equal(onDisk, content) {
-			t.Error("file on disk does not match uploaded bytes")
+		if _, err := os.Stat(filepath.Join("uploads", sha256Hex(content)+".jpg")); !os.IsNotExist(err) {
+			t.Error("file should not have been written")
 		}
 	})
 }

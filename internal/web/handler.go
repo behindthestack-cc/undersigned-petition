@@ -19,6 +19,7 @@ import (
 	"petition/internal/domain"
 	"petition/internal/ratelimit"
 	"petition/internal/service"
+	"petition/internal/uploads"
 	"petition/internal/web/i18n"
 )
 
@@ -89,7 +90,7 @@ type Handler struct {
 	articles          *service.ArticleService
 	purge             *service.PurgeService
 	settings          *service.SettingsService
-	uploadDir         string
+	uploads           *uploads.Uploads
 	siteURL           string
 	tmpls             map[string]*template.Template
 	catalog           *i18n.Catalog
@@ -140,7 +141,7 @@ func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.Signi
 		articles:          articles,
 		purge:             purge,
 		settings:          settings,
-		uploadDir:         "./uploads",
+		uploads:           uploads.New(uploads.DefaultDir),
 		siteURL:           siteURL,
 		tmpls:             tmpls,
 		catalog:           i18n.NewCatalog(),
@@ -151,7 +152,7 @@ func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.Signi
 		loginEmailLimiter: ratelimit.New(clock, rlConfig.LoginEmailWindow, rlConfig.LoginEmailLimit),
 	}
 	h.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
-	h.mux.Handle("GET /uploads/", http.StripPrefix("/uploads/", nosniffMiddleware(http.FileServer(http.Dir(h.uploadDir)))))
+	h.mux.Handle("GET "+uploads.URLPrefix, nosniffMiddleware(h.uploads.Handler()))
 	h.mux.HandleFunc("GET /", h.publicPage)
 	h.mux.HandleFunc("GET /count", h.handleCount)
 	h.mux.HandleFunc("GET /robots.txt", h.handleRobots)

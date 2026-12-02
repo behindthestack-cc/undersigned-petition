@@ -1,8 +1,11 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"strings"
+
+	"petition/internal/uploads"
 )
 
 // checkCSRF compares the form csrf_token against the cookie csrf_token.
@@ -34,6 +37,11 @@ func (h *Handler) adminPost(next func(w http.ResponseWriter, r *http.Request, ad
 			parseErr = r.ParseForm()
 		}
 		if parseErr != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(parseErr, &maxErr) || strings.Contains(parseErr.Error(), "http: request body too large") {
+				http.Error(w, uploads.ErrTooLarge.Error(), http.StatusUnprocessableEntity)
+				return
+			}
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}

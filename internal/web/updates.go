@@ -14,6 +14,7 @@ import (
 
 	"petition/internal/blocks"
 	"petition/internal/store"
+	"petition/internal/uploads"
 	"petition/internal/web/i18n"
 )
 
@@ -92,13 +93,13 @@ func (h *Handler) registerArticleRoutes() {
 	// Admin routes
 	h.mux.HandleFunc("GET /admin/articles", h.adminArticleList)
 	h.mux.HandleFunc("GET /admin/articles/new", h.adminArticleNew)
-	h.mux.HandleFunc("POST /admin/articles", h.adminPost(h.adminArticleCreate))
+	h.mux.HandleFunc("POST /admin/articles", uploads.LimitBody(h.adminPost(h.adminArticleCreate)))
 	h.mux.HandleFunc("POST /admin/articles/autosave", h.adminJSON(h.adminArticleAutosaveCreate))
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
 	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
 	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
 	h.mux.HandleFunc("POST /admin/articles/{id}/discard", h.adminPost(h.adminArticleDiscard))
-	h.mux.HandleFunc("POST /admin/articles/{id}/image", h.adminArticleImage)
+	h.mux.HandleFunc("POST /admin/articles/{id}/image", uploads.LimitBody(h.adminPost(h.adminArticleImage)))
 	h.mux.HandleFunc("POST /admin/articles/{id}/autosave", h.adminJSON(h.adminArticleAutosaveEdit))
 	// Public routes
 	h.mux.HandleFunc("GET /news", h.publicNewsIndex)
@@ -308,33 +309,7 @@ func (h *Handler) adminArticleDiscard(w http.ResponseWriter, r *http.Request, ad
 	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
-func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
-	adminEmail, ok := h.requireAdmin(w, r)
-	if !ok {
-		return
-	}
-
-	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
-
-	contentType := r.Header.Get("Content-Type")
-	var parseErr error
-	if strings.HasPrefix(contentType, "multipart/form-data") {
-		parseErr = r.ParseMultipartForm(10 << 20)
-	} else {
-		parseErr = r.ParseForm()
-	}
-	if parseErr != nil {
-		if strings.Contains(parseErr.Error(), "http: request body too large") {
-			http.Error(w, "file too large: maximum 10MB", http.StatusUnprocessableEntity)
-			return
-		}
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if !checkCSRF(w, r) {
-		return
-	}
-
+func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
@@ -354,11 +329,8 @@ func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.saveArticleImage(r, id); err != nil {
-		if errors.Is(err, errEmptyFile) || errors.Is(err, errUnsupportedType) {
-			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
-			return
-		}
-		if strings.Contains(err.Error(), "file too large") {
+		var unsupported *uploads.UnsupportedTypeError
+		if errors.Is(err, uploads.ErrEmpty) || errors.As(err, &unsupported) {
 			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
@@ -378,7 +350,7 @@ func (h *Handler) saveArticleImage(r *http.Request, id int64) error {
 	}
 	defer file.Close()
 
-	if h.uploadDir == "" {
+	if h.uploads == nil {
 		return os.ErrNotExist
 	}
 
@@ -387,7 +359,7 @@ func (h *Handler) saveArticleImage(r *http.Request, id int64) error {
 		return err
 	}
 
-	imagePath, err := writeUploadedFile(h.uploadDir, bytes)
+	imagePath, err := h.uploads.Store(bytes)
 	if err != nil {
 		return err
 	}

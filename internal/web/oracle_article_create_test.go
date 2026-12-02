@@ -123,29 +123,21 @@ func TestOracleArticleCreateImage(t *testing.T) {
 		}
 		app.Handler.ServeHTTP(rr, req)
 
-		// CHARACTERIZATION: flipped by T3 to 422 "file too large: maximum 10MB\n",
-		// no Article row created, no file written.
-		if rr.Code != http.StatusSeeOther {
-			t.Fatalf("status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+		if rr.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+		}
+		if got := rr.Body.String(); got != "file too large: maximum 10MB\n" {
+			t.Errorf("body = %q, want %q", got, "file too large: maximum 10MB\n")
 		}
 
 		var id int64
-		var imagePath string
-		app.DB.QueryRow(`SELECT id, COALESCE(image_path,'') FROM articles WHERE title = 'Oracle Create Over10MB'`).Scan(&id, &imagePath) //nolint:errcheck
-		if id == 0 {
-			t.Fatal("article not created")
-		}
-		wantPath := "/uploads/" + sha256Hex(content) + ".jpg"
-		if imagePath != wantPath {
-			t.Errorf("image_path = %q, want %q", imagePath, wantPath)
+		app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Oracle Create Over10MB'`).Scan(&id) //nolint:errcheck
+		if id != 0 {
+			t.Error("article should not have been created")
 		}
 
-		onDisk, err := os.ReadFile(filepath.Join("uploads", sha256Hex(content)+".jpg"))
-		if err != nil {
-			t.Fatalf("reading uploaded file: %v", err)
-		}
-		if !bytes.Equal(onDisk, content) {
-			t.Error("file on disk does not match uploaded bytes")
+		if _, err := os.Stat(filepath.Join("uploads", sha256Hex(content)+".jpg")); !os.IsNotExist(err) {
+			t.Error("file should not have been written")
 		}
 	})
 }
