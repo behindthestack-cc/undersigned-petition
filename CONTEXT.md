@@ -313,6 +313,10 @@ above; this half is about **Translatable Entities**.
   choosing which content document to render. Stored as one `settings` row and normalised on read
   into a total order, so it can never be invalid or incomplete. **It outranks the Source Locale**:
   a German reader meeting an untranslated French Article gets English, not French. See ADR-0036.
+- **Locale Presence** — the set of Locales a public page is really in. For a page that is mostly
+  the document (ADR-0037's test), the Locales whose **Published Copy** exists; for a page that is
+  mostly the site, every registered Locale. It decides the hreflang alternates, the sitemap entries
+  and x-default. It does **not** decide canonical, which is resolution's answer. See ADR-0044.
 - **Provenance** — a *fact* about one **Text Slot** in one Locale: **machine** or **human** —
   who wrote what is there now. **Absence of an entry means inherited from the Source Locale.**
   Re-translation may overwrite `machine` freely and never silently overwrites `human`. Distinct
@@ -440,7 +444,7 @@ regex denylist · 0033 legacy bodies move in a **clean cut**, no converter · 00
 **approval is Publish** — the state rides the existing `stage` axis · 0035 machine translation:
 one call per **Text Slot**, positional paired **Tokens**, OpenRouter · 0036 the **Fallback Chain**
 is data, and it outranks the **Source Locale** · 0037 search engines see only the Locales an
-entity really has · 0038 the block editor **autosaves** the Working Copy; **Publish is the only
+entity really has *(sharpened by 0044)* · 0038 the block editor **autosaves** the Working Copy; **Publish is the only
 act** · 0039 the block editor **is** the translation review surface · 0040 **staleness** is
 the exact source hash: a typo fix is stale, a tag swap is not.
 
@@ -453,6 +457,9 @@ Document**; each entity keeps its own **Unpublished changes** rule.
 **Publish**: 0043 **Publish** is one operation per entity. The rev pins what was validated, a
 Publish with nothing to publish writes nothing, a **Publish Refusal** comes from a closed set, and
 the editor settles the Working Copy before any form leaves it.
+
+**SEO**: 0044 **Locale Presence** is the one input to hreflang alternates, sitemap entries and
+x-default (the Default Locale resolved over the presence); canonical stays resolution's answer.
 
 ## Deferred (decided: later, not unknown)
 
