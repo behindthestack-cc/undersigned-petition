@@ -10,14 +10,6 @@ import (
 	"petition/internal/blocks"
 )
 
-// ResolvedDocument is the result of resolving an Article's document locale
-// against the requested locale and fallback chain.
-type ResolvedDocument struct {
-	Locale   string
-	Document *blocks.Document
-	Stale    bool
-}
-
 // resolveArticleDocument resolves the best document for the given article
 // by walking requested locale then the fallback chain. Staleness is computed
 // by comparing the winner's sidecar hashes against the source locale document.
@@ -642,14 +634,6 @@ func (s *PetitionStore) AvailableLocales(entityType string, entityID int64, stag
 		locales = append(locales, loc)
 	}
 	return locales, rows.Err()
-}
-
-// RevInfo holds the current revision metadata for a content document.
-type RevInfo struct {
-	Rev     int
-	Hash    string
-	SavedBy string
-	SavedAt time.Time
 }
 
 // GetContentDocumentRev fetches the current revision info for an article's working copy.
