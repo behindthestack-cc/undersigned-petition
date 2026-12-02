@@ -3,122 +3,48 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"petition/internal/blocks"
 )
 
-// ResolvedDocument is the result of resolving an Article's document locale
-// against the requested locale and fallback chain.
-type ResolvedDocument struct {
-	Locale   string
-	Document *blocks.Document
-	Stale    bool
-}
-
-// resolveArticleDocument resolves the best document for the given article
-// by walking requested locale then the fallback chain. Staleness is computed
-// by comparing the winner's sidecar hashes against the source locale document.
+// resolveArticleDocument resolves the best Published Copy for the given
+// article by locating the entity (by slug when given, else by id) and
+// delegating the Fallback Chain walk and staleness check to the module's
+// resolvePublished.
 func (s *PetitionStore) resolveArticleDocument(id int64, slug string, requestedLocale string, chain []string, stage string) (*ResolvedDocument, error) {
-	placeholders := make([]string, len(chain))
-	for i := range chain {
-		placeholders[i] = "?"
-	}
-
-	var whereClause string
-	var slugArg interface{}
+	var articleID int64
+	var sourceLocale string
+	var err error
 	if slug != "" {
-		whereClause = "a.slug = ? AND a.status = 'published'"
-		slugArg = slug
+		err = s.db.QueryRow(
+			`SELECT id, COALESCE(source_locale, 'en') FROM articles WHERE slug = ? AND status = 'published'`,
+			slug,
+		).Scan(&articleID, &sourceLocale)
 	} else {
-		whereClause = "a.id = ?"
-		slugArg = id
+		articleID = id
+		err = s.db.QueryRow(
+			`SELECT COALESCE(source_locale, 'en') FROM articles WHERE id = ?`,
+			id,
+		).Scan(&sourceLocale)
 	}
-
-	placeholdersStr := strings.Join(placeholders, ",")
-	stageArgs := []interface{}{stage}
-	for _, loc := range chain {
-		stageArgs = append(stageArgs, loc)
+	if err == sql.ErrNoRows {
+		return nil, nil
 	}
-	stageArgs = append(stageArgs, slugArg)
-
-	query := fmt.Sprintf(`
-		SELECT COALESCE(a.source_locale, 'en'), cd.locale, cd.document
-		FROM articles a
-		LEFT JOIN content_documents cd
-		  ON cd.entity_type = 'article' AND cd.entity_id = a.id AND cd.stage = ? AND cd.locale IN (%s)
-		WHERE %s`, placeholdersStr, whereClause)
-
-	rows, err := s.db.Query(query, stageArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("resolve article document: %w", err)
 	}
-	defer rows.Close()
 
-	var sourceLocale string
-	docsByLocale := make(map[string]*blocks.Document)
-	for rows.Next() {
-		var loc sql.NullString
-		var docJSON sql.NullString
-		if err := rows.Scan(&sourceLocale, &loc, &docJSON); err != nil {
-			return nil, fmt.Errorf("scan resolved doc: %w", err)
-		}
-		if docJSON.Valid && loc.Valid {
-			var doc blocks.Document
-			if err := json.Unmarshal([]byte(docJSON.String), &doc); err != nil {
-				return nil, fmt.Errorf("unmarshal resolved doc: %w", err)
-			}
-			docsByLocale[loc.String] = &doc
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate resolved docs: %w", err)
-	}
-
-	// Walk the order: requested locale first, then chain without requested
-	order := make([]string, 0, len(chain)+1)
-	order = append(order, requestedLocale)
-	for _, loc := range chain {
-		if loc != requestedLocale {
-			order = append(order, loc)
-		}
-	}
-
-	var winner *blocks.Document
-	var winnerLocale string
-	for _, loc := range order {
-		if doc, ok := docsByLocale[loc]; ok {
-			winner = doc
-			winnerLocale = loc
-			break
-		}
-	}
-	if winner == nil {
-		return nil, nil
-	}
-
-	// The source Locale is never stale against itself.
-	stale := false
-	if winnerLocale != sourceLocale {
-		if srcDoc := docsByLocale[sourceLocale]; srcDoc != nil {
-			stale = len(blocks.StaleSlots(winner, srcDoc)) > 0
-		}
-	}
-
-	return &ResolvedDocument{
-		Locale:   winnerLocale,
-		Document: winner,
-		Stale:    stale,
-	}, nil
+	return resolvePublished(s.db, entityRef{kind: entityKindArticle, id: articleID}, sourceLocale, requestedLocale, chain)
 }
 
 // Article is a blog-post-style content item tied to the petition.
 // Working Copy fields (Title, Body, ImagePath) are what the admin edits.
 // Published Copy fields (PublishedTitle, PublishedBody, PublishedImagePath)
 // are snapshots promoted on Publish. Public queries return the Published Copy.
-// Title and Body are decoded from content_documents at read time.
+// Title and Body are decoded from the Content Document module at read time.
 // DocumentJSON is the raw JSON of the working document, set only on read.
 type Article struct {
 	ID           int64
@@ -178,16 +104,12 @@ func (s *PetitionStore) CreateArticle(doc *blocks.Document, actor string, now ti
 			return AuditEntry{}, err
 		}
 
-		docJSON, err := json.Marshal(doc)
+		raw, err := encode(doc)
 		if err != nil {
-			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)
+			return AuditEntry{}, err
 		}
-		if _, err := tx.Exec(`
-			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-			VALUES (?, ?, ?, 'en', ?, 1, ?)`,
-			"article", id, "working", string(docJSON), now,
-		); err != nil {
-			return AuditEntry{}, fmt.Errorf("insert content_document: %w", err)
+		if err := insert(tx, entityRef{kind: entityKindArticle, id: id}, stageWorking, editorLocale, raw, nil, now); err != nil {
+			return AuditEntry{}, err
 		}
 
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_saved", TargetID: &id}, nil
@@ -210,20 +132,12 @@ func (s *PetitionStore) EditArticle(id int64, doc *blocks.Document, actor string
 			return AuditEntry{}, ErrArticleNotFound
 		}
 
-		docJSON, err := json.Marshal(doc)
+		raw, err := encode(doc)
 		if err != nil {
-			return AuditEntry{}, fmt.Errorf("marshal document: %w", err)
+			return AuditEntry{}, err
 		}
-		if _, err := tx.Exec(`
-			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-			VALUES (?, ?, ?, 'en', ?, 1, ?)
-			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
-				document = excluded.document,
-				rev = rev + 1,
-				updated_at = excluded.updated_at`,
-			"article", id, "working", string(docJSON), now,
-		); err != nil {
-			return AuditEntry{}, fmt.Errorf("upsert content_document: %w", err)
+		if _, err := upsertWorking(tx, entityRef{kind: entityKindArticle, id: id}, editorLocale, raw, nil, now); err != nil {
+			return AuditEntry{}, err
 		}
 
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_saved", TargetID: &id}, nil
@@ -254,56 +168,25 @@ func (s *PetitionStore) PublishArticle(id int64, slug, actor string, now time.Ti
 			return AuditEntry{}, fmt.Errorf("publish article: %w", err)
 		}
 
-		// Copy working document to published stage for one locale (en)
-		if _, err := tx.Exec(`
-			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-			SELECT entity_type, entity_id, 'published', locale, document, rev, ?
-			FROM content_documents
-			WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'
-			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
-				document = excluded.document,
-				rev = excluded.rev + 1,
-				updated_at = excluded.updated_at`,
-			now, id,
-		); err != nil {
-			return AuditEntry{}, fmt.Errorf("publish content_document: %w", err)
+		if err := promote(tx, entityRef{kind: entityKindArticle, id: id}, editorLocale, now); err != nil {
+			return AuditEntry{}, err
 		}
 
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_published", TargetID: &id}, nil
 	})
 }
 
-// readArticleWithDoc reads an Article row and its document for the given stage.
-// If stage is "working", Title comes from the articles table (for admin list view).
-func (s *PetitionStore) readArticle(id int64, slug string, stage string) (*Article, error) {
+// readArticle reads an Article row and its document for the given stage.
+func (s *PetitionStore) readArticle(id int64, stage string) (*Article, error) {
 	var a Article
 	var publishedAt, lastPublishedAt sql.NullTime
-	var query string
-	var args []interface{}
-
-	if slug != "" {
-		query = `SELECT a.id, COALESCE(a.slug,''), COALESCE(a.image_path,''), a.status, a.created_at, a.published_at,
-		        COALESCE(a.published_image_path,''), a.last_published_at,
-		        cd.document
-		 FROM articles a
-		 LEFT JOIN content_documents cd ON cd.entity_type = 'article' AND cd.entity_id = a.id AND cd.stage = ? AND cd.locale = 'en'
-		 WHERE a.slug = ? AND a.status = 'published'`
-		args = []interface{}{stage, slug}
-	} else {
-		query = `SELECT a.id, COALESCE(a.slug,''), COALESCE(a.image_path,''), a.status, a.created_at, a.published_at,
-		        COALESCE(a.published_image_path,''), a.last_published_at,
-		        cd.document
-		 FROM articles a
-		 LEFT JOIN content_documents cd ON cd.entity_type = 'article' AND cd.entity_id = a.id AND cd.stage = ? AND cd.locale = 'en'
-		 WHERE a.id = ?`
-		args = []interface{}{stage, id}
-	}
-
-	var docJSON sql.NullString
-	err := s.db.QueryRow(query, args...).Scan(
-		&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
-		&a.PublishedImagePath, &lastPublishedAt, &docJSON,
-	)
+	err := s.db.QueryRow(
+		`SELECT id, COALESCE(slug,''), COALESCE(image_path,''), status, created_at, published_at,
+		        COALESCE(published_image_path,''), last_published_at
+		 FROM articles WHERE id = ?`,
+		id,
+	).Scan(&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
+		&a.PublishedImagePath, &lastPublishedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -313,9 +196,13 @@ func (s *PetitionStore) readArticle(id int64, slug string, stage string) (*Artic
 	a.PublishedAt = nullTimeToPointer(publishedAt)
 	a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
 
-	if docJSON.Valid {
-		a.DocumentJSON = docJSON.String
-		a.Title, a.Body, _ = decodeArticleDocument(docJSON.String)
+	sd, err := load(s.db, entityRef{kind: entityKindArticle, id: id}, stage, editorLocale)
+	if err != nil {
+		return nil, fmt.Errorf("read article: %w", err)
+	}
+	if sd != nil {
+		a.DocumentJSON = sd.Raw
+		a.Title, a.Body, _ = decodeArticleDocument(sd.Raw)
 	}
 
 	return &a, nil
@@ -324,7 +211,7 @@ func (s *PetitionStore) readArticle(id int64, slug string, stage string) (*Artic
 // GetArticleByID returns the Article with the given ID, or nil if not found.
 // Returns both Working Copy and Published Copy fields (for admin use).
 func (s *PetitionStore) GetArticleByID(id int64) (*Article, error) {
-	a, err := s.readArticle(id, "", "working")
+	a, err := s.readArticle(id, stageWorking)
 	if err != nil {
 		return nil, err
 	}
@@ -332,17 +219,12 @@ func (s *PetitionStore) GetArticleByID(id int64) (*Article, error) {
 		return nil, nil
 	}
 
-	// Read published copy as well
-	var pubDocJSON sql.NullString
-	err = s.db.QueryRow(
-		`SELECT document FROM content_documents WHERE entity_type = 'article' AND entity_id = ? AND stage = 'published' AND locale = 'en'`,
-		id,
-	).Scan(&pubDocJSON)
-	if err != nil && err != sql.ErrNoRows {
+	pub, err := load(s.db, entityRef{kind: entityKindArticle, id: id}, stagePublished, editorLocale)
+	if err != nil {
 		return nil, fmt.Errorf("get article published doc: %w", err)
 	}
-	if pubDocJSON.Valid {
-		a.PublishedTitle, a.PublishedBody, _ = decodeArticleDocument(pubDocJSON.String)
+	if pub != nil {
+		a.PublishedTitle, a.PublishedBody, _ = decodeArticleDocument(pub.Raw)
 	}
 
 	return a, nil
@@ -462,11 +344,8 @@ func (s *PetitionStore) ListPublishedArticles(page, perPage int, requestedLocale
 func (s *PetitionStore) ListAllArticles() ([]Article, error) {
 	rows, err := s.db.Query(
 		`SELECT a.id, COALESCE(a.slug,''), COALESCE(a.image_path,''), a.status, a.created_at, a.published_at,
-		        COALESCE(a.published_image_path,''), a.last_published_at,
-		        wd.document, pd.document
+		        COALESCE(a.published_image_path,''), a.last_published_at
 		 FROM articles a
-		 LEFT JOIN content_documents wd ON wd.entity_type = 'article' AND wd.entity_id = a.id AND wd.stage = 'working' AND wd.locale = 'en'
-		 LEFT JOIN content_documents pd ON pd.entity_type = 'article' AND pd.entity_id = a.id AND pd.stage = 'published' AND pd.locale = 'en'
 		 ORDER BY a.created_at DESC`,
 	)
 	if err != nil {
@@ -475,27 +354,42 @@ func (s *PetitionStore) ListAllArticles() ([]Article, error) {
 	defer rows.Close()
 
 	var articles []Article
+	var ids []int64
 	for rows.Next() {
 		var a Article
 		var publishedAt, lastPublishedAt sql.NullTime
-		var wDocJSON, pDocJSON sql.NullString
 		if err := rows.Scan(&a.ID, &a.Slug, &a.ImagePath, &a.Status, &a.CreatedAt, &publishedAt,
-			&a.PublishedImagePath, &lastPublishedAt, &wDocJSON, &pDocJSON); err != nil {
+			&a.PublishedImagePath, &lastPublishedAt); err != nil {
 			return nil, fmt.Errorf("scan article: %w", err)
 		}
 		a.PublishedAt = nullTimeToPointer(publishedAt)
 		a.LastPublishedAt = nullTimeToPointer(lastPublishedAt)
-
-		if wDocJSON.Valid {
-			a.Title, a.Body, _ = decodeArticleDocument(wDocJSON.String)
-		}
-		if pDocJSON.Valid {
-			a.PublishedTitle, a.PublishedBody, _ = decodeArticleDocument(pDocJSON.String)
-		}
-
 		articles = append(articles, a)
+		ids = append(ids, a.ID)
 	}
-	return articles, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate articles: %w", err)
+	}
+
+	working, err := loadMany(s.db, entityKindArticle, ids, stageWorking, editorLocale)
+	if err != nil {
+		return nil, fmt.Errorf("list all articles: %w", err)
+	}
+	published, err := loadMany(s.db, entityKindArticle, ids, stagePublished, editorLocale)
+	if err != nil {
+		return nil, fmt.Errorf("list all articles: %w", err)
+	}
+
+	for i := range articles {
+		if wd, ok := working[articles[i].ID]; ok {
+			articles[i].Title, articles[i].Body, _ = decodeArticleDocument(wd.Raw)
+		}
+		if pd, ok := published[articles[i].ID]; ok {
+			articles[i].PublishedTitle, articles[i].PublishedBody, _ = decodeArticleDocument(pd.Raw)
+		}
+	}
+
+	return articles, nil
 }
 
 // UpdateImagePath sets the image_path for an Article.
@@ -525,17 +419,10 @@ func (s *PetitionStore) SlugExists(slug string, excludeID int64) (bool, error) {
 func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.Time) error {
 	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
 		var status, imagePath, pubImagePath string
-		var title, body, pubTitle, pubBody string
-		var wDocJSON, pDocJSON sql.NullString
-
 		err := tx.QueryRow(
-			`SELECT COALESCE(a.status,''), COALESCE(a.image_path,''), COALESCE(a.published_image_path,''),
-			        wd.document, pd.document
-			 FROM articles a
-			 LEFT JOIN content_documents wd ON wd.entity_type = 'article' AND wd.entity_id = a.id AND wd.stage = 'working' AND wd.locale = 'en'
-			 LEFT JOIN content_documents pd ON pd.entity_type = 'article' AND pd.entity_id = a.id AND pd.stage = 'published' AND pd.locale = 'en'
-			 WHERE a.id = ?`, id,
-		).Scan(&status, &imagePath, &pubImagePath, &wDocJSON, &pDocJSON)
+			`SELECT COALESCE(status,''), COALESCE(image_path,''), COALESCE(published_image_path,'')
+			 FROM articles WHERE id = ?`, id,
+		).Scan(&status, &imagePath, &pubImagePath)
 		if err == sql.ErrNoRows {
 			return AuditEntry{}, ErrArticleNotFound
 		}
@@ -546,30 +433,37 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 			return AuditEntry{}, fmt.Errorf("discard article changes: article %d is not published (status=%q)", id, status)
 		}
 
-		if wDocJSON.Valid {
-			title, body, _ = decodeArticleDocument(wDocJSON.String)
+		ref := entityRef{kind: entityKindArticle, id: id}
+		wd, err := load(tx, ref, stageWorking, editorLocale)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("discard article changes: %w", err)
 		}
-		if pDocJSON.Valid {
-			pubTitle, pubBody, _ = decodeArticleDocument(pDocJSON.String)
+		pd, err := load(tx, ref, stagePublished, editorLocale)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("discard article changes: %w", err)
 		}
 
-		if title == pubTitle && body == pubBody && imagePath == pubImagePath {
+		var title, body, pubTitle, pubBody string
+		if wd != nil {
+			title, body, _ = decodeArticleDocument(wd.Raw)
+		}
+		if pd != nil {
+			pubTitle, pubBody, _ = decodeArticleDocument(pd.Raw)
+		}
+
+		// The Article's own Unpublished changes rule, same function the
+		// badge uses. Status is already known published above, so this
+		// collapses onto exactly the diff check.
+		a := Article{
+			Status: status, Title: title, Body: body, ImagePath: imagePath,
+			PublishedTitle: pubTitle, PublishedBody: pubBody, PublishedImagePath: pubImagePath,
+		}
+		if !a.HasUnpublishedChanges() {
 			return AuditEntry{}, fmt.Errorf("discard article changes: article %d has no unpublished changes", id)
 		}
 
-		// Copy published document back to working
-		if _, err := tx.Exec(`
-			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-			SELECT entity_type, entity_id, 'working', locale, document, rev, ?
-			FROM content_documents
-			WHERE entity_type = 'article' AND entity_id = ? AND stage = 'published' AND locale = 'en'
-			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
-				document = excluded.document,
-				rev = excluded.rev + 1,
-				updated_at = excluded.updated_at`,
-			now, id,
-		); err != nil {
-			return AuditEntry{}, fmt.Errorf("discard content_document: %w", err)
+		if err := reset(tx, ref, editorLocale, now); err != nil {
+			return AuditEntry{}, fmt.Errorf("discard article changes: %w", err)
 		}
 
 		// Reset image_path to published copy
@@ -583,112 +477,19 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 	})
 }
 
-// BulkAvailableLocales returns, for each entity ID, the distinct locale codes
-// that have a content_document row for the given entity type and stage, in one
-// bulk query. IDs with no rows are absent from the map.
-func (s *PetitionStore) BulkAvailableLocales(entityType string, entityIDs []int64, stage string) (map[int64][]string, error) {
-	if len(entityIDs) == 0 {
-		return map[int64][]string{}, nil
-	}
-
-	placeholders := make([]string, len(entityIDs))
-	args := make([]interface{}, 0, len(entityIDs)+2)
-	args = append(args, entityType)
-	for i, id := range entityIDs {
-		placeholders[i] = "?"
-		args = append(args, id)
-	}
-	args = append(args, stage)
-
-	query := fmt.Sprintf(
-		`SELECT entity_id, locale FROM content_documents WHERE entity_type = ? AND entity_id IN (%s) AND stage = ?`,
-		strings.Join(placeholders, ","),
-	)
-	rows, err := s.db.Query(query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("bulk available locales: %w", err)
-	}
-	defer rows.Close()
-
-	result := make(map[int64][]string)
-	for rows.Next() {
-		var entityID int64
-		var locale string
-		if err := rows.Scan(&entityID, &locale); err != nil {
-			return nil, fmt.Errorf("scan bulk available locale: %w", err)
-		}
-		result[entityID] = append(result[entityID], locale)
-	}
-	return result, rows.Err()
-}
-
-// AvailableLocales returns the distinct locale codes that have a content_document
-// row for the given entity type, entity ID, and stage.
-func (s *PetitionStore) AvailableLocales(entityType string, entityID int64, stage string) ([]string, error) {
-	rows, err := s.db.Query(
-		`SELECT DISTINCT locale FROM content_documents WHERE entity_type = ? AND entity_id = ? AND stage = ?`,
-		entityType, entityID, stage,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("available locales: %w", err)
-	}
-	defer rows.Close()
-	var locales []string
-	for rows.Next() {
-		var loc string
-		if err := rows.Scan(&loc); err != nil {
-			return nil, fmt.Errorf("scan available locale: %w", err)
-		}
-		locales = append(locales, loc)
-	}
-	return locales, rows.Err()
-}
-
-// RevInfo holds the current revision metadata for a content document.
-type RevInfo struct {
-	Rev     int
-	Hash    string
-	SavedBy string
-	SavedAt time.Time
-}
-
 // GetContentDocumentRev fetches the current revision info for an article's working copy.
 // Returns nil if no working copy exists.
 func (s *PetitionStore) GetContentDocumentRev(id int64) (*RevInfo, error) {
-	var info RevInfo
-	var hash, savedBy sql.NullString
-	var savedAt sql.NullTime
-	err := s.db.QueryRow(
-		`SELECT rev, last_saved_hash, last_saved_by, last_saved_at
-		 FROM content_documents
-		 WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en'`,
-		id,
-	).Scan(&info.Rev, &hash, &savedBy, &savedAt)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get content document rev: %w", err)
-	}
-	if hash.Valid {
-		info.Hash = hash.String
-	}
-	if savedBy.Valid {
-		info.SavedBy = savedBy.String
-	}
-	if savedAt.Valid {
-		info.SavedAt = savedAt.Time
-	}
-	return &info, nil
+	return revInfo(s.db, entityRef{kind: entityKindArticle, id: id}, editorLocale)
 }
 
 // CreateArticleContent creates a new draft Article and its working copy in one
 // transaction. No audit entry is written. The returned hash is the digest of the
 // canonicalized document bytes.
 func (s *PetitionStore) CreateArticleContent(doc *blocks.Document, actor string, now time.Time) (id int64, rev int, hash string, err error) {
-	docJSON, err := json.Marshal(doc)
+	raw, err := encode(doc)
 	if err != nil {
-		return 0, 0, "", fmt.Errorf("marshal document: %w", err)
+		return 0, 0, "", err
 	}
 
 	tx, err := s.db.Begin()
@@ -709,13 +510,12 @@ func (s *PetitionStore) CreateArticleContent(doc *blocks.Document, actor string,
 		return 0, 0, "", err
 	}
 
-	h := blocks.DocumentDigest(docJSON)
-	if _, err := tx.Exec(`
-		INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, last_saved_hash, last_saved_by, last_saved_at, updated_at)
-		VALUES (?, ?, ?, 'en', ?, 1, ?, ?, ?, ?)`,
-		"article", id, "working", string(docJSON), h, actor, now, now,
-	); err != nil {
-		return 0, 0, "", fmt.Errorf("insert content_document: %w", err)
+	// PRESERVED: see #220 — the hash is the digest of the re-encoded bytes,
+	// not necessarily the caller's own bytes.
+	h := blocks.DocumentDigest([]byte(raw))
+	stamp := &saveStamp{Hash: h, SavedBy: actor, SavedAt: now}
+	if err := insert(tx, entityRef{kind: entityKindArticle, id: id}, stageWorking, editorLocale, raw, stamp, now); err != nil {
+		return 0, 0, "", err
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -728,36 +528,20 @@ func (s *PetitionStore) CreateArticleContent(doc *blocks.Document, actor string,
 // EditArticleContent updates the working copy document only if the rev matches.
 // On success, returns (newRev, nil, nil). On rev conflict, returns (0, conflictInfo, nil).
 func (s *PetitionStore) EditArticleContent(id int64, doc *blocks.Document, rev int, hash string, actor string, now time.Time) (newRev int, conflict *RevInfo, err error) {
-	docJSON, err := json.Marshal(doc)
+	raw, err := encode(doc)
 	if err != nil {
-		return 0, nil, fmt.Errorf("marshal document: %w", err)
+		return 0, nil, err
 	}
 
-	res, err := s.db.Exec(`
-		UPDATE content_documents
-		SET document = ?, rev = rev + 1, last_saved_hash = ?, last_saved_by = ?, last_saved_at = ?, updated_at = ?
-		WHERE entity_type = 'article' AND entity_id = ? AND stage = 'working' AND locale = 'en' AND rev = ?`,
-		string(docJSON), hash, actor, now, now, id, rev,
-	)
+	stamp := saveStamp{Hash: hash, SavedBy: actor, SavedAt: now}
+	newRev, conflict, err = saveWorking(s.db, entityRef{kind: entityKindArticle, id: id}, editorLocale, raw, rev, stamp, now)
+	if errors.Is(err, errNoWorkingCopy) {
+		return 0, nil, fmt.Errorf("article %d has no working copy", id)
+	}
 	if err != nil {
-		return 0, nil, fmt.Errorf("edit content_document: %w", err)
+		return 0, nil, err
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return 0, nil, fmt.Errorf("rows affected: %w", err)
-	}
-	if n == 0 {
-		conflict, err = s.GetContentDocumentRev(id)
-		if err != nil {
-			return 0, nil, err
-		}
-		if conflict == nil {
-			return 0, nil, fmt.Errorf("article %d has no working copy", id)
-		}
-		return 0, conflict, nil
-	}
-
-	return rev + 1, nil, nil
+	return newRev, conflict, nil
 }
 
 var ErrArticleNotFound = fmt.Errorf("article not found")
