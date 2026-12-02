@@ -31,14 +31,9 @@ func TestArticleStaging_editOnlyMutatesWorkingCopy(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Original Title", "<p>Original body</p>"), "admin@example.com", now)
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Original Title", "<p>Original body</p>"), "admin@example.com", now)
 
-	if err := s.EditArticle(id, blocks.ArticleBodyToDocument("Edited Title", "<p>Edited body</p>"), "admin@example.com", now); err != nil {
-		t.Fatalf("EditArticle: %v", err)
-	}
+	fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Edited Title", "<p>Edited body</p>"), rev, "admin@example.com", now)
 
 	a, err := s.GetArticleByID(id)
 	if err != nil {
@@ -62,10 +57,7 @@ func TestArticleStaging_firstPublishCopiesWorkingToPublished(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("First Title", "<p>First body</p>"), "admin@example.com", now)
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("First Title", "<p>First body</p>"), "admin@example.com", now)
 
 	if err := s.PublishArticle(id, "first-title", "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
@@ -99,10 +91,7 @@ func TestArticleStaging_rePublishUpdatesPublishedCopyOnly(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("First Title", "<p>First body</p>"), "admin@example.com", now)
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("First Title", "<p>First body</p>"), "admin@example.com", now)
 
 	if err := s.PublishArticle(id, "frozen-slug", "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
@@ -111,9 +100,7 @@ func TestArticleStaging_rePublishUpdatesPublishedCopyOnly(t *testing.T) {
 	clock.t = clock.t.Add(1 * time.Hour)
 	later := clock.Now()
 
-	if err := s.EditArticle(id, blocks.ArticleBodyToDocument("Edited Title", "<p>Edited body</p>"), "admin@example.com", later); err != nil {
-		t.Fatalf("EditArticle: %v", err)
-	}
+	fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Edited Title", "<p>Edited body</p>"), rev, "admin@example.com", later)
 
 	if err := s.PublishArticle(id, "frozen-slug", "admin@example.com", later); err != nil {
 		t.Fatalf("PublishArticle (re-publish): %v", err)
@@ -145,10 +132,7 @@ func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Working Title", "<p>Working body</p>"), "admin@example.com", now)
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Working Title", "<p>Working body</p>"), "admin@example.com", now)
 
 	if err := s.PublishArticle(id, "my-slug", "admin@example.com", now); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
@@ -157,9 +141,7 @@ func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
 	clock.t = clock.t.Add(1 * time.Hour)
 	later := clock.Now()
 
-	if err := s.EditArticle(id, blocks.ArticleBodyToDocument("Edited Working", "<p>Edited working body</p>"), "admin@example.com", later); err != nil {
-		t.Fatalf("EditArticle: %v", err)
-	}
+	fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Edited Working", "<p>Edited working body</p>"), rev, "admin@example.com", later)
 
 	bySlug, err := s.GetArticleBySlug("my-slug", "en", []string{"en", "de", "fr"})
 	if err != nil {
@@ -196,16 +178,10 @@ func TestArticleStaging_publicQueriesReturnPublishedCopy(t *testing.T) {
 func TestArticleStaging_listPublishedOrderByFirstPublishedAt(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id1, err := s.CreateArticle(blocks.ArticleBodyToDocument("First Article", "<p>Body 1</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle 1: %v", err)
-	}
+	id1, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("First Article", "<p>Body 1</p>"), "admin@example.com", clock.Now())
 
 	clock.t = clock.t.Add(1 * time.Hour)
-	id2, err := s.CreateArticle(blocks.ArticleBodyToDocument("Second Article", "<p>Body 2</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle 2: %v", err)
-	}
+	id2, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Second Article", "<p>Body 2</p>"), "admin@example.com", clock.Now())
 
 	// Publish second first, then first — order should be by first-published-at, not creation order.
 	if err := s.PublishArticle(id2, "second", "admin@example.com", clock.Now()); err != nil {
@@ -236,15 +212,9 @@ func TestArticleStaging_listPublishedOrderByFirstPublishedAt(t *testing.T) {
 func TestArticleStaging_rePublishDoesNotChangeNewsOrder(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id1, err := s.CreateArticle(blocks.ArticleBodyToDocument("Article A", "<p>Body A</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle 1: %v", err)
-	}
+	id1, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Article A", "<p>Body A</p>"), "admin@example.com", clock.Now())
 	clock.t = clock.t.Add(1 * time.Hour)
-	id2, err := s.CreateArticle(blocks.ArticleBodyToDocument("Article B", "<p>Body B</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle 2: %v", err)
-	}
+	id2, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Article B", "<p>Body B</p>"), "admin@example.com", clock.Now())
 
 	now1 := clock.Now()
 	s.PublishArticle(id1, "article-a", "admin@example.com", now1)
@@ -270,12 +240,9 @@ func TestArticleStaging_rePublishDoesNotChangeNewsOrder(t *testing.T) {
 func TestArticleStaging_publishRejectsEmptySlug(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("No Slug", "<p>Body</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("No Slug", "<p>Body</p>"), "admin@example.com", clock.Now())
 
-	err = s.PublishArticle(id, "", "admin@example.com", clock.Now())
+	err := s.PublishArticle(id, "", "admin@example.com", clock.Now())
 	if err == nil {
 		t.Fatal("PublishArticle with empty slug should fail")
 	}
@@ -284,10 +251,7 @@ func TestArticleStaging_publishRejectsEmptySlug(t *testing.T) {
 func TestArticleStaging_getBySlugRequiresPublished(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Draft Article", "<p>Draft body</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Draft Article", "<p>Draft body</p>"), "admin@example.com", clock.Now())
 
 	if err := s.PublishArticle(id, "draft-slug", "admin@example.com", clock.Now()); err != nil {
 		t.Fatalf("PublishArticle: %v", err)
@@ -313,10 +277,7 @@ func TestArticleStaging_getBySlugRequiresPublished(t *testing.T) {
 func TestArticleStaging_imagePathUpdateWorksOnWorkingCopy(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Image Test", "<p>Body</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Image Test", "<p>Body</p>"), "admin@example.com", clock.Now())
 
 	s.PublishArticle(id, "image-test", "admin@example.com", clock.Now())
 
@@ -339,10 +300,7 @@ func TestArticleStaging_imagePathUpdateWorksOnWorkingCopy(t *testing.T) {
 func TestArticleStaging_publishPromotesImagePath(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Image Promote", "<p>Body</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Image Promote", "<p>Body</p>"), "admin@example.com", clock.Now())
 
 	s.UpdateImagePath(id, "/uploads/1.jpg")
 
@@ -478,10 +436,7 @@ func TestArticleStaging_discardResetsWorkingCopyToPublishedCopy(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Original Title", "<p>Original body</p>"), "admin@example.com", now)
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Original Title", "<p>Original body</p>"), "admin@example.com", now)
 	s.UpdateImagePath(id, "/uploads/orig.jpg")
 
 	if err := s.PublishArticle(id, "original", "admin@example.com", now); err != nil {
@@ -491,9 +446,7 @@ func TestArticleStaging_discardResetsWorkingCopyToPublishedCopy(t *testing.T) {
 	// Edit Working Copy to different values
 	clock.t = clock.t.Add(1 * time.Hour)
 	later := clock.Now()
-	if err := s.EditArticle(id, blocks.ArticleBodyToDocument("Edited Title", "<p>Edited body</p>"), "admin@example.com", later); err != nil {
-		t.Fatalf("EditArticle: %v", err)
-	}
+	fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Edited Title", "<p>Edited body</p>"), rev, "admin@example.com", later)
 	s.UpdateImagePath(id, "/uploads/edited.jpg")
 
 	a, err := s.GetArticleByID(id)
@@ -531,12 +484,9 @@ func TestArticleStaging_discardOnDraftFails(t *testing.T) {
 	s, db, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Draft Title", "<p>Draft body</p>"), "admin@example.com", now)
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Draft Title", "<p>Draft body</p>"), "admin@example.com", now)
 
-	err = s.DiscardArticleChanges(id, "admin@example.com", now)
+	err := s.DiscardArticleChanges(id, "admin@example.com", now)
 	if err == nil {
 		t.Fatal("DiscardArticleChanges on a draft should return an error")
 	}
@@ -552,15 +502,12 @@ func TestArticleStaging_discardAuditEntry(t *testing.T) {
 	s, db, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Audit Discard", "<p>Body</p>"), "admin@example.com", now)
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Audit Discard", "<p>Body</p>"), "admin@example.com", now)
 	s.PublishArticle(id, "audit-discard", "admin@example.com", now)
 
 	clock.t = clock.t.Add(1 * time.Hour)
 	later := clock.Now()
-	s.EditArticle(id, blocks.ArticleBodyToDocument("Changed Title", "<p>Changed body</p>"), "admin@example.com", later)
+	fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Changed Title", "<p>Changed body</p>"), rev, "admin@example.com", later)
 
 	if err := s.DiscardArticleChanges(id, "admin@example.com", later); err != nil {
 		t.Fatalf("DiscardArticleChanges: %v", err)
@@ -577,10 +524,7 @@ func TestArticleStaging_discardOnCleanPublishFails(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 	now := clock.Now()
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Clean Publish", "<p>Body</p>"), "admin@example.com", now)
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Clean Publish", "<p>Body</p>"), "admin@example.com", now)
 	s.PublishArticle(id, "clean-publish", "admin@example.com", now)
 
 	a, err := s.GetArticleByID(id)
@@ -599,10 +543,7 @@ func TestArticleStaging_discardOnCleanPublishFails(t *testing.T) {
 
 func TestArticleStaging_draftHasNoSlugOrPublishedAt(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Draft Only", "<p>Draft body</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Draft Only", "<p>Draft body</p>"), "admin@example.com", clock.Now())
 
 	a, err := s.GetArticleByID(id)
 	if err != nil {
@@ -644,10 +585,7 @@ func TestArticleStaging_migrationIsIdempotent(t *testing.T) {
 func TestArticleStaging_auditLogOnPublish(t *testing.T) {
 	s, db, clock := newArticleStagingTestStore(t)
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Audit Publish", "<p>Body</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, _ := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Audit Publish", "<p>Body</p>"), "admin@example.com", clock.Now())
 
 	s.PublishArticle(id, "audit-publish", "admin@example.com", clock.Now())
 
@@ -668,10 +606,7 @@ func TestArticleStaging_auditLogOnPublish(t *testing.T) {
 func TestArticleStaging_unpublishedChangesDetection(t *testing.T) {
 	s, _, clock := newArticleStagingTestStore(t)
 
-	id, err := s.CreateArticle(blocks.ArticleBodyToDocument("Original", "<p>Original body</p>"), "admin@example.com", clock.Now())
-	if err != nil {
-		t.Fatalf("CreateArticle: %v", err)
-	}
+	id, rev := fixtureCreateArticle(t, s, blocks.ArticleBodyToDocument("Original", "<p>Original body</p>"), "admin@example.com", clock.Now())
 
 	s.PublishArticle(id, "original", "admin@example.com", clock.Now())
 
@@ -686,7 +621,7 @@ func TestArticleStaging_unpublishedChangesDetection(t *testing.T) {
 		t.Errorf("working body should equal published body when no changes: %q vs %q", a.Body, a.PublishedBody)
 	}
 
-	s.EditArticle(id, blocks.ArticleBodyToDocument("Modified Title", "<p>Modified body</p>"), "admin@example.com", clock.Now())
+	fixtureEditArticle(t, s, id, blocks.ArticleBodyToDocument("Modified Title", "<p>Modified body</p>"), rev, "admin@example.com", clock.Now())
 
 	a, err = s.GetArticleByID(id)
 	if err != nil {

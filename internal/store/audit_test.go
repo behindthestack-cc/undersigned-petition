@@ -222,11 +222,17 @@ func TestCreateSessionWithAudit(t *testing.T) {
 func TestPublishPetitionBody_targetID(t *testing.T) {
 	s, db := newTestStore(t)
 
-	// First save the working copy (no version mint)
+	// First save the working copy (no version mint), through the optimistic
+	// autosave operation rather than the non-optimistic EditPetitionBody —
+	// this test's subject is PublishPetitionBody's audit target_id, not the
+	// save path. See #230/#232.
 	h := "test-hash"
-	_, err := s.EditPetitionBody(blocks.PetitionBodyToDocument("new body text"), h, "admin@example.com", testNow)
+	_, conflict, err := s.EditPetitionBodyOptimistic(blocks.PetitionBodyToDocument("new body text"), 1, h, "admin@example.com", testNow)
 	if err != nil {
-		t.Fatalf("EditPetitionBody: %v", err)
+		t.Fatalf("EditPetitionBodyOptimistic: %v", err)
+	}
+	if conflict != nil {
+		t.Fatalf("EditPetitionBodyOptimistic: unexpected conflict")
 	}
 
 	// Now publish (mints a version)
