@@ -99,18 +99,11 @@ func (s *PetitionStore) resolveArticleDocument(id int64, slug string, requestedL
 		return nil, nil
 	}
 
-	// Compute staleness: compare sidecar hashes against source locale's document
+	// The source Locale is never stale against itself.
 	stale := false
-	if winnerLocale != sourceLocale && len(winner.Translation) > 0 {
-		srcDoc := docsByLocale[sourceLocale]
-		if srcDoc != nil {
-			for path, entry := range winner.Translation {
-				srcHash := blocks.SourceHashForSlot(srcDoc, path)
-				if srcHash != "" && srcHash != entry.SourceHash {
-					stale = true
-					break
-				}
-			}
+	if winnerLocale != sourceLocale {
+		if srcDoc := docsByLocale[sourceLocale]; srcDoc != nil {
+			stale = len(blocks.StaleSlots(winner, srcDoc)) > 0
 		}
 	}
 

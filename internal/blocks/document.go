@@ -1,11 +1,9 @@
 package blocks
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"html"
-	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
@@ -130,20 +128,6 @@ func PlainText(s string) string {
 		}
 	}
 	return html.UnescapeString(buf.String())
-}
-
-// DocumentHTML extracts the rendered HTML from a petition-style document
-// (single rich_text block). Returns empty string for empty documents.
-func DocumentHTML(doc *Document) string {
-	if doc == nil {
-		return ""
-	}
-	for _, b := range doc.Blocks {
-		if b.Type == BlockTypeRichText && b.RichText != nil {
-			return b.RichText.HTML
-		}
-	}
-	return ""
 }
 
 type SlotPath string
@@ -496,76 +480,4 @@ func unmarshalBlock(raw json.RawMessage) (Block, error) {
 func isRegisteredType(t BlockType) bool {
 	_, ok := lookupTypeDef(t)
 	return ok
-}
-
-// tokenizeHash splits s into lowercase alphanumeric tokens and returns the
-// SHA-256 hex digest of their space-joined form. Used for staleness comparison.
-func tokenizeHash(s string) string {
-	tokens := wordTokens(s)
-	digest := sha256.Sum256([]byte(strings.Join(tokens, " ")))
-	return fmt.Sprintf("%x", digest)
-}
-
-var wordSplitRE = regexp.MustCompile(`[^a-z0-9]+`)
-
-func wordTokens(s string) []string {
-	s = strings.ToLower(s)
-	parts := wordSplitRE.Split(s, -1)
-	var out []string
-	for _, p := range parts {
-		if p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// ExtractSlotText extracts the text content for a given slot path from a
-// Document. Slot paths follow the convention "<blockID>.<field>" e.g.
-// "<block-a>.html", "<block-b>.text", "$.title" for the envelope title.
-// Returns "" if the path cannot be resolved.
-func ExtractSlotText(doc *Document, path SlotPath) string {
-	if doc == nil {
-		return ""
-	}
-	s := string(path)
-	if s == "$.title" {
-		if doc.Title != nil {
-			return *doc.Title
-		}
-		return ""
-	}
-	if !strings.HasPrefix(s, "<") {
-		return ""
-	}
-	closeBracket := strings.Index(s, ">")
-	if closeBracket < 0 {
-		return ""
-	}
-	blockID := s[1:closeBracket]
-	remainder := s[closeBracket+1:]
-	if !strings.HasPrefix(remainder, ".") {
-		return ""
-	}
-	fieldName := remainder[1:]
-	for i := range doc.Blocks {
-		if doc.Blocks[i].ID == blockID {
-			textPtr := resolveFieldText(&doc.Blocks[i], fieldName)
-			if textPtr != nil {
-				return *textPtr
-			}
-			return ""
-		}
-	}
-	return ""
-}
-
-// SourceHashForSlot computes the tokenize-hash of the text in the given slot
-// of doc. Returns "" if the slot cannot be resolved.
-func SourceHashForSlot(doc *Document, path SlotPath) string {
-	text := ExtractSlotText(doc, path)
-	if text == "" {
-		return ""
-	}
-	return tokenizeHash(text)
 }
