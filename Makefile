@@ -110,7 +110,15 @@ fmt-check: ## Fail and list files if any tracked Go file is not gofmt-clean
 	if [ -n "$$out" ]; then echo "ERROR: not gofmt-formatted (run 'make fmt'):"; echo "$$out"; exit 1; fi
 
 .PHONY: check
-check: fmt-check vet js-test test css-check ## The Guardrail: fmt-check, vet, JS tests, Go tests, stale-CSS check
+check: fmt-check vet js-test test css-check pin-check ## The Guardrail: fmt-check, vet, JS tests, Go tests, stale-CSS check, Playwright pin check
+
+.PHONY: pin-check
+pin-check: ## Fail if a sandcastle Dockerfile's PLAYWRIGHT_VERSION differs from package-lock.json
+	@lock=$$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version"); \
+	rc=0; for f in .sandcastle_*/Dockerfile; do \
+		v=$$(sed -n 's/^ARG PLAYWRIGHT_VERSION=//p' "$$f"); \
+		if [ "$$v" != "$$lock" ]; then echo "ERROR: $$f pins PLAYWRIGHT_VERSION=$$v, package-lock.json has $$lock"; rc=1; fi; \
+	done; exit $$rc
 
 ##@ Smoke Suite
 

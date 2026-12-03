@@ -33,7 +33,12 @@ PORT="${3:-18281}"
 T="$(mktemp -d "${TMPDIR:-/tmp}/behaviour-diff.XXXXXX")"
 echo "behaviour-diff: captures kept in $T (a=$SHA_A b=$SHA_B)" >&2
 PID=""
-trap '[ -n "$PID" ] && kill "$PID" 2>/dev/null || true' EXIT
+# Per-commit build/archive dirs go on any exit (incl. a failed build); captures stay.
+cleanup() {
+  [ -n "$PID" ] && kill "$PID" 2>/dev/null || true
+  rm -rf "$T/a-src" "$T/b-src" "$T/a-bin" "$T/b-bin" "$T/fixture.db"
+}
+trap cleanup EXIT
 
 build() { # build <sha> <name>: archive + go build into $T/<name>-bin
   mkdir -p "$T/$2-src"
@@ -77,11 +82,12 @@ PATHS=(/ /de/ /en/ /fr/ /pl/ /xx/ /news /de/news /en/news /fr/news /pl/news
   /admin/signatures/1 /admin/signatures/2 /admin/signatures/999 /admin/signatures/export.csv /admin/nope
   /sign /admin/logout /admin/uploads /admin/signatures/bulk)
 
-capture() { # capture <name> : run <name>-bin on a copy of the fixture, capture into $T/<name>
+capture() ( # capture <name> : run <name>-bin on a copy of the fixture, capture into $T/<name> (subshell: cwd does not leak)
   local name="$1" out="$T/$1" rt="$T/$1-rt" B="http://127.0.0.1:$PORT" jar tok i=0 who p m f c x
   mkdir -p "$out" "$rt/uploads"
   cp "$FIX" "$rt/p.db"; cp "$FIXDIR/pixel.png" "$rt/uploads/$UPSHA.png"
   cp "$T/$name-bin" "$rt/petition"
+  trap '[ -n "${PID:-}" ] && kill "$PID" 2>/dev/null || true' EXIT   # subshell: PID is not seen by the parent trap
   cd "$rt"   # no .env here: no SMTP, no OpenRouter
   env -i PATH="$PATH" HOME="$HOME" DB_PATH="$rt/p.db" ADDR="127.0.0.1:$PORT" SITE_URL="http://site.test" \
     CSRF_KEY=0123456789abcdef0123456789abcdef ./petition >"$rt/server.log" 2>&1 & PID=$!
@@ -111,7 +117,7 @@ capture() { # capture <name> : run <name>-bin on a copy of the fixture, capture 
   cd "$T"
   rm -rf "$rt"
   echo "behaviour-diff: captured $i requests for $name" >&2
-}
+)
 
 capture a
 capture b
