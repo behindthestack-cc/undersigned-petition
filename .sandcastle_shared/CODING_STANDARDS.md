@@ -6,18 +6,26 @@ Tests verify behavior through public interfaces, not implementation details. Cod
 
 ### Good Tests
 
+Use the standard library `testing` package only (`t.Fatalf`, `t.Errorf`, got/want). The module deliberately has no test dependencies: no assertion libraries, no mock frameworks.
+
 Integration-style tests that exercise real code paths through public APIs. They describe *what* the system does, not *how*.
 
 ```go
 // GOOD: Tests observable behavior through the public interface
 func TestCreateUser_MakesUserRetrievable(t *testing.T) {
     user, err := CreateUser(ctx, CreateUserParams{Name: "Alice"})
-    require.NoError(t, err)
+    if err != nil {
+        t.Fatalf("CreateUser: %v", err)
+    }
 
-    retrieved, err := GetUser(ctx, user.ID)
-    require.NoError(t, err)
+    got, err := GetUser(ctx, user.ID)
+    if err != nil {
+        t.Fatalf("GetUser: %v", err)
+    }
 
-    assert.Equal(t, "Alice", retrieved.Name)
+    if want := "Alice"; got.Name != want {
+        t.Errorf("Name = %q, want %q", got.Name, want)
+    }
 }
 ```
 
@@ -30,25 +38,30 @@ Guidelines:
 ### Bad Tests
 
 ```go
-// BAD: Mocks internal collaborator, tests HOW not WHAT
+// BAD: Hand-rolled spy on an internal collaborator, tests HOW not WHAT
 func TestCheckout_CallsPaymentServiceProcess(t *testing.T) {
-    ctrl := gomock.NewController(t)
-    mockPayment := NewMockPaymentService(ctrl)
-    mockPayment.EXPECT().Process(cart.Total).Return(nil)
+    spy := &spyPayment{}
 
-    err := Checkout(ctx, cart, mockPayment)
-    require.NoError(t, err)
-    // Test asserts on internal call, not behavior
+    if err := Checkout(ctx, cart, spy); err != nil {
+        t.Fatalf("Checkout: %v", err)
+    }
+    if spy.calls != 1 {
+        t.Errorf("Process calls = %d, want 1", spy.calls)
+    }
+    // Asserts on an internal call, not behavior
 }
 
 // BAD: Bypasses the interface to verify via database
 func TestCreateUser_SavesToDatabase(t *testing.T) {
-    _, err := CreateUser(ctx, CreateUserParams{Name: "Alice"})
-    require.NoError(t, err)
+    if _, err := CreateUser(ctx, CreateUserParams{Name: "Alice"}); err != nil {
+        t.Fatalf("CreateUser: %v", err)
+    }
 
     var name string
-    err = db.QueryRow("SELECT name FROM users WHERE name = $1", "Alice").Scan(&name)
-    require.NoError(t, err)
+    err := db.QueryRow("SELECT name FROM users WHERE name = $1", "Alice").Scan(&name)
+    if err != nil {
+        t.Fatalf("query: %v", err)
+    }
     // Bypasses public API to verify via side channel
 }
 ```
@@ -63,7 +76,7 @@ Red flags:
 
 ### Mocking
 
-Mock at system boundaries only:
+Fake at system boundaries only:
 - External APIs (payment, email, etc.)
 - Time/randomness
 - File system or databases when a real instance isn't practical

@@ -19,9 +19,9 @@ const contentDocumentTableName = "content_documents"
 //     Allow both names; a missing one is not an error.
 var filesAllowedToNameTheTable = map[string]bool{
 	"content_document.go": true,
-	"db.go":                true,
-	"uploads_gc.go":        true,
-	"uploads.go":           true,
+	"db.go":               true,
+	"uploads_gc.go":       true,
+	"uploads.go":          true,
 }
 
 // TestContentDocumentOwnership fails, naming the file, when any store

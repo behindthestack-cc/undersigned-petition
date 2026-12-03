@@ -19,3 +19,8 @@ node_modules
 /.claude/
 /.idea/
 .DS_Store
+# Playwright output
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
