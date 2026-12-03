@@ -35,7 +35,9 @@ If applicable, use RGR to complete the task.
 
 # FEEDBACK LOOPS
 
-Before committing, run `go vet ./...` and `make test` to ensure the tests pass.
+Before committing, run `make check` and make sure it is green.
+
+If the change touches `internal/web/static/js/` or `internal/web/templates/admin_*`, also run `make e2e`.
 
 # COMMIT
 
