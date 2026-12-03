@@ -4,6 +4,12 @@ Review the code changes on branch `{{BRANCH}}` and improve code clarity, consist
 
 # CONTEXT
 
+## Ticket
+
+Issue {{TASK_ID}}: {{ISSUE_TITLE}}
+
+!`gh issue view {{TASK_ID}} || gh api repos/{owner}/{repo}/issues/{{TASK_ID}} --jq .body`
+
 ## Branch diff
 
 !`git diff {{TARGET_BRANCH}}...{{BRANCH}}`
@@ -40,7 +46,7 @@ Review the code changes on branch `{{BRANCH}}` and improve code clarity, consist
 
 5. **Apply project standards**: Follow the coding standards defined in @.sandcastle_shared/CODING_STANDARDS.md
 
-6. **Preserve functionality**: Never change what the code does - only how it does it. All original features, outputs, and behaviors must remain intact.
+6. **Preserve functionality**: Never change what the code does - only how it does it. All original features, outputs, and behaviors must remain intact. Everything the ticket above explicitly asks for counts as functionality and stays, even if it looks like noise (a comment, a stub line); refine only the code around it.
 
 # EXECUTION
 
