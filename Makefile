@@ -112,6 +112,12 @@ fmt-check: ## Fail and list files if any tracked Go file is not gofmt-clean
 .PHONY: check
 check: fmt-check vet js-test test css-check ## The Guardrail: fmt-check, vet, JS tests, Go tests, stale-CSS check
 
+##@ Smoke Suite
+
+.PHONY: e2e
+e2e: node_modules ## Smoke Suite: real Chromium vs real server on throwaway DB (once: npx playwright install chromium)
+	npx playwright test
+
 ##@ Admin / DB
 
 .PHONY: gc-uploads
