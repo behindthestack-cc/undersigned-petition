@@ -1,6 +1,7 @@
 {
   "devDependencies": {
     "@ai-hero/sandcastle": "^0.12.0",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/cli": "^4.3.2",
     "tailwindcss": "^4.0.0"
   },
