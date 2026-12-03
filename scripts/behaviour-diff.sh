@@ -115,6 +115,15 @@ capture() { # capture <name> : run <name>-bin on a copy of the fixture, capture 
 
 capture a
 capture b
+
+# Fixture self-check: Article 3's de copy must render the Stale notice (de
+# i18n content.stale_notice), and the fresh de copy of Article 1 must not.
+for n in a b; do
+  grep -q "Das Original wurde" "$T/$n/anon/GET__de_news_gamma.body" \
+    || { echo "behaviour-diff: fixture broken: /de/news/gamma shows no stale notice in $n" >&2; exit 2; }
+  ! grep -q "Das Original wurde" "$T/$n/anon/GET__de_news_alpha.body" \
+    || { echo "behaviour-diff: fixture broken: /de/news/alpha unexpectedly stale in $n" >&2; exit 2; }
+done
 rm -rf "$T/a-src" "$T/b-src" "$T/a-bin" "$T/b-bin" "$T/fixture.db"
 
 cd "$T"
