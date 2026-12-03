@@ -1448,24 +1448,7 @@ function bindGapEvents() {
     form.addEventListener('submit', function(e) {
       e.preventDefault();
       var action = form.getAttribute('action') || '';
-      session.settle(action).then(function(result) {
-        if (!result.allowed) return;
-
-        var docObj = buildDocument();
-        document.querySelectorAll('[name="body"]').forEach(function(el) {
-          el.value = JSON.stringify(docObj);
-        });
-        document.querySelectorAll('[name="title"]').forEach(function(el) {
-          if (el !== titleInput) {
-            el.value = titleInput.value;
-          }
-        });
-
-        var revInput = form.querySelector('input[name="rev"]');
-        if (revInput) revInput.value = result.rev;
-
-        form.submit();
-      });
+      session.settleAndSubmit(form, action);
     });
   });
 

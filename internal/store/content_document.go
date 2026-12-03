@@ -210,50 +210,6 @@ func insert(q querier, ref entityRef, stage, locale, raw string, stamp *saveStam
 	return nil
 }
 
-// upsertWorking inserts the Working Copy at rev 1, or else sets its document,
-// rev + 1 and updated_at. A non-nil stamp also sets the three stamp columns
-// on both branches; a nil stamp leaves them untouched on update (NULL on
-// insert). Returns the resulting rev.
-func upsertWorking(q querier, ref entityRef, locale, raw string, stamp *saveStamp, now time.Time) (int, error) {
-	var err error
-	if stamp != nil {
-		_, err = q.Exec(`
-			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, last_saved_hash, last_saved_by, last_saved_at, updated_at)
-			VALUES (?, ?, 'working', ?, ?, 1, ?, ?, ?, ?)
-			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
-				document = excluded.document,
-				rev = rev + 1,
-				last_saved_hash = excluded.last_saved_hash,
-				last_saved_by = excluded.last_saved_by,
-				last_saved_at = excluded.last_saved_at,
-				updated_at = excluded.updated_at`,
-			ref.kind, ref.id, locale, raw, stamp.Hash, stamp.SavedBy, stamp.SavedAt, now,
-		)
-	} else {
-		_, err = q.Exec(`
-			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-			VALUES (?, ?, 'working', ?, ?, 1, ?)
-			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
-				document = excluded.document,
-				rev = rev + 1,
-				updated_at = excluded.updated_at`,
-			ref.kind, ref.id, locale, raw, now,
-		)
-	}
-	if err != nil {
-		return 0, fmt.Errorf("upsert working content document: %w", err)
-	}
-
-	var rev int
-	if err := q.QueryRow(
-		`SELECT rev FROM content_documents WHERE entity_type = ? AND entity_id = ? AND stage = 'working' AND locale = ?`,
-		ref.kind, ref.id, locale,
-	).Scan(&rev); err != nil {
-		return 0, fmt.Errorf("read back rev: %w", err)
-	}
-	return rev, nil
-}
-
 // saveWorking updates the Working Copy only where rev matches, setting
 // rev + 1 and the stamp. On no match, if a Working Copy exists, its current
 // rev info is returned as the conflict. If none exists, errNoWorkingCopy is

@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -60,10 +61,31 @@ func oracleStaleWebSidecar(src *blocks.Document) blocks.TranslationSidecar {
 	return sidecar
 }
 
+// oracleStaleWebStripTags strips HTML tags and decodes entities, a stand-in
+// for the deleted blocks.PlainText (#240) kept local to this fixture.
+func oracleStaleWebStripTags(s string) string {
+	var buf strings.Builder
+	inTag := false
+	for _, r := range s {
+		if r == '<' {
+			inTag = true
+			continue
+		}
+		if r == '>' {
+			inTag = false
+			continue
+		}
+		if !inTag {
+			buf.WriteRune(r)
+		}
+	}
+	return html.UnescapeString(buf.String())
+}
+
 func oracleStaleWebTranslated(src *blocks.Document, sidecar blocks.TranslationSidecar) *blocks.Document {
 	doc := oracleStaleWebDoc(
 		"DE: "+src.Blocks[0].Heading.Text,
-		"<p>DE: "+blocks.PlainText(src.Blocks[1].RichText.HTML)+"</p>",
+		"<p>DE: "+oracleStaleWebStripTags(src.Blocks[1].RichText.HTML)+"</p>",
 		"DE: "+src.Blocks[2].Quote.Text,
 		"DE: "+src.Blocks[2].Quote.Attribution,
 	)

@@ -15,7 +15,6 @@ import (
 type petitionStore interface {
 	PublicData() (store.PublicData, error)
 	PublicDataByLocale(requestedLocale string, chain []string) (store.PublicData, error)
-	EditPetitionBody(doc *blocks.Document, hash, actor string, now time.Time) (int, error)
 	EditPetitionBodyOptimistic(doc *blocks.Document, rev int, hash, actor string, now time.Time) (int, *store.RevInfo, error)
 	GetPetitionWorkingCopy() (*store.PetitionWorkingCopy, error)
 	PublishPetitionBody(rev int, actor string, now time.Time) (int64, error)
@@ -83,18 +82,6 @@ func (s *PetitionService) IsPetitionOpen() (bool, error) {
 		return false, err
 	}
 	return d.Open, nil
-}
-
-// EditBody saves a Block Document to the Working Copy without minting a
-// Version and without writing an audit entry. This is the autosave path.
-func (s *PetitionService) EditBody(doc *blocks.Document, actor string) error {
-	docJSON, err := json.Marshal(doc)
-	if err != nil {
-		return fmt.Errorf("marshal document: %w", err)
-	}
-	hash := blocks.DocumentDigest(docJSON)
-	_, err = s.store.EditPetitionBody(doc, hash, actor, s.clock.Now())
-	return err
 }
 
 // AutosaveEdit updates the Working Copy with optimistic concurrency checking.

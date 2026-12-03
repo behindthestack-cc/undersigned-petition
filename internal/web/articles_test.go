@@ -381,6 +381,14 @@ func TestArticles_fileInputNewPage(t *testing.T) {
 	if strings.Contains(body, "Discard") {
 		t.Error("new-Article page should never show Discard (a Draft always publishes)")
 	}
+	// FLIPPED BY: T9 contract (#240) -- no hidden body field, and the only
+	// posted title field is the Article's own title input.
+	if strings.Contains(body, `name="body"`) {
+		t.Error("new-Article page should post no hidden body field\ngot: " + body)
+	}
+	if n := strings.Count(body, `name="title"`); n != 1 {
+		t.Errorf("new-Article page should post exactly one title field (the Article's own), got %d\ngot: %s", n, body)
+	}
 }
 
 func TestArticles_fileInputEditPage(t *testing.T) {
@@ -417,6 +425,14 @@ func TestArticles_fileInputEditPage(t *testing.T) {
 	// FLIPPED BY: T8 new-Article page -- "Save draft" is gone (ADR-0038).
 	if strings.Contains(body, "Save draft") {
 		t.Error("edit page should not have a 'Save draft' button")
+	}
+	// FLIPPED BY: T9 contract (#240) -- no hidden body field, and the only
+	// posted title field is the Article's own title input.
+	if strings.Contains(body, `name="body"`) {
+		t.Error("edit page should post no hidden body field\ngot: " + body)
+	}
+	if n := strings.Count(body, `name="title"`); n != 1 {
+		t.Errorf("edit page should post exactly one title field (the Article's own), got %d\ngot: %s", n, body)
 	}
 }
 

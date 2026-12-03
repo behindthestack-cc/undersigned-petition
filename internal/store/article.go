@@ -88,62 +88,6 @@ func decodeArticleDocument(docJSON string) (title, body, summary string) {
 	return blocks.DocumentTitle(&doc), string(blocks.RenderHTML(&doc)), blocks.Summary(&doc)
 }
 
-// CreateArticle inserts a new draft Article and writes an audit entry.
-func (s *PetitionStore) CreateArticle(doc *blocks.Document, actor string, now time.Time) (id int64, err error) {
-	title := blocks.DocumentTitle(doc)
-	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		res, err := tx.Exec(
-			`INSERT INTO articles (title, status, created_at) VALUES (?, 'draft', ?)`,
-			title, now,
-		)
-		if err != nil {
-			return AuditEntry{}, fmt.Errorf("create article: %w", err)
-		}
-		id, err = res.LastInsertId()
-		if err != nil {
-			return AuditEntry{}, err
-		}
-
-		raw, err := encode(doc)
-		if err != nil {
-			return AuditEntry{}, err
-		}
-		if err := insert(tx, entityRef{kind: entityKindArticle, id: id}, stageWorking, editorLocale, raw, nil, now); err != nil {
-			return AuditEntry{}, err
-		}
-
-		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_saved", TargetID: &id}, nil
-	})
-	return id, err
-}
-
-// EditArticle edits an existing Article's title and body regardless of status.
-func (s *PetitionStore) EditArticle(id int64, doc *blocks.Document, actor string, now time.Time) error {
-	title := blocks.DocumentTitle(doc)
-	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		res, err := tx.Exec(
-			`UPDATE articles SET title = ? WHERE id = ?`,
-			title, id,
-		)
-		if err != nil {
-			return AuditEntry{}, fmt.Errorf("edit article: %w", err)
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return AuditEntry{}, ErrArticleNotFound
-		}
-
-		raw, err := encode(doc)
-		if err != nil {
-			return AuditEntry{}, err
-		}
-		if _, err := upsertWorking(tx, entityRef{kind: entityKindArticle, id: id}, editorLocale, raw, nil, now); err != nil {
-			return AuditEntry{}, err
-		}
-
-		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_saved", TargetID: &id}, nil
-	})
-}
-
 // ArticleWorkingCopy is an Article's Working Copy raw bytes and rev, read
 // together in one query (ADR-0043): the Article Publish operation validates
 // the rev and the document from the same read, which is only sound if

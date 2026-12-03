@@ -16,8 +16,6 @@ import (
 type RevInfo = store.RevInfo
 
 type articleStore interface {
-	CreateArticle(doc *blocks.Document, actor string, now time.Time) (int64, error)
-	EditArticle(id int64, doc *blocks.Document, actor string, now time.Time) error
 	CreateArticleContent(doc *blocks.Document, actor string, now time.Time) (id int64, rev int, hash string, err error)
 	EditArticleContent(id int64, doc *blocks.Document, rev int, hash string, actor string, now time.Time) (newRev int, conflict *store.RevInfo, err error)
 	GetArticleWorkingCopy(id int64) (*store.ArticleWorkingCopy, error)
@@ -42,18 +40,6 @@ type ArticleService struct {
 
 func NewArticleService(s articleStore, clock domain.Clock) *ArticleService {
 	return &ArticleService{store: s, clock: clock}
-}
-
-// Create creates a new draft Article from a Block Document. The document is
-// written verbatim — the canonicalizer runs on decode, so no sanitization is
-// needed at write time.
-func (s *ArticleService) Create(doc *blocks.Document, actor string) (int64, error) {
-	return s.store.CreateArticle(doc, actor, s.clock.Now())
-}
-
-// Edit updates the document of an existing Article from a Block Document.
-func (s *ArticleService) Edit(id int64, doc *blocks.Document, actor string) error {
-	return s.store.EditArticle(id, doc, actor, s.clock.Now())
 }
 
 // AutosaveCreate creates a new draft Article from a Block Document without an audit entry.

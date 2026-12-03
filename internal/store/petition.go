@@ -41,27 +41,10 @@ func (s *PetitionStore) latestVersionID() (int64, error) {
 	return id, nil
 }
 
-// EditPetitionBody upserts the Working Copy content_document for the latest
-// PetitionVersion. No audit entry is written (this is the form save path's
-// pre-save, run before Publish).
-func (s *PetitionStore) EditPetitionBody(doc *blocks.Document, hash, actor string, now time.Time) (newRev int, err error) {
-	versionID, err := s.latestVersionID()
-	if err != nil {
-		return 0, err
-	}
-
-	raw, err := encode(doc)
-	if err != nil {
-		return 0, fmt.Errorf("marshal document: %w", err)
-	}
-
-	stamp := &saveStamp{Hash: hash, SavedBy: actor, SavedAt: now}
-	return upsertWorking(s.db, entityRef{kind: entityKindPetitionVersion, id: versionID}, editorLocale, raw, stamp, now)
-}
-
-// EditPetitionBodyOptimistic is like EditPetitionBody but checks rev for
-// optimistic concurrency. This is the autosave path. Returns (newRev, nil)
-// on success or (0, conflict, nil) on rev mismatch.
+// EditPetitionBodyOptimistic upserts the Working Copy content_document for
+// the latest PetitionVersion, checking rev for optimistic concurrency. This
+// is the autosave path. Returns (newRev, nil) on success or (0, conflict,
+// nil) on rev mismatch.
 func (s *PetitionStore) EditPetitionBodyOptimistic(doc *blocks.Document, rev int, hash, actor string, now time.Time) (newRev int, conflict *RevInfo, err error) {
 	versionID, err := s.latestVersionID()
 	if err != nil {

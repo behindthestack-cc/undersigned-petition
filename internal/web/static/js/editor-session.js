@@ -198,6 +198,21 @@
       return flush();
     }
 
+    // settleAndSubmit settles the Working Copy for a form's action (T3),
+    // then — if allowed — writes the settled rev into the form's rev input
+    // and submits it. The form never carries the document itself: Publish
+    // and Discard validate and act on the Working Copy already saved by
+    // autosave, not on anything resubmitted here (ADR-0043).
+    function settleAndSubmit(form, action) {
+      return settle(action).then(function(result) {
+        if (!result.allowed) return result;
+        var revInput = form.querySelector('input[name="rev"]');
+        if (revInput) revInput.value = result.rev;
+        form.submit();
+        return result;
+      });
+    }
+
     function flushOnUnload() {
       if (state.abandoned || state.frozen || !state.hasChanges) return;
       var docInfo = opts.getDocument();
@@ -227,6 +242,7 @@
     return {
       noteChange: noteChange,
       settle: settle,
+      settleAndSubmit: settleAndSubmit,
       flushOnUnload: flushOnUnload,
       getState: getState
     };

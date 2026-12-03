@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 
 	"petition/internal/blocks"
 	"petition/internal/service"
@@ -418,33 +417,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// formBodyToDocument converts a form body value to a blocks.Document.
-// If body is JSON (starts with '{'), it is unmarshalled directly
-// (the title inside the document is authoritative). Otherwise it is
-// treated as HTML body text passed alongside the form title field.
-func formBodyToDocument(title, body string) *blocks.Document {
-	if len(body) > 0 && body[0] == '{' {
-		var doc blocks.Document
-		if err := json.Unmarshal([]byte(body), &doc); err == nil {
-			return &doc
-		}
-	}
-	return blocks.ArticleBodyToDocument(title, body)
-}
-
 // --- helpers ---
-
-func (h *Handler) validateArticleForm(title, body string) (errMsg string, code int) {
-	if title == "" {
-		return "title is required", http.StatusUnprocessableEntity
-	}
-
-	canonical := blocks.CanonicalizeHTML(body)
-	if strings.TrimSpace(blocks.PlainText(canonical)) == "" {
-		return "body must have visible text", http.StatusUnprocessableEntity
-	}
-	return "", 0
-}
 
 func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	idStr := r.PathValue("id")

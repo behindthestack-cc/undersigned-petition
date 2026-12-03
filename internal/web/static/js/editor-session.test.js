@@ -226,6 +226,67 @@ test('settle: abandon on a Discard action sends no save and marks the page clean
   assert.equal(fetchCalls, 0);
 });
 
+test('settleAndSubmit: writes only the rev into the form, then submits it', async function() {
+  var submitted = false;
+  var revInput = { value: '' };
+  var bodyInput = { value: 'untouched' };
+  var titleInput = { value: 'untouched' };
+  var inputs = {
+    'input[name="rev"]': revInput,
+    '[name="body"]': bodyInput,
+    '[name="title"]': titleInput
+  };
+  var form = {
+    querySelector: function(sel) { return inputs[sel] || null; },
+    submit: function() { submitted = true; }
+  };
+
+  var session = EditorSession.create({
+    rev: 5,
+    hash: 'h0',
+    autosaveUrl: '/autosave',
+    fetch: function() { return Promise.resolve(okResponse(6, 'h1')); },
+    sha256: function() { return Promise.resolve(''); },
+    getDocument: function() { return { doc: { a: 1 }, raw: '{"a":1}' }; },
+    getCSRFToken: function() { return 'csrf'; }
+  });
+
+  session.noteChange();
+  var result = await session.settleAndSubmit(form, '/admin/articles/1/publish');
+
+  assert.equal(result.allowed, true);
+  assert.equal(revInput.value, 6);
+  assert.equal(bodyInput.value, 'untouched');
+  assert.equal(titleInput.value, 'untouched');
+  assert.equal(submitted, true);
+});
+
+test('settleAndSubmit: a refusal while frozen never submits the form', async function() {
+  var submitted = false;
+  var revInput = { value: '' };
+  var form = {
+    querySelector: function() { return revInput; },
+    submit: function() { submitted = true; }
+  };
+
+  var session = EditorSession.create({
+    rev: 1,
+    hash: 'h',
+    autosaveUrl: '/autosave',
+    fetch: function() { return Promise.resolve(forbiddenResponse()); },
+    sha256: function() { return Promise.resolve(''); },
+    getDocument: function() { return { doc: {}, raw: '{}' }; },
+    getCSRFToken: function() { return ''; }
+  });
+
+  session.noteChange();
+  var result = await session.settleAndSubmit(form, '/admin/articles/1/publish');
+
+  assert.equal(result.allowed, false);
+  assert.equal(submitted, false);
+  assert.equal(revInput.value, '');
+});
+
 test('onComeAlive: fires once, only after a successful save that follows a change', async function() {
   var fired = 0;
   var rev = 1;

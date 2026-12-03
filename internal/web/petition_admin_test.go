@@ -42,6 +42,14 @@ func TestPetitionAdmin_pageRendered(t *testing.T) {
 	if !strings.Contains(body, "flow-editor") {
 		t.Errorf("petition edit page should have flow editor\ngot: %s", body)
 	}
+	// FLIPPED BY: T9 contract (#240) -- the mount point keeps id="title" but
+	// loses its name, so no form posts a title field on the Petition page.
+	if strings.Contains(body, `name="title"`) {
+		t.Error("petition page should post no title field\ngot: " + body)
+	}
+	if strings.Contains(body, `name="body"`) {
+		t.Error("petition page should post no hidden body field\ngot: " + body)
+	}
 }
 
 func TestPetitionAdmin_autosaveCreatesNoVersion(t *testing.T) {
