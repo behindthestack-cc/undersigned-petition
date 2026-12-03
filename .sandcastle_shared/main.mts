@@ -1,24 +1,28 @@
-// Parallel Planner — three-phase orchestration loop
+// Parallel Planner with Review — four-phase orchestration loop
 //
 // This template drives a multi-phase workflow:
-//   Phase 1 (Plan):    An opus agent analyzes open issues, builds a dependency
-//                      graph, and outputs a <plan> JSON listing unblocked issues
-//                      with their target branch names.
-//   Phase 2 (Execute): N sonnet agents run in parallel via Promise.allSettled,
-//                      each working a single issue on its own branch.
-//   Phase 3 (Merge):   A sonnet agent merges all branches that produced commits.
+//   Phase 1 (Plan):             An opus agent analyzes open issues, builds a
+//                               dependency graph, and outputs a <plan> JSON
+//                               listing unblocked issues with branch names.
+//   Phase 2 (Execute + Review): For each issue, a sandbox is created via
+//                               createSandbox(). The implementer runs first
+//                               (100 iterations). If it produces commits, a
+//                               reviewer runs in the same sandbox on the same
+//                               branch (1 iteration). All issue pipelines run
+//                               concurrently via Promise.allSettled().
+//   Phase 3 (Merge):            A single agent merges all completed branches
+//                               into the current branch.
 //
 // The outer loop repeats up to MAX_ITERATIONS times so that newly unblocked
 // issues are picked up after each round of merges.
 //
 // Usage:
-//   npx tsx .sandcastle/main.mts
-//   SPEC=<issue> pnpm run sandcastle_claude  — only the open sub-issues of
+//   npm run sandcastle_claude     (RUNNER=claude)
+//   npm run sandcastle_opencode   (RUNNER=opencode)
+//   SPEC=<issue> npm run sandcastle_claude  — only the open sub-issues of
 //     that spec. The merger merges into the checkout's current branch, so to
 //     run specs in parallel start each from its own git worktree, checked out
 //     on that spec's integration branch.
-// Or add to package.json:
-//   "scripts": { "sandcastle": "npx tsx .sandcastle/main.mts" }
 
 import * as sandcastle from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
@@ -45,16 +49,39 @@ const MAX_ITERATIONS = 10;
 // Optional spec issue number: restricts planning to that spec's sub-issues.
 const SPEC = process.env.SPEC ?? "";
 
-// Hooks run inside the sandbox before the agent starts each iteration.
-// npm install ensures the sandbox always has fresh dependencies.
-const hooks = {
-  // sandbox: { onSandboxReady: [{ command: "npm install" }] },
+// The two Runners differ only in which agent and model each phase calls.
+const RUNNERS = {
+  claude: {
+    plan: () => sandcastle.claudeCode("claude-sonnet-5"),
+    implement: () => sandcastle.claudeCode("claude-sonnet-5"),
+    review: () => sandcastle.claudeCode("claude-sonnet-5"),
+    merge: () => sandcastle.claudeCode("claude-sonnet-5"),
+  },
+  opencode: {
+    plan: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
+    implement: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash", { variant: "high" }),
+    review: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash", { variant: "high" }),
+    merge: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
+  },
 };
 
-// Copy node_modules from the host into the worktree before each sandbox
-// starts. Avoids a full npm install from scratch; the hook above handles
-// platform-specific binaries and any packages added since the last copy.
-const copyToWorktree = ["node_modules"];
+const RUNNER = process.env.RUNNER ?? "";
+if (!(RUNNER in RUNNERS)) {
+  console.error(
+    `RUNNER must be one of: ${Object.keys(RUNNERS).join(", ")} (got ${JSON.stringify(RUNNER)})`,
+  );
+  process.exit(1);
+}
+const runner = RUNNERS[RUNNER as keyof typeof RUNNERS];
+
+// Each Runner builds and uses its own image.
+const sandboxProvider = () =>
+  docker({ imageName: `sandcastle:petition-${RUNNER}` });
+
+// Hooks run inside the sandbox before the agent starts each iteration.
+const hooks = {
+  sandbox: { onSandboxReady: [{ command: "npm ci" }] },
+};
 
 // ---------------------------------------------------------------------------
 // Main loop
@@ -74,13 +101,13 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // -------------------------------------------------------------------------
   const plan = await sandcastle.run({
     hooks,
-    sandbox: docker(),
+    sandbox: sandboxProvider(),
     name: "planner",
     // One iteration is enough: the planner just needs to read and reason,
     // not write code. (Structured output requires maxIterations: 1.)
     maxIterations: 1,
     // Opus for planning: dependency analysis benefits from deeper reasoning.
-    agent: sandcastle.claudeCode("claude-sonnet-5"),
+    agent: runner.plan(),
     promptFile: "./.sandcastle_shared/plan-prompt.md",
     promptArgs: { SPEC },
     // Extract and validate the <plan> JSON into a typed object. Throws
@@ -105,38 +132,62 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   }
 
   // -------------------------------------------------------------------------
-  // Phase 2: Execute
+  // Phase 2: Execute + Review
   //
-  // Spawn one sonnet agent per issue, all running concurrently.
-  // Each agent works on its own branch so there are no conflicts during
-  // execution — merging happens in Phase 3.
+  // For each issue, create a sandbox via createSandbox() so the implementer
+  // and reviewer share the same sandbox instance per branch. The implementer
+  // runs first; if it produces commits, the reviewer runs in the same sandbox.
   //
-  // Promise.allSettled means one failing agent doesn't cancel the others.
+  // Promise.allSettled means one failing pipeline doesn't cancel the others.
   // -------------------------------------------------------------------------
+
   const settled = await Promise.allSettled(
-    issues.map((issue) =>
-      sandcastle.run({
+    issues.map(async (issue) => {
+      const sandbox = await sandcastle.createSandbox({
+        branch: issue.branch,
+        sandbox: sandboxProvider(),
         hooks,
-        copyToWorktree,
-        // Each agent starts on its own branch via branchStrategy on run().
-        sandbox: docker(),
-        branchStrategy: { type: "branch", branch: issue.branch },
-        name: "implementer",
-        // Give each agent plenty of room to implement and iterate on tests.
-        maxIterations: 100,
-        // Sonnet for execution: fast and capable enough for typical issue work.
-        agent: sandcastle.claudeCode("claude-sonnet-5"),
-        promptFile: "./.sandcastle_shared/implement-prompt.md",
-        // Prompt arguments substitute {{TASK_ID}}, {{ISSUE_TITLE}},
-        // and {{BRANCH}} placeholders in implement-prompt.md before the
-        // agent sees the prompt.
-        promptArgs: {
-          TASK_ID: issue.id,
-          ISSUE_TITLE: issue.title,
-          BRANCH: issue.branch,
-        },
-      }),
-    ),
+      });
+
+      try {
+        // Run the implementer
+        const implement = await sandbox.run({
+          name: "implementer",
+          maxIterations: 100,
+          agent: runner.implement(),
+          promptFile: "./.sandcastle_shared/implement-prompt.md",
+          promptArgs: {
+            TASK_ID: issue.id,
+            ISSUE_TITLE: issue.title,
+            BRANCH: issue.branch,
+          },
+        });
+
+        // Only review if the implementer produced commits
+        if (implement.commits.length > 0) {
+          const review = await sandbox.run({
+            name: "reviewer",
+            maxIterations: 1,
+            agent: runner.review(),
+            promptFile: "./.sandcastle_shared/review-prompt.md",
+            promptArgs: {
+              BRANCH: issue.branch,
+            },
+          });
+
+          // Merge commits from both runs so the merge phase sees all of them.
+          // Each sandbox.run() only returns commits from its own run.
+          return {
+            ...review,
+            commits: [...implement.commits, ...review.commits],
+          };
+        }
+
+        return implement;
+      } finally {
+        await sandbox.close();
+      }
+    }),
   );
 
   // Log any agents that threw (network error, sandbox crash, etc.).
@@ -153,14 +204,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   const completedIssues = settled
     .map((outcome, i) => ({ outcome, issue: issues[i]! }))
     .filter(
-      (
-        entry,
-      ): entry is {
-        outcome: PromiseFulfilledResult<
-          Awaited<ReturnType<typeof sandcastle.run>>
-        >;
-        issue: (typeof issues)[number];
-      } =>
+      (entry) =>
         entry.outcome.status === "fulfilled" &&
         entry.outcome.value.commits.length > 0,
     )
@@ -184,19 +228,18 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // -------------------------------------------------------------------------
   // Phase 3: Merge
   //
-  // One sonnet agent merges all completed branches into the current branch,
-  // resolving any conflicts and running tests to confirm everything still works.
+  // One agent merges all completed branches into the current branch,
+  // resolving any conflicts and running tests to confirm everything works.
   //
   // The {{BRANCHES}} and {{ISSUES}} prompt arguments are lists that the agent
   // uses to know which branches to merge and which issues to close.
   // -------------------------------------------------------------------------
   await sandcastle.run({
     hooks,
-    sandbox: docker(),
+    sandbox: sandboxProvider(),
     name: "merger",
     maxIterations: 1,
-    // Sonnet is sufficient for merge conflict resolution.
-    agent: sandcastle.claudeCode("claude-sonnet-5"),
+    agent: runner.merge(),
     promptFile: "./.sandcastle_shared/merge-prompt.md",
     promptArgs: {
       // A markdown list of branch names, one per line.

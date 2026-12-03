@@ -8,8 +8,8 @@
   "scripts": {
     "build:css": "npx @tailwindcss/cli -i ./src/app.css -o ./internal/web/static/css/app.css --minify",
     "watch:css": "npx @tailwindcss/cli -i ./src/app.css -o ./internal/web/static/css/app.css --watch",
-    "sandcastle_claude": "ln -sfn .sandcastle_claude .sandcastle && npx @ai-hero/sandcastle docker build-image  && npx tsx .sandcastle/main.mts",
-    "sandcastle_opencode": "ln -sfn .sandcastle_opencode .sandcastle && npx @ai-hero/sandcastle docker build-image  && npx tsx .sandcastle/main.mts"
+    "sandcastle_claude": "ln -sfn .sandcastle_claude .sandcastle && npx @ai-hero/sandcastle docker build-image --image-name sandcastle:petition-claude && RUNNER=claude GH_TOKEN=${GH_TOKEN:-$(gh auth token)} npx tsx .sandcastle_shared/main.mts",
+    "sandcastle_opencode": "ln -sfn .sandcastle_opencode .sandcastle && npx @ai-hero/sandcastle docker build-image --image-name sandcastle:petition-opencode && RUNNER=opencode GH_TOKEN=${GH_TOKEN:-$(gh auth token)} npx tsx .sandcastle_shared/main.mts"
   },
   "dependencies": {
     "@parcel/watcher": "^2.5.6",
