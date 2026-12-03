@@ -43,6 +43,9 @@ const planSchema = z.object({
 // Raise this if your backlog is large; lower it for a quick smoke-test run.
 const MAX_ITERATIONS = 10;
 
+// Optional spec issue number: restricts planning to that spec's sub-issues.
+const SPEC = process.env.SPEC ?? "";
+
 // Hooks run inside the sandbox before the agent starts each iteration.
 // npm install ensures the sandbox always has fresh dependencies.
 const hooks = {
@@ -79,7 +82,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     maxIterations: 1,
     // Opus for planning: dependency analysis benefits from deeper reasoning.
     agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
-    promptFile: "./.sandcastle_opencode/plan-prompt.md",
+    promptFile: "./.sandcastle_shared/plan-prompt.md",
+    promptArgs: { SPEC },
     // Extract and validate the <plan> JSON into a typed object. Throws
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
     // validation fails — which aborts the loop.
@@ -126,7 +130,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           name: "implementer",
           maxIterations: 100,
           agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash", { variant: "high" }),
-          promptFile: "./.sandcastle_opencode/implement-prompt.md",
+          promptFile: "./.sandcastle_shared/implement-prompt.md",
           promptArgs: {
             TASK_ID: issue.id,
             ISSUE_TITLE: issue.title,
@@ -140,7 +144,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
             name: "reviewer",
             maxIterations: 1,
             agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash", { variant: "high" }),
-            promptFile: "./.sandcastle_opencode/review-prompt.md",
+            promptFile: "./.sandcastle_shared/review-prompt.md",
             promptArgs: {
               BRANCH: issue.branch,
             },
@@ -211,7 +215,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     name: "merger",
     maxIterations: 1,
     agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
-    promptFile: "./.sandcastle_opencode/merge-prompt.md",
+    promptFile: "./.sandcastle_shared/merge-prompt.md",
     promptArgs: {
       // A markdown list of branch names, one per line.
       BRANCHES: completedBranches.map((b) => `- ${b}`).join("\n"),
