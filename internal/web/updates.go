@@ -376,24 +376,15 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var hrefLangLocales []i18n.Locale
-	for _, code := range availCodes {
-		if l, ok := i18n.Lookup(code); ok {
-			hrefLangLocales = append(hrefLangLocales, l)
-		}
-	}
+	presence := i18n.NewPresence(availCodes, chain)
+	hrefLangLocales := presence.PresentLocales()
 
 	canonicalLocale := requestedLocale
 	if a.ResolvedLocale != "" && a.ResolvedLocale != requestedLocale {
 		canonicalLocale = a.ResolvedLocale
 	}
 
-	xDefaultLocale := i18n.DefaultLocale().Code
-	if !localeInList(xDefaultLocale, availCodes) {
-		if m := firstChainMatch(chain, availCodes); m != "" {
-			xDefaultLocale = m
-		}
-	}
+	xDefaultLocale := presence.XDefault()
 
 	var resolvedEndonym string
 	if loc, ok := i18n.Lookup(a.ResolvedLocale); ok {
@@ -427,25 +418,4 @@ func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		return 0, false
 	}
 	return id, true
-}
-
-// localeInList reports whether code is present in codes.
-func localeInList(code string, codes []string) bool {
-	for _, c := range codes {
-		if c == code {
-			return true
-		}
-	}
-	return false
-}
-
-// firstChainMatch walks chain in order and returns the first entry present in
-// availCodes. Returns empty string when nothing matches.
-func firstChainMatch(chain, availCodes []string) string {
-	for _, c := range chain {
-		if localeInList(c, availCodes) {
-			return c
-		}
-	}
-	return ""
 }

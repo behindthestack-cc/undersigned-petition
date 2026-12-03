@@ -93,6 +93,7 @@ func TestPublishOutcomeBannerTemplate(t *testing.T) {
 		},
 		"ogLocale":            i18n.OGLocale,
 		"languageSwitchLinks": allLanguageSwitchLinks,
+		"defaultLocaleCode":   func() string { return i18n.DefaultLocale().Code },
 	}
 	tmpl := template.Must(template.New("").Funcs(funcMap).ParseFS(templateFS, "templates/base.html"))
 

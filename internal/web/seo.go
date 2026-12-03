@@ -47,6 +47,7 @@ var sitemapPageRoutes = []pageRoute{
 
 func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	defaultLocale := i18n.DefaultLocale().Code
+	chain := h.normalisedChain()
 	articles, _, err := h.articles.ListPublic(1, 10000, defaultLocale, i18n.RegistryCodes())
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -56,16 +57,9 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	var urls []sitemapLoc
 
 	// Static pages — unchanged, all locales
+	sitePresence := i18n.SitePresence(chain)
 	for _, rt := range sitemapPageRoutes {
-		links := buildAlternateLinks(h.siteURL, rt.Path, nil)
-		for _, loc := range i18n.Registry {
-			urls = append(urls, sitemapLoc{
-				Loc:        h.siteURL + "/" + loc.Code + rt.Path,
-				ChangeFreq: rt.ChangeFreq,
-				Priority:   rt.Priority,
-				Links:      links,
-			})
-		}
+		urls = append(urls, sitemapURLsForRoute(h.siteURL, rt.Path, rt.ChangeFreq, rt.Priority, sitePresence)...)
 	}
 
 	// Article pages — narrowed by available locales, one bulk query
@@ -85,24 +79,9 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 		if a.Slug == "" {
 			continue
 		}
-		availCodes := availMap[a.ID]
-		if len(availCodes) == 0 {
-			continue
-		}
+		presence := i18n.NewPresence(availMap[a.ID], chain)
 		path := "/news/" + a.Slug
-		links := buildAlternateLinks(h.siteURL, path, availCodes)
-		for _, code := range availCodes {
-			loc, ok := i18n.Lookup(code)
-			if !ok {
-				continue
-			}
-			urls = append(urls, sitemapLoc{
-				Loc:        h.siteURL + "/" + loc.Code + path,
-				ChangeFreq: "monthly",
-				Priority:   "0.6",
-				Links:      links,
-			})
-		}
+		urls = append(urls, sitemapURLsForRoute(h.siteURL, path, "monthly", "0.6", presence)...)
 	}
 
 	urlset := sitemapURLSet{
@@ -118,33 +97,42 @@ func (h *Handler) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	enc.Encode(urlset) //nolint:errcheck
 }
 
-func buildAlternateLinks(siteURL, path string, availCodes []string) []sitemapLink {
-	var codes []string
-	if len(availCodes) > 0 {
-		codes = availCodes
-	} else {
-		for _, l := range i18n.Registry {
-			codes = append(codes, l.Code)
-		}
+// sitemapURLsForRoute builds a route's sitemap entries from a Locale
+// Presence: one <url> per present Locale, each carrying the presence's
+// alternates and its x-default. An empty presence emits nothing.
+func sitemapURLsForRoute(siteURL, path, changeFreq, priority string, presence i18n.Presence) []sitemapLoc {
+	present := presence.PresentLocales()
+	if len(present) == 0 {
+		return nil
 	}
 
+	links := buildAlternateLinks(siteURL, path, presence)
+	urls := make([]sitemapLoc, 0, len(present))
+	for _, loc := range present {
+		urls = append(urls, sitemapLoc{
+			Loc:        siteURL + "/" + loc.Code + path,
+			ChangeFreq: changeFreq,
+			Priority:   priority,
+			Links:      links,
+		})
+	}
+	return urls
+}
+
+func buildAlternateLinks(siteURL, path string, presence i18n.Presence) []sitemapLink {
 	var links []sitemapLink
-	for _, code := range codes {
+	for _, loc := range presence.PresentLocales() {
 		links = append(links, sitemapLink{
 			Rel:      "alternate",
-			HrefLang: code,
-			Href:     siteURL + "/" + code + path,
+			HrefLang: loc.Code,
+			Href:     siteURL + "/" + loc.Code + path,
 		})
 	}
 
-	xDefaultCode := i18n.DefaultLocale().Code
-	if len(availCodes) > 0 && !localeInList(xDefaultCode, availCodes) {
-		xDefaultCode = availCodes[0]
-	}
 	links = append(links, sitemapLink{
 		Rel:      "alternate",
 		HrefLang: "x-default",
-		Href:     siteURL + "/" + xDefaultCode + path,
+		Href:     siteURL + "/" + presence.XDefault() + path,
 	})
 	return links
 }
