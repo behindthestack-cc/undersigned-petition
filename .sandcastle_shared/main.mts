@@ -171,6 +171,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
             agent: runner.review(),
             promptFile: "./.sandcastle_shared/review-prompt.md",
             promptArgs: {
+              TASK_ID: issue.id,
+              ISSUE_TITLE: issue.title,
               BRANCH: issue.branch,
             },
           });
