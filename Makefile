@@ -126,6 +126,29 @@ pin-check: ## Fail if a sandcastle Dockerfile's PLAYWRIGHT_VERSION differs from 
 e2e: node_modules ## Smoke Suite: real Chromium vs real server on throwaway DB (once: npx playwright install chromium)
 	npx playwright test
 
+##@ Sandcastle
+
+# make sandcastle SPEC=246 [RUNNER=opencode] [BRANCH=spec/246-x] [BASE=main]
+RUNNER ?= claude
+BRANCH ?= spec/$(SPEC)
+BASE   ?= main
+SPEC_WT = $(shell dirname "$$(git worktree list --porcelain | sed -n "1s/^worktree //p")")/petition-spec-$(SPEC)
+
+.PHONY: sandcastle
+sandcastle: ## Implement one spec in its own worktree: SPEC=<issue> [RUNNER=claude|opencode BRANCH=spec/<n> BASE=main]
+	@test -n "$(SPEC)" || { echo "usage: make sandcastle SPEC=<issue> [RUNNER=claude|opencode] [BRANCH=spec/<n>] [BASE=main]"; exit 2; }
+	scripts/sandcastle-spec.sh $(RUNNER) $(SPEC) $(BRANCH) $(BASE)
+
+.PHONY: sandcastle-list
+sandcastle-list: ## List spec worktrees and their branches
+	@git worktree list | grep '/petition-spec-' || echo "no spec worktrees"
+
+.PHONY: sandcastle-clean
+sandcastle-clean: ## Remove a spec worktree; delete its branch only if merged: SPEC=<issue> [BRANCH=spec/<n>]
+	@test -n "$(SPEC)" || { echo "usage: make sandcastle-clean SPEC=<issue> [BRANCH=spec/<n>]"; exit 2; }
+	git worktree remove --force "$(SPEC_WT)"
+	@git branch -d "$(BRANCH)" 2>/dev/null || echo "kept branch $(BRANCH) (missing or not merged; delete with: git branch -D $(BRANCH))"
+
 ##@ Admin / DB
 
 .PHONY: gc-uploads

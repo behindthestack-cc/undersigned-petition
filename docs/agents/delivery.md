@@ -26,7 +26,9 @@ only the delivery-process terms. Use these exact terms in specs, tickets and age
   container image. Both Runners share one orchestration and one set of prompts; they differ only
   in which agents they call.
 - **Spec Run** — one Runner working one Spec's tickets in its own worktree, checked out on that
-  Spec's Integration Branch. Several Spec Runs can proceed in parallel.
+  Spec's Integration Branch. Several Spec Runs can proceed in parallel. Start one with
+  `make sandcastle SPEC=<n>` (never `npm run sandcastle_*` in the main checkout); `make sandcastle-list`,
+  `make sandcastle-clean SPEC=<n>` to tidy up.
 - **Stub Run** — a Spec Run on a throwaway Spec, used to prove the Runner machinery end to end and
   then rolled back: stub issues closed as not planned, branches and worktrees removed, nothing
   landed.
