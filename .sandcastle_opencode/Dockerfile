@@ -13,6 +13,16 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
   && apt-get install -y nodejs \
   && rm -rf /var/lib/apt/lists/*
 
+# Playwright pin: PLAYWRIGHT_VERSION must match @playwright/test in package-lock.json.
+# `sandcastle docker build-image` passes only UID/GID build args and its build
+# context is this Runner dir, so the lockfile can't be read at build time. A
+# mismatch fails loudly with Playwright's "Executable doesn't exist" error.
+ARG PLAYWRIGHT_VERSION=1.65.2
+
+# Chromium system deps (root)
+RUN npx -y playwright@${PLAYWRIGHT_VERSION} install-deps chromium \
+  && rm -rf /var/lib/apt/lists/*
+
 # Install GitHub CLI
 RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
   | dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg \
@@ -35,6 +45,9 @@ RUN groupadd -o -g $AGENT_GID agent \
 RUN npm install -g opencode-ai@latest
 
 USER ${AGENT_UID}:${AGENT_GID}
+
+# Chromium build (agent user)
+RUN npx -y playwright@${PLAYWRIGHT_VERSION} install chromium
 
 WORKDIR /home/agent
 
