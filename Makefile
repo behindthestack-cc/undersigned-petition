@@ -104,8 +104,13 @@ vet: ## Run go vet
 fmt: ## Format Go code
 	go fmt ./...
 
+.PHONY: fmt-check
+fmt-check: ## Fail and list files if any tracked Go file is not gofmt-clean
+	@out=$$(git ls-files '*.go' | xargs gofmt -l); \
+	if [ -n "$$out" ]; then echo "ERROR: not gofmt-formatted (run 'make fmt'):"; echo "$$out"; exit 1; fi
+
 .PHONY: check
-check: fmt vet test-js test css-check ## Run fmt, vet, JS tests, Go tests, and the stale-CSS check
+check: fmt-check vet js-test test css-check ## The Guardrail: fmt-check, vet, JS tests, Go tests, stale-CSS check
 
 ##@ Admin / DB
 
