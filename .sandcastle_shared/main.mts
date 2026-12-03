@@ -1,10 +1,10 @@
-// Parallel Planner with Review — four-phase orchestration loop
+// Parallel Planner with Review — plan → implement → review → merge loop
 //
-// This template drives a multi-phase workflow:
-//   Phase 1 (Plan):             An opus agent analyzes open issues, builds a
+// This template drives a multi-phase workflow (models live in RUNNERS below):
+//   Phase 1 (Plan):             The plan agent analyzes open issues, builds a
 //                               dependency graph, and outputs a <plan> JSON
 //                               listing unblocked issues with branch names.
-//   Phase 2 (Execute + Review): For each issue, a sandbox is created via
+//   Phase 2 (Implement + Review): For each issue, a sandbox is created via
 //                               createSandbox(). The implementer runs first
 //                               (100 iterations). If it produces commits, a
 //                               reviewer runs in the same sandbox on the same
@@ -17,9 +17,12 @@
 // issues are picked up after each round of merges.
 //
 // Usage:
-//   npx tsx .sandcastle/main.mts
-// Or add to package.json:
-//   "scripts": { "sandcastle": "npx tsx .sandcastle/main.mts" }
+//   npm run sandcastle_claude     (RUNNER=claude)
+//   npm run sandcastle_opencode   (RUNNER=opencode)
+//   SPEC=<issue> npm run sandcastle_claude  — only the open sub-issues of
+//     that spec. The merger merges into the checkout's current branch, so to
+//     run specs in parallel start each from its own git worktree, checked out
+//     on that spec's integration branch.
 
 import * as sandcastle from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
@@ -43,16 +46,42 @@ const planSchema = z.object({
 // Raise this if your backlog is large; lower it for a quick smoke-test run.
 const MAX_ITERATIONS = 10;
 
-// Hooks run inside the sandbox before the agent starts each iteration.
-// npm install ensures the sandbox always has fresh dependencies.
-const hooks = {
-  // sandbox: { onSandboxReady: [{ command: "npm install" }] },
+// Optional spec issue number: restricts planning to that spec's sub-issues.
+const SPEC = process.env.SPEC ?? "";
+
+// The two Runners differ only in which agent and model each phase calls.
+const RUNNERS = {
+  claude: {
+    plan: () => sandcastle.claudeCode("claude-sonnet-5"),
+    implement: () => sandcastle.claudeCode("claude-sonnet-5"),
+    review: () => sandcastle.claudeCode("claude-sonnet-5"),
+    merge: () => sandcastle.claudeCode("claude-sonnet-5"),
+  },
+  opencode: {
+    plan: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
+    implement: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash", { variant: "high" }),
+    review: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash", { variant: "high" }),
+    merge: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
+  },
 };
 
-// Copy node_modules from the host into the worktree before each sandbox
-// starts. Avoids a full npm install from scratch; the hook above handles
-// platform-specific binaries and any packages added since the last copy.
-const copyToWorktree = ["node_modules"];
+const RUNNER = process.env.RUNNER ?? "";
+if (!(RUNNER in RUNNERS)) {
+  console.error(
+    `RUNNER must be one of: ${Object.keys(RUNNERS).join(", ")} (got ${JSON.stringify(RUNNER)})`,
+  );
+  process.exit(1);
+}
+const runner = RUNNERS[RUNNER as keyof typeof RUNNERS];
+
+// Each Runner builds and uses its own image.
+const sandboxProvider = () =>
+  docker({ imageName: `sandcastle:petition-${RUNNER}` });
+
+// Hooks run inside the sandbox before the agent starts each iteration.
+const hooks = {
+  sandbox: { onSandboxReady: [{ command: "npm ci" }] },
+};
 
 // ---------------------------------------------------------------------------
 // Main loop
@@ -64,7 +93,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // -------------------------------------------------------------------------
   // Phase 1: Plan
   //
-  // The planning agent (opus, for deeper reasoning) reads the open issue list,
+  // The plan agent (model per RUNNERS) reads the open issue list,
   // builds a dependency graph, and selects the issues that can be worked in
   // parallel right now (i.e., no blocking dependencies on other open issues).
   //
@@ -72,14 +101,15 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // -------------------------------------------------------------------------
   const plan = await sandcastle.run({
     hooks,
-    sandbox: docker(),
+    sandbox: sandboxProvider(),
     name: "planner",
     // One iteration is enough: the planner just needs to read and reason,
     // not write code. (Structured output requires maxIterations: 1.)
     maxIterations: 1,
-    // Opus for planning: dependency analysis benefits from deeper reasoning.
-    agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
-    promptFile: "./.sandcastle_opencode/plan-prompt.md",
+    // Plan-phase agent and model come from the selected Runner (RUNNERS).
+    agent: runner.plan(),
+    promptFile: "./.sandcastle_shared/plan-prompt.md",
+    promptArgs: { SPEC },
     // Extract and validate the <plan> JSON into a typed object. Throws
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
     // validation fails — which aborts the loop.
@@ -102,7 +132,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   }
 
   // -------------------------------------------------------------------------
-  // Phase 2: Execute + Review
+  // Phase 2: Implement + Review
   //
   // For each issue, create a sandbox via createSandbox() so the implementer
   // and reviewer share the same sandbox instance per branch. The implementer
@@ -115,9 +145,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     issues.map(async (issue) => {
       const sandbox = await sandcastle.createSandbox({
         branch: issue.branch,
-        sandbox: docker(),
+        sandbox: sandboxProvider(),
         hooks,
-        copyToWorktree,
       });
 
       try {
@@ -125,8 +154,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         const implement = await sandbox.run({
           name: "implementer",
           maxIterations: 100,
-          agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash", { variant: "high" }),
-          promptFile: "./.sandcastle_opencode/implement-prompt.md",
+          agent: runner.implement(),
+          promptFile: "./.sandcastle_shared/implement-prompt.md",
           promptArgs: {
             TASK_ID: issue.id,
             ISSUE_TITLE: issue.title,
@@ -139,9 +168,11 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           const review = await sandbox.run({
             name: "reviewer",
             maxIterations: 1,
-            agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-flash", { variant: "high" }),
-            promptFile: "./.sandcastle_opencode/review-prompt.md",
+            agent: runner.review(),
+            promptFile: "./.sandcastle_shared/review-prompt.md",
             promptArgs: {
+              TASK_ID: issue.id,
+              ISSUE_TITLE: issue.title,
               BRANCH: issue.branch,
             },
           });
@@ -207,11 +238,11 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // -------------------------------------------------------------------------
   await sandcastle.run({
     hooks,
-    sandbox: docker(),
+    sandbox: sandboxProvider(),
     name: "merger",
     maxIterations: 1,
-    agent: sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
-    promptFile: "./.sandcastle_opencode/merge-prompt.md",
+    agent: runner.merge(),
+    promptFile: "./.sandcastle_shared/merge-prompt.md",
     promptArgs: {
       // A markdown list of branch names, one per line.
       BRANCHES: completedBranches.map((b) => `- ${b}`).join("\n"),

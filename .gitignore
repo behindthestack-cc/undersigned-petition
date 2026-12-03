@@ -19,3 +19,11 @@ node_modules
 /.claude/
 /.idea/
 .DS_Store
+# Playwright output
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Sandcastle: symlink to the active Runner dir, written by npm run sandcastle_<runner>
+/.sandcastle

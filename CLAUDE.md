@@ -12,5 +12,11 @@ The five canonical triage roles use their default label strings (`needs-triage`,
 
 Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Delivery
+
+npm is the package manager (never pnpm). Run `make check` (the Guardrail) before every commit.
+Run `make e2e` (the Smoke Suite) when a change touches editor JS or admin templates.
+See `docs/agents/delivery.md`.
+
 
 When reporting information to me be extremely concise and sacrifice grammar for the sake of concision.

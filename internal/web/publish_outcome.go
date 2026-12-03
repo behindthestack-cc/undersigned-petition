@@ -18,7 +18,7 @@ const publishCodeConflict = "conflict"
 // Catalog key. Every key here must exist in every registered locale: the
 // catalog's startup coverage check enforces it.
 var publishBannerKeys = map[string]string{
-	publishCodeConflict:                       "admin.publish.conflict",
+	publishCodeConflict:                        "admin.publish.conflict",
 	string(blocks.PublishRefusalNoTitle):       "admin.publish.refused.no_title",
 	string(blocks.PublishRefusalNoVisibleText): "admin.publish.refused.no_visible_text",
 	string(blocks.PublishRefusalImageAlt):      "admin.publish.refused.image_alt",
