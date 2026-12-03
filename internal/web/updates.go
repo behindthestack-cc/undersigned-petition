@@ -419,13 +419,3 @@ func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	}
 	return id, true
 }
-
-// localeInList reports whether code is present in codes.
-func localeInList(code string, codes []string) bool {
-	for _, c := range codes {
-		if c == code {
-			return true
-		}
-	}
-	return false
-}

@@ -499,7 +499,7 @@ func TestOracleLocalePresenceSitemap(t *testing.T) {
 		`    <priority>0.6</priority>`,
 		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="de" href="/de/news/article-c"></link>`,
 		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="fr" href="/fr/news/article-c"></link>`,
-		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="x-default" href="/de/news/article-c"></link>`, // FLIPS IN T3 (#241, ADR-0044): x-default follows the Fallback Chain → fr
+		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="x-default" href="/fr/news/article-c"></link>`, // FLIPPED: T3 (#241, ADR-0044): x-default follows the Fallback Chain
 		`  </url>`,
 		`  <url>`,
 		`    <loc>/fr/news/article-c</loc>`,
@@ -507,14 +507,14 @@ func TestOracleLocalePresenceSitemap(t *testing.T) {
 		`    <priority>0.6</priority>`,
 		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="de" href="/de/news/article-c"></link>`,
 		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="fr" href="/fr/news/article-c"></link>`,
-		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="x-default" href="/de/news/article-c"></link>`, // FLIPS IN T3 (#241, ADR-0044): x-default follows the Fallback Chain → fr
+		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="x-default" href="/fr/news/article-c"></link>`, // FLIPPED: T3 (#241, ADR-0044): x-default follows the Fallback Chain
 		`  </url>`,
 		`  <url>`,
 		`    <loc>/de/news/article-d</loc>`,
 		`    <changefreq>monthly</changefreq>`,
 		`    <priority>0.6</priority>`,
 		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="de" href="/de/news/article-d"></link>`,
-		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="pl" href="/pl/news/article-d"></link>`, // FLIPS IN T3 (#241, ADR-0044): unregistered pl alternate removed
+		// FLIPPED: T3 (#241, ADR-0044): unregistered pl alternate removed (was here)
 		`    <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="x-default" href="/de/news/article-d"></link>`,
 		`  </url>`,
 		`</urlset>`,
