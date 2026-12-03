@@ -176,7 +176,7 @@ func TestArticleResolution_workingOnlyNotAcceptable(t *testing.T) {
 	s, clock := newResolutionTestStore(t)
 	now := clock.Now()
 
-	// Create an article (working doc created by CreateArticle) but don't publish
+	// Create an article with a working doc but don't publish
 	slug := "draft-only"
 	s.db.Exec(`INSERT INTO articles (title, slug, status, created_at, source_locale) VALUES (?, ?, 'draft', ?, 'en')`,
 		"Draft Only Title", slug, now)

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -23,25 +22,12 @@ const (
 	oracleCDUpToDate       = "Up to date"
 )
 
-// oracleCDPublishedArticle creates and publishes an Article via the real
-// admin form endpoints, returning its id. The Article starts Published and
-// up to date.
+// oracleCDPublishedArticle creates and publishes an Article via the shared
+// fixtures, returning its id. The Article starts Published and up to date.
 func oracleCDPublishedArticle(t *testing.T, app *testhelper.App, cookies []*http.Cookie, title string) int64 {
 	t.Helper()
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken}, "title": {title}, "body": {"<p>Original body</p>"},
-	}, allCookies)
-
-	var id int64
-	if err := app.DB.QueryRow(`SELECT id FROM articles WHERE title = ?`, title).Scan(&id); err != nil || id == 0 {
-		t.Fatalf("article %q not created: %v", title, err)
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken}, "title": {title}, "body": {"<p>Original body</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, title, "<p>Original body</p>")
+	rr := fixturePublishArticle(t, app, cookies, id)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish article: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
@@ -100,12 +86,9 @@ func oracleCDPublishedPetitionVersion(t *testing.T, app *testhelper.App, cookies
 	}
 
 	app.Clock.Advance(time.Second)
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	rr2 := postForm(app, "/admin/petition/publish", url.Values{
-		"csrf_token": {csrfToken2}, "body": {string(docJSON)},
-	}, allCookies2)
-	if rr2.Code != http.StatusOK {
-		t.Fatalf("petition publish: status = %d, want 200\nbody: %s", rr2.Code, rr2.Body.String())
+	rr2 := fixturePublishPetition(t, app, cookies)
+	if rr2.Code != http.StatusSeeOther {
+		t.Fatalf("petition publish: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 	}
 
 	var versionID int64
@@ -270,10 +253,8 @@ func TestOracleContentDocumentUnpublishedChanges(t *testing.T) {
 			cookies := adminLogin(t, app)
 			id := oracleCDPublishedArticle(t, app, cookies, "Title Only Article")
 
-			csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-			postForm(app, "/admin/articles/"+itoa(id), url.Values{
-				"csrf_token": {csrfToken}, "title": {"Changed Title"}, "body": {"<p>Original body</p>"},
-			}, allCookies)
+			rev := fixtureArticleRev(t, app, cookies, id)
+			fixtureEditArticle(t, app, cookies, id, rev, "Changed Title", "<p>Original body</p>")
 
 			listBody := adminGetPage(t, app, "/admin/articles", cookies).Body.String()
 			if !strings.Contains(listBody, oracleCDBadgeDirty) {

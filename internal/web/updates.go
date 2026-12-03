@@ -6,13 +6,12 @@ import (
 	"fmt"
 	"html/template"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 
 	"petition/internal/blocks"
+	"petition/internal/service"
 	"petition/internal/store"
 	"petition/internal/uploads"
 	"petition/internal/web/i18n"
@@ -35,13 +34,13 @@ type adminArticleEditData struct {
 	BypassActive       bool
 	ActiveAdminNav     string
 	Article            *store.Article
-	Saved              bool
 	UnpublishedChanges bool
 	ReadOnly           bool
 	DefaultLocale      string
 	Rev                int
 	LastHash           string
 	DocumentJSON       string
+	PublishBanner      string
 }
 
 type newsArticleView struct {
@@ -93,10 +92,8 @@ func (h *Handler) registerArticleRoutes() {
 	// Admin routes
 	h.mux.HandleFunc("GET /admin/articles", h.adminArticleList)
 	h.mux.HandleFunc("GET /admin/articles/new", h.adminArticleNew)
-	h.mux.HandleFunc("POST /admin/articles", uploads.LimitBody(h.adminPost(h.adminArticleCreate)))
 	h.mux.HandleFunc("POST /admin/articles/autosave", h.adminJSON(h.adminArticleAutosaveCreate))
 	h.mux.HandleFunc("GET /admin/articles/{id}/edit", h.adminArticleEdit)
-	h.mux.HandleFunc("POST /admin/articles/{id}", h.adminPost(h.adminArticleSave))
 	h.mux.HandleFunc("POST /admin/articles/{id}/publish", h.adminPost(h.adminArticlePublish))
 	h.mux.HandleFunc("POST /admin/articles/{id}/discard", h.adminPost(h.adminArticleDiscard))
 	h.mux.HandleFunc("POST /admin/articles/{id}/image", uploads.LimitBody(h.adminPost(h.adminArticleImage)))
@@ -146,30 +143,6 @@ func (h *Handler) adminArticleNew(w http.ResponseWriter, r *http.Request) {
 		ActiveAdminNav: "articles",
 		DefaultLocale:  i18n.DefaultLocale().Code,
 	})
-}
-
-func (h *Handler) adminArticleCreate(w http.ResponseWriter, r *http.Request, adminEmail string) {
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
-	}
-
-	doc := formBodyToDocument(title, body)
-	id, err := h.articles.Create(doc, adminEmail)
-	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	if _, _, err := r.FormFile("image"); err == nil {
-		if saveErr := h.saveArticleImage(r, id); saveErr != nil {
-			log.Printf("article %d image save failed (best-effort): %v", id, saveErr)
-		}
-	}
-
-	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
 func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
@@ -227,73 +200,39 @@ func (h *Handler) adminArticleEdit(w http.ResponseWriter, r *http.Request) {
 		Rev:                rev,
 		LastHash:           lastHash,
 		DocumentJSON:       a.DocumentJSON,
+		PublishBanner:      publishBanner(loc, r.URL.Query().Get("publish")),
 	})
 }
 
-func (h *Handler) adminArticleSave(w http.ResponseWriter, r *http.Request, adminEmail string) {
-	loc := h.adminLoc(r)
-	id, ok2 := parseArticleID(w, r)
-	if !ok2 {
-		return
-	}
-
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
-	}
-
-	doc := formBodyToDocument(title, body)
-	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	a, _ := h.articles.GetByID(id)
-	csrfToken := h.ensureCSRFCookie(w, r)
-	h.renderTemplate(w, "admin_article_edit.html", adminArticleEditData{
-		Loc:                loc,
-		AdminEmail:         adminEmail,
-		CSRFToken:          csrfToken,
-		BypassActive:       h.bypassActive(),
-		Article:            a,
-		Saved:              true,
-		UnpublishedChanges: a.HasUnpublishedChanges(),
-		ActiveAdminNav:     "articles",
-		DefaultLocale:      i18n.DefaultLocale().Code,
-		DocumentJSON:       a.DocumentJSON,
-	})
-}
-
+// adminArticlePublish is the Article Publish operation's web handler
+// (ADR-0043): it reads only the CSRF token (handled by adminPost) and rev,
+// never the posted title or body, and answers 303 to the edit page in every
+// non-internal-error case, appending "?publish=<code>" on a refusal or
+// conflict.
 func (h *Handler) adminArticlePublish(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
 		return
 	}
 
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
+	rev, convErr := strconv.Atoi(r.FormValue("rev"))
+	var publishErr error
+	if convErr != nil {
+		publishErr = service.ErrPublishConflict
+	} else {
+		publishErr = h.articles.Publish(id, rev, adminEmail)
 	}
 
-	doc := formBodyToDocument(title, body)
-	if err := blocks.ValidatePublish(doc); err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
-		return
+	location := "/admin/articles/" + strconv.FormatInt(id, 10) + "/edit"
+	if publishErr != nil {
+		code := publishOutcomeCode(publishErr)
+		if code == "" {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		location += "?publish=" + code
 	}
-	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	if err := h.articles.Publish(id, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
+	http.Redirect(w, r, location, http.StatusSeeOther)
 }
 
 func (h *Handler) adminArticleDiscard(w http.ResponseWriter, r *http.Request, adminEmail string) {
@@ -309,22 +248,14 @@ func (h *Handler) adminArticleDiscard(w http.ResponseWriter, r *http.Request, ad
 	http.Redirect(w, r, "/admin/articles/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 }
 
+// adminArticleImage is the hero image upload handler (ADR-0043): it reads
+// only the CSRF token (handled by adminPost) and the image, never the
+// posted title or body, and never touches the Working Copy — a hero image
+// change is Working Copy state like Autosave, and Publish audits its
+// promotion.
 func (h *Handler) adminArticleImage(w http.ResponseWriter, r *http.Request, adminEmail string) {
 	id, ok2 := parseArticleID(w, r)
 	if !ok2 {
-		return
-	}
-
-	title := r.FormValue("title")
-	body := r.FormValue("body")
-	if errMsg, code := h.validateArticleForm(title, body); code != 0 {
-		http.Error(w, errMsg, code)
-		return
-	}
-
-	doc := formBodyToDocument(title, body)
-	if err := h.articles.Edit(id, doc, adminEmail); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
@@ -486,33 +417,7 @@ func (h *Handler) publicArticleDetail(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// formBodyToDocument converts a form body value to a blocks.Document.
-// If body is JSON (starts with '{'), it is unmarshalled directly
-// (the title inside the document is authoritative). Otherwise it is
-// treated as HTML body text passed alongside the form title field.
-func formBodyToDocument(title, body string) *blocks.Document {
-	if len(body) > 0 && body[0] == '{' {
-		var doc blocks.Document
-		if err := json.Unmarshal([]byte(body), &doc); err == nil {
-			return &doc
-		}
-	}
-	return blocks.ArticleBodyToDocument(title, body)
-}
-
 // --- helpers ---
-
-func (h *Handler) validateArticleForm(title, body string) (errMsg string, code int) {
-	if title == "" {
-		return "title is required", http.StatusUnprocessableEntity
-	}
-
-	canonical := blocks.CanonicalizeHTML(body)
-	if strings.TrimSpace(blocks.PlainText(canonical)) == "" {
-		return "body must have visible text", http.StatusUnprocessableEntity
-	}
-	return "", 0
-}
 
 func parseArticleID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	idStr := r.PathValue("id")

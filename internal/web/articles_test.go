@@ -5,17 +5,35 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"petition/internal/testhelper"
 )
+
+// articleEditPublishButtonLabelRe extracts the Publish button's visible
+// text, distinct from its always-present data-label-dirty attribute (which
+// carries the "dirty" label text regardless of the article's actual state,
+// for client-side use).
+var articleEditPublishButtonLabelRe = regexp.MustCompile(`<button type="submit" class="btn-primary"[^>]*>\s*([^<\s][^<]*?)\s*</button>`)
+
+func articleEditPublishButtonLabel(t *testing.T, body string) string {
+	t.Helper()
+	m := articleEditPublishButtonLabelRe.FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no publish button found\nbody: %s", body)
+	}
+	return m[1]
+}
 
 // getArticleBodyHTML queries the given stage content_document for an article and
 // returns the rich_text block's HTML. Returns empty if no document exists.
@@ -77,24 +95,17 @@ func TestArticles_requiresAuth(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T8 new-Article page -- the form create route is gone (ADR-0038:
+// "Save draft" is gone); a draft is now created by the first autosave.
 func TestArticles_createDraft(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"My First Article"},
-		"body":       {"<p>Hello world</p>"},
-	}
-	rr := postForm(app, "/admin/articles", form, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("POST /admin/articles: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
-	}
+	id := fixtureCreateArticle(t, app, cookies, "My First Article", "<p>Hello world</p>")
 
 	var count int
-	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'My First Article' AND status = 'draft'`).Scan(&count) //nolint:errcheck
+	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE id = ? AND title = 'My First Article' AND status = 'draft'`, id).Scan(&count) //nolint:errcheck
 	if count != 1 {
 		t.Errorf("articles draft count = %d, want 1", count)
 	}
@@ -105,13 +116,7 @@ func TestArticles_draftNotPublic(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Secret Draft"},
-		"body":       {"<p>Not yet published</p>"},
-	}
-	postForm(app, "/admin/articles", form, allCookies)
+	fixtureCreateArticle(t, app, cookies, "Secret Draft", "<p>Not yet published</p>")
 
 	rr := adminGetPage(t, app, "/en/news", nil)
 	if rr.Code != http.StatusOK {
@@ -132,25 +137,9 @@ func TestArticles_publish(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Published Article"},
-		"body":       {"<p>This is now live</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Published Article", "<p>This is now live</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Published Article'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Published Article"},
-		"body":       {"<p>This is now live</p>"},
-	}, allCookies)
+	rr := fixturePublishArticle(t, app, cookies, id)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("POST /admin/articles/%d/publish: status = %d, want 303\nbody: %s", id, rr.Code, rr.Body.String())
 	}
@@ -167,22 +156,9 @@ func TestArticles_slugFrozenOnPublish(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Slug Test Article"},
-		"body":       {"<p>Content</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Slug Test Article", "<p>Content</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Slug Test Article'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Slug Test Article"},
-		"body":       {"<p>Content</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var slug string
 	app.DB.QueryRow(`SELECT COALESCE(slug,'') FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
@@ -193,19 +169,10 @@ func TestArticles_slugFrozenOnPublish(t *testing.T) {
 		t.Errorf("slug = %q, want 'slug-test-article'", slug)
 	}
 
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Different Title Now"},
-		"body":       {"<p>Updated content</p>"},
-	}, allCookies)
+	rev := fixtureArticleRev(t, app, cookies, id)
+	fixtureEditArticle(t, app, cookies, id, rev, "Different Title Now", "<p>Updated content</p>")
 
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Different Title Now"},
-		"body":       {"<p>Updated content</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var slugAfterEdit string
 	app.DB.QueryRow(`SELECT COALESCE(slug,'') FROM articles WHERE id = ?`, id).Scan(&slugAfterEdit) //nolint:errcheck
@@ -219,22 +186,9 @@ func TestArticles_publicIndexShowsPublished(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Public News"},
-		"body":       {"<p>Something happened</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Public News", "<p>Something happened</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Public News'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Public News"},
-		"body":       {"<p>Something happened</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	rr := adminGetPage(t, app, "/en/news", nil)
 	if rr.Code != http.StatusOK {
@@ -251,22 +205,9 @@ func TestArticles_publicIndexShowsExcerpt(t *testing.T) {
 	cookies := adminLogin(t, app)
 
 	longBody := "<p>" + strings.Repeat("word ", 60) + "</p>"
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Excerpt Test"},
-		"body":       {longBody},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Excerpt Test", longBody)
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Excerpt Test'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Excerpt Test"},
-		"body":       {longBody},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	rr := adminGetPage(t, app, "/en/news", nil)
 	if rr.Code != http.StatusOK {
@@ -302,22 +243,9 @@ func TestArticles_publicDetail(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Detail Test"},
-		"body":       {"<p>Article body text</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Detail Test", "<p>Article body text</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Detail Test'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Detail Test"},
-		"body":       {"<p>Article body text</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
@@ -340,22 +268,9 @@ func TestArticles_publicDetail_articleBodyTypography(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Typography Test"},
-		"body":       {"<p>Article body text</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Typography Test", "<p>Article body text</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Typography Test'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Typography Test"},
-		"body":       {"<p>Article body text</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
@@ -380,22 +295,9 @@ func TestArticles_sanitizationStripsScript(t *testing.T) {
 
 	xssBody := `<p>Hello</p><script>alert('xss')</script><p>World</p>`
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"XSS Test"},
-		"body":       {xssBody},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "XSS Test", xssBody)
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'XSS Test'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"XSS Test"},
-		"body":       {xssBody},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
@@ -413,33 +315,26 @@ func TestArticles_sanitizationStripsScript(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T8 new-Article page -- creating a draft now goes through
+// autosave, which ADR-0038 deliberately leaves unaudited; only Publish
+// writes an Audit Log entry.
 func TestArticles_auditLog(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Audit Article"},
-		"body":       {"<p>Audited</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Audit Article", "<p>Audited</p>")
 
 	var saveCount int
 	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_saved'`).Scan(&saveCount) //nolint:errcheck
-	if saveCount != 1 {
-		t.Errorf("audit_log article_saved count = %d, want 1", saveCount)
+	if saveCount != 0 {
+		t.Errorf("audit_log article_saved count = %d, want 0 (autosave create is not audited)", saveCount)
 	}
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Audit Article'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Audit Article"},
-		"body":       {"<p>Audited</p>"},
-	}, allCookies)
+	rr := fixturePublishArticle(t, app, cookies, id)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
 
 	var publishCount int
 	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_published'`).Scan(&publishCount) //nolint:errcheck
@@ -448,6 +343,11 @@ func TestArticles_auditLog(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T8 new-Article page -- replaces the old image-on-create field
+// assertions: "Save draft" and the image-on-create field are gone (ADR-0038),
+// and the new-Article page instead renders the Publish and hero image forms
+// disabled and with no action, adopted by the editor once the first autosave
+// creates the Article (see editor-session.test.js's id-adoption test).
 func TestArticles_fileInputNewPage(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
@@ -460,26 +360,34 @@ func TestArticles_fileInputNewPage(t *testing.T) {
 
 	body := rr.Body.String()
 
-	if !strings.Contains(body, `x-data="{ fileName: 'No image selected' }"`) {
-		t.Error("new article form missing x-data with 'No image selected' default")
+	if strings.Contains(body, "Save draft") {
+		t.Error("new-Article page should not have a 'Save draft' button")
 	}
-	if !strings.Contains(body, `class="sr-only"`) {
-		t.Error("file input missing sr-only class")
+	if strings.Contains(body, `id="image"`) || strings.Contains(body, "No image selected") {
+		t.Error("new-Article page should not have the image-on-create field")
 	}
-	if !strings.Contains(body, `type="file"`) {
-		t.Error("file input missing")
+	if !strings.Contains(body, `<form method="POST" data-action-suffix="publish">`) {
+		t.Error("new-Article page's Publish form should have no action\ngot: " + body)
 	}
-	if !strings.Contains(body, `x-on:change="fileName = $event.target.files[0] ? $event.target.files[0].name : 'No image selected'"`) {
-		t.Error("file input missing x-on:change handler")
+	if !strings.Contains(body, `<button type="submit" class="btn-primary" disabled data-label-dirty="Publish changes">`) {
+		t.Error("new-Article page's Publish button should be disabled\ngot: " + body)
 	}
-	if !strings.Contains(body, `x-text="fileName"`) {
-		t.Error("missing x-text readout for file name")
+	if !strings.Contains(body, `<form method="POST" enctype="multipart/form-data" data-action-suffix="image">`) {
+		t.Error("new-Article page's hero image form should have no action\ngot: " + body)
 	}
-	if !strings.Contains(body, `for="image"`) {
-		t.Error("missing label for='image'")
+	if !strings.Contains(body, `<button type="submit" class="btn" disabled>`) {
+		t.Error("new-Article page's hero image button should be disabled\ngot: " + body)
 	}
-	if !strings.Contains(body, "Choose image") {
-		t.Error("missing 'Choose image' button label")
+	if strings.Contains(body, "Discard") {
+		t.Error("new-Article page should never show Discard (a Draft always publishes)")
+	}
+	// FLIPPED BY: T9 contract (#240) -- no hidden body field, and the only
+	// posted title field is the Article's own title input.
+	if strings.Contains(body, `name="body"`) {
+		t.Error("new-Article page should post no hidden body field\ngot: " + body)
+	}
+	if n := strings.Count(body, `name="title"`); n != 1 {
+		t.Errorf("new-Article page should post exactly one title field (the Article's own), got %d\ngot: %s", n, body)
 	}
 }
 
@@ -488,15 +396,7 @@ func TestArticles_fileInputEditPage(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Edit Image Test"},
-		"body":       {"<p>Has an image</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Edit Image Test'`).Scan(&id)
+	id := fixtureCreateArticle(t, app, cookies, "Edit Image Test", "<p>Has an image</p>")
 
 	app.DB.Exec(`UPDATE articles SET image_path = '/uploads/1.jpg' WHERE id = ?`, id)
 
@@ -522,6 +422,18 @@ func TestArticles_fileInputEditPage(t *testing.T) {
 	if !strings.Contains(body, `<img src="/uploads/1.jpg"`) {
 		t.Error("edit page missing existing image thumbnail")
 	}
+	// FLIPPED BY: T8 new-Article page -- "Save draft" is gone (ADR-0038).
+	if strings.Contains(body, "Save draft") {
+		t.Error("edit page should not have a 'Save draft' button")
+	}
+	// FLIPPED BY: T9 contract (#240) -- no hidden body field, and the only
+	// posted title field is the Article's own title input.
+	if strings.Contains(body, `name="body"`) {
+		t.Error("edit page should post no hidden body field\ngot: " + body)
+	}
+	if n := strings.Count(body, `name="title"`); n != 1 {
+		t.Errorf("edit page should post exactly one title field (the Article's own), got %d\ngot: %s", n, body)
+	}
 }
 
 func TestArticles_adminListPage(t *testing.T) {
@@ -529,12 +441,7 @@ func TestArticles_adminListPage(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Listed Article"},
-		"body":       {"<p>body</p>"},
-	}, allCookies)
+	fixtureCreateArticle(t, app, cookies, "Listed Article", "<p>body</p>")
 
 	rr := adminGetPage(t, app, "/admin/articles", cookies)
 	if rr.Code != http.StatusOK {
@@ -545,171 +452,114 @@ func TestArticles_adminListPage(t *testing.T) {
 	}
 }
 
-func TestArticles_createEmptyBodyRejected(t *testing.T) {
+// FLIPPED BY: T5 Article Publish -- replaces both the old
+// TestArticles_publishEmptyBodyRejected and TestArticles_publishRejectsEmptyBody:
+// Publish no longer reads a posted body at all (ADR-0043), so a posted empty
+// body can no longer trigger a 422 -- it is simply ignored, and the Working
+// Copy already on file (non-empty) is what gets published.
+func TestArticles_publishIgnoresPostedBody(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	tests := []struct {
-		name string
-		body string
-	}{
-		{"empty_string", ""},
-		{"whitespace_only", "   "},
-		{"br_tag", "<br>"},
-		{"nbsp_entity", "&nbsp;"},
-		{"empty_div", "<div></div>"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-			rr := postForm(app, "/admin/articles", url.Values{
-				"csrf_token": {csrfToken},
-				"title":      {"Empty Body Test"},
-				"body":       {tt.body},
-			}, allCookies)
-			if rr.Code != http.StatusUnprocessableEntity {
-				t.Errorf("POST /admin/articles with body=%q: status = %d, want 422\nbody: %s", tt.body, rr.Code, rr.Body.String())
-			}
-		})
-	}
-
-	var count int
-	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'Empty Body Test'`).Scan(&count) //nolint:errcheck
-	if count != 0 {
-		t.Errorf("empty-body create wrote %d rows, want 0", count)
-	}
-}
-
-func TestArticles_saveEmptyBodyRejected(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
+	id := fixtureCreateArticle(t, app, cookies, "Valid Title", "<p>Valid body</p>")
+	rev := fixtureArticleRev(t, app, cookies, id)
 
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
+	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {"Save Empty Test"},
-		"body":       {"<p>Original content</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Save Empty Test'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Save Empty Test"},
-		"body":       {"   "},
-	}, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("POST /admin/articles/%d with whitespace body: status = %d, want 422\nbody: %s", id, rr.Code, rr.Body.String())
-	}
-
-	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody == "" {
-		t.Fatal("working content_document not found or empty body")
-	}
-	if storedBody != "<p>Original content</p>" {
-		t.Errorf("body changed after rejected save: got %q, want %q", storedBody, "<p>Original content</p>")
-	}
-}
-
-func TestArticles_publishEmptyBodyRejected(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	// Create article through the API
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Empty Publish"},
-		"body":       {"<p>Content</p>"},
+		"title":      {"Different Title"},
+		"body":       {""},
+		"rev":        {strconv.Itoa(rev)},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("create article: status = %d", rr.Code)
-	}
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Empty Publish'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr = postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Empty Publish"},
-		"body":       {""},
-	}, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("publish with empty body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+		t.Fatalf("publish with empty posted body: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 
 	var status string
 	app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status) //nolint:errcheck
-	if status != "draft" {
-		t.Errorf("publish rejected but status changed to %q, want 'draft'", status)
+	if status != "published" {
+		t.Errorf("article status = %q, want 'published'", status)
+	}
+
+	storedBody := getArticleBodyHTML(app.DB, id, "working")
+	if storedBody != "<p>Valid body</p>" {
+		t.Errorf("posted body/title were not ignored: working body = %q, want %q", storedBody, "<p>Valid body</p>")
 	}
 }
 
-func TestArticles_scriptOnlyBodyIsEmpty(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Script Only Test"},
-		"body":       {"<script>alert(1)</script>"},
-	}, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("script-only body: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+// FLIPPED BY: T5 Article Publish -- the Publish form now carries the rev
+// as its only non-CSRF field (ADR-0043); a missing or unparsable rev can
+// never match a real Working Copy rev, so it is treated as a conflict,
+// same as a stale one.
+func TestArticles_publishMissingOrUnparsableRevConflicts(t *testing.T) {
+	tests := []struct {
+		name string
+		rev  string
+	}{
+		{"missing", ""},
+		{"unparsable", "not-a-number"},
 	}
 
-	var count int
-	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'Script Only Test'`).Scan(&count) //nolint:errcheck
-	if count != 0 {
-		t.Errorf("script-only body create wrote %d rows, want 0", count)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := testhelper.NewApp(t)
+			testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+			cookies := adminLogin(t, app)
+
+			id := fixtureCreateArticle(t, app, cookies, "Missing Rev", "<p>Content</p>")
+
+			csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+			form := url.Values{"csrf_token": {csrfToken}}
+			if tt.rev != "" {
+				form.Set("rev", tt.rev)
+			}
+			rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", form, allCookies)
+			if rr.Code != http.StatusSeeOther {
+				t.Fatalf("publish with rev=%q: status = %d, want 303\nbody: %s", tt.rev, rr.Code, rr.Body.String())
+			}
+			wantLocation := "/admin/articles/" + itoa(id) + "/edit?publish=conflict"
+			if got := rr.Header().Get("Location"); got != wantLocation {
+				t.Errorf("Location = %q, want %q", got, wantLocation)
+			}
+
+			var status string
+			app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status) //nolint:errcheck
+			if status != "draft" {
+				t.Errorf("publish with rev=%q changed status to %q, want 'draft'", tt.rev, status)
+			}
+		})
 	}
 }
 
+// FLIPPED BY: T5 Article Publish -- Publish now reads and publishes the
+// stored Working Copy; a title/body posted alongside the rev (as the
+// pre-flip form did) is ignored (ADR-0043).
 func TestArticles_publishCommitsEditorContent(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
+	id := fixtureCreateArticle(t, app, cookies, "Original Title", "<p>Original body</p>")
+	rev := fixtureArticleRev(t, app, cookies, id)
+
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Original Title"},
-		"body":       {"<p>Original body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Original Title'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
 		"csrf_token": {csrfToken},
 		"title":      {"Original Title"},
 		"body":       {"<p>Editor content typed just before publish</p>"},
+		"rev":        {strconv.Itoa(rev)},
 	}, allCookies)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
 
-	// Check body from working content_document (the editor content was saved before publish)
+	// The posted body is ignored; the Working Copy already on file (from
+	// autosave) is what gets published.
 	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>Editor content typed just before publish</p>" {
-		t.Errorf("publish did not commit editor content: body = %q, want %q",
-			storedBody, "<p>Editor content typed just before publish</p>")
+	if storedBody != "<p>Original body</p>" {
+		t.Errorf("publish did not publish the stored Working Copy: body = %q, want %q",
+			storedBody, "<p>Original body</p>")
 	}
 
 	var status string
@@ -719,61 +569,24 @@ func TestArticles_publishCommitsEditorContent(t *testing.T) {
 	}
 }
 
-func TestArticles_publishRejectsEmptyBody(t *testing.T) {
+// TestArticles_imageUploadLeavesWorkingCopyUntouched replaces the old
+// "image upload commits editor content" test (ADR-0043, spec #230's T6):
+// a hero image upload no longer saves the Working Copy at all, so a posted
+// title/body is simply ignored and the stored document is unchanged.
+func TestArticles_imageUploadLeavesWorkingCopyUntouched(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Valid Title"},
-		"body":       {"<p>Valid body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Valid Title'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Valid Title"},
-		"body":       {""},
-	}, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("publish with empty body: status = %d, want 422", rr.Code)
-	}
-
-	// Body should remain unchanged
-	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>Valid body</p>" {
-		t.Errorf("body changed after rejected publish: got %q, want %q", storedBody, "<p>Valid body</p>")
-	}
-}
-
-func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
+	id := fixtureCreateArticle(t, app, cookies, "Image Upload Test", "<p>Original body</p>")
+	before := getArticleBodyHTML(app.DB, id, "working")
 
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Image Upload Test"},
-		"body":       {"<p>Original body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Image Upload Test'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	imgContent := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+	t.Cleanup(func() { os.Remove(filepath.Join("uploads", sha256Hex(imgContent)+".png")) })
 	body, contentType, _ := multipartFileUpload("image", "photo.png", imgContent, url.Values{
 		"csrf_token": {csrfToken},
-		"title":      {"Image Upload Test"},
+		"title":      {"Ignored Title"},
 		"body":       {"<p>Editor content typed just before image upload</p>"},
 	})
 
@@ -789,131 +602,15 @@ func TestArticles_imageUploadCommitsEditorContent(t *testing.T) {
 	}
 
 	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>Editor content typed just before image upload</p>" {
-		t.Errorf("image upload did not commit editor content: body = %q, want %q",
-			storedBody, "<p>Editor content typed just before image upload</p>")
-	}
-}
-
-func TestArticles_createWithImage(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	imgContent := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46}
-
-	body, contentType, _ := multipartFileUpload("image", "photo.jpg", imgContent, url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Article With Image"},
-		"body":       {"<p>This has a featured image</p>"},
-	})
-
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", "/admin/articles", body)
-	req.Header.Set("Content-Type", contentType)
-	for _, c := range allCookies {
-		req.AddCookie(c)
-	}
-	app.Handler.ServeHTTP(rr, req)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("POST /admin/articles (multipart with image): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	if storedBody != before {
+		t.Errorf("image upload changed the Working Copy: body = %q, want unchanged %q",
+			storedBody, before)
 	}
 
-	var id int64
-	var imagePath string
-	app.DB.QueryRow(`SELECT id, COALESCE(image_path,'') FROM articles WHERE title = 'Article With Image'`).Scan(&id, &imagePath) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	// Verify body via content_documents
-	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>This has a featured image</p>" {
-		t.Errorf("stored body = %q, want %q", storedBody, "<p>This has a featured image</p>")
-	}
-
-	// Content-addressed path
-	wantPath := "/uploads/" + sha256Hex(imgContent) + ".jpg"
-	if imagePath != wantPath {
-		t.Errorf("image_path = %q, want %q", imagePath, wantPath)
-	}
-
-	// Verify the uploaded file is served
-	uploadReq := httptest.NewRequest("GET", imagePath, nil)
-	uploadRR := httptest.NewRecorder()
-	app.Handler.ServeHTTP(uploadRR, uploadReq)
-	if uploadRR.Code != http.StatusOK {
-		t.Fatalf("GET %s: status = %d, want 200", imagePath, uploadRR.Code)
-	}
-	got, _ := io.ReadAll(uploadRR.Body)
-	if !bytes.Equal(got, imgContent) {
-		t.Errorf("uploaded file bytes mismatch: got %q, want %q", got, imgContent)
-	}
-}
-
-func TestArticles_createWithoutImage(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-
-	body, contentType, _ := multipartFileUpload("", "", nil, url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Text Only Article"},
-		"body":       {"<p>No image here</p>"},
-	})
-
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", "/admin/articles", body)
-	req.Header.Set("Content-Type", contentType)
-	for _, c := range allCookies {
-		req.AddCookie(c)
-	}
-	app.Handler.ServeHTTP(rr, req)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("POST /admin/articles (multipart no image): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
-	}
-
-	var imagePath string
-	app.DB.QueryRow(`SELECT COALESCE(image_path,'') FROM articles WHERE title = 'Text Only Article'`).Scan(&imagePath) //nolint:errcheck
-
-	// Verify body via content_documents
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Text Only Article'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-	var storedBody = getArticleBodyHTML(app.DB, id, "working")
-	if storedBody != "<p>No image here</p>" {
-		t.Errorf("stored body = %q, want %q", storedBody, "<p>No image here</p>")
-	}
-	if imagePath != "" {
-		t.Errorf("image_path = %q, want empty", imagePath)
-	}
-}
-
-func TestArticles_createUrlEncodedBackwardsCompat(t *testing.T) {
-	app := testhelper.NewApp(t)
-	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
-	cookies := adminLogin(t, app)
-
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"URL Encoded Create"},
-		"body":       {"<p>Still works</p>"},
-	}
-	rr := postForm(app, "/admin/articles", form, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("POST /admin/articles (url-encoded): status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
-	}
-
-	var count int
-	app.DB.QueryRow(`SELECT COUNT(*) FROM articles WHERE title = 'URL Encoded Create' AND status = 'draft'`).Scan(&count) //nolint:errcheck
-	if count != 1 {
-		t.Errorf("articles draft count = %d, want 1", count)
+	var saveCount int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'article_saved' AND target_id = ?`, id).Scan(&saveCount) //nolint:errcheck
+	if saveCount != 0 {
+		t.Errorf("audit_log article_saved count = %d, want 0 (hero upload is not audited)", saveCount)
 	}
 }
 
@@ -922,33 +619,16 @@ func TestArticles_staging_editAfterPublishDoesNotChangePublicView(t *testing.T) 
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Original Published"},
-		"body":       {"<p>Original body</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Original Published", "<p>Original body</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Original Published'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Original Published"},
-		"body":       {"<p>Original body</p>"},
-	}, allCookies)
+	rr := fixturePublishArticle(t, app, cookies, id)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish: status = %d, want 303", rr.Code)
 	}
 
 	// Edit the working copy (without re-publishing)
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Edited Title"},
-		"body":       {"<p>Edited body</p>"},
-	}, allCookies)
+	rev := fixtureArticleRev(t, app, cookies, id)
+	fixtureEditArticle(t, app, cookies, id, rev, "Edited Title", "<p>Edited body</p>")
 
 	// Public page should still show the published copy
 	var slug string
@@ -988,38 +668,16 @@ func TestArticles_staging_publishChangesPromotesWorkingCopy(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"First Publish"},
-		"body":       {"<p>First body</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "First Publish", "<p>First body</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'First Publish'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"First Publish"},
-		"body":       {"<p>First body</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	// Edit working copy
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Updated Title"},
-		"body":       {"<p>Updated body</p>"},
-	}, allCookies)
+	rev := fixtureArticleRev(t, app, cookies, id)
+	fixtureEditArticle(t, app, cookies, id, rev, "Updated Title", "<p>Updated body</p>")
 
 	// Publish changes (re-publish)
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Updated Title"},
-		"body":       {"<p>Updated body</p>"},
-	}, allCookies)
+	rr := fixturePublishArticle(t, app, cookies, id)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("re-publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
@@ -1046,39 +704,17 @@ func TestArticles_staging_promotionIsWholeContent(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Original T"},
-		"body":       {"<p>Original B</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Original T'`).Scan(&id) //nolint:errcheck
+	id := fixtureCreateArticle(t, app, cookies, "Original T", "<p>Original B</p>")
 
 	// Publish
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Original T"},
-		"body":       {"<p>Original B</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	// Edit: change title but NOT body
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"New Title"},
-		"body":       {"<p>Original B</p>"},
-	}, allCookies)
+	rev := fixtureArticleRev(t, app, cookies, id)
+	fixtureEditArticle(t, app, cookies, id, rev, "New Title", "<p>Original B</p>")
 
 	// Publish changes
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"New Title"},
-		"body":       {"<p>Original B</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	// Both title and body should be promoted atomically — check via published document
 	publishedTitle := getArticleDocTitle(app.DB, id, "published")
@@ -1097,12 +733,7 @@ func TestArticles_staging_draftNotVisibleToPublic(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Draft Only Article"},
-		"body":       {"<p>Draft content</p>"},
-	}, allCookies)
+	fixtureCreateArticle(t, app, cookies, "Draft Only Article", "<p>Draft content</p>")
 
 	rr := adminGetPage(t, app, "/en/news", nil)
 	if strings.Contains(rr.Body.String(), "Draft Only Article") {
@@ -1115,22 +746,9 @@ func TestArticles_staging_firstPublishedAtFrozen(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Frozen Time"},
-		"body":       {"<p>Body</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Frozen Time", "<p>Body</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Frozen Time'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Frozen Time"},
-		"body":       {"<p>Body</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var firstPublishedAt time.Time
 	app.DB.QueryRow(`SELECT published_at FROM articles WHERE id = ?`, id).Scan(&firstPublishedAt) //nolint:errcheck
@@ -1140,12 +758,10 @@ func TestArticles_staging_firstPublishedAtFrozen(t *testing.T) {
 
 	app.Clock.Advance(1 * time.Hour)
 
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Frozen Time"},
-		"body":       {"<p>Updated body</p>"},
-	}, allCookies)
+	// A genuine change before the second publish, through autosave.
+	rev := fixtureArticleRev(t, app, cookies, id)
+	fixtureEditArticle(t, app, cookies, id, rev, "Frozen Time", "<p>Updated body</p>")
+	fixturePublishArticle(t, app, cookies, id)
 
 	var afterRePublish time.Time
 	app.DB.QueryRow(`SELECT published_at FROM articles WHERE id = ?`, id).Scan(&afterRePublish) //nolint:errcheck
@@ -1169,29 +785,12 @@ func TestArticles_staging_listShowsUnpublishedMarker(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Dirty Article"},
-		"body":       {"<p>Original</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Dirty Article", "<p>Original</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Dirty Article'`).Scan(&id) //nolint:errcheck
+	fixturePublishArticle(t, app, cookies, id)
 
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Dirty Article"},
-		"body":       {"<p>Original</p>"},
-	}, allCookies)
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Edited Title"},
-		"body":       {"<p>Edited body</p>"},
-	}, allCookies)
+	rev := fixtureArticleRev(t, app, cookies, id)
+	fixtureEditArticle(t, app, cookies, id, rev, "Edited Title", "<p>Edited body</p>")
 
 	rr := adminGetPage(t, app, "/admin/articles", cookies)
 	if rr.Code != http.StatusOK {
@@ -1208,22 +807,9 @@ func TestArticles_staging_listNoMarkerForCleanPublished(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Clean Article"},
-		"body":       {"<p>Clean</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Clean Article", "<p>Clean</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Clean Article'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Clean Article"},
-		"body":       {"<p>Clean</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	rr := adminGetPage(t, app, "/admin/articles", cookies)
 	if rr.Code != http.StatusOK {
@@ -1240,12 +826,7 @@ func TestArticles_staging_listNoMarkerForDraft(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Draft Only"},
-		"body":       {"<p>Draft</p>"},
-	}, allCookies)
+	fixtureCreateArticle(t, app, cookies, "Draft Only", "<p>Draft</p>")
 
 	rr := adminGetPage(t, app, "/admin/articles", cookies)
 	if rr.Code != http.StatusOK {
@@ -1262,29 +843,12 @@ func TestArticles_staging_editScreenShowsBadgeForDirty(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Dirty Edit"},
-		"body":       {"<p>Original</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Dirty Edit", "<p>Original</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Dirty Edit'`).Scan(&id) //nolint:errcheck
+	fixturePublishArticle(t, app, cookies, id)
 
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Dirty Edit"},
-		"body":       {"<p>Original</p>"},
-	}, allCookies)
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Dirty Edit"},
-		"body":       {"<p>Edited body</p>"},
-	}, allCookies)
+	rev := fixtureArticleRev(t, app, cookies, id)
+	fixtureEditArticle(t, app, cookies, id, rev, "Dirty Edit", "<p>Edited body</p>")
 
 	rr := adminGetPage(t, app, "/admin/articles/"+itoa(id)+"/edit", cookies)
 	if rr.Code != http.StatusOK {
@@ -1294,8 +858,14 @@ func TestArticles_staging_editScreenShowsBadgeForDirty(t *testing.T) {
 	if !strings.Contains(body, "Unpublished changes") {
 		t.Errorf("edit page should show 'Unpublished changes' badge for dirty article\ngot: %s", body)
 	}
-	if !strings.Contains(body, "Publish changes") {
-		t.Errorf("publish button should read 'Publish changes' for dirty published article\ngot: %s", body)
+	if label := articleEditPublishButtonLabel(t, body); label != "Publish changes" {
+		t.Errorf("publish button label = %q, want 'Publish changes' for dirty published article", label)
+	}
+	if !strings.Contains(body, `data-label-dirty="Publish changes"`) {
+		t.Errorf("publish button missing data-label-dirty attribute\ngot: %s", body)
+	}
+	if strings.Contains(body, `class="btn-primary" disabled`) {
+		t.Errorf("publish button should not be disabled for a dirty published article\ngot: %s", body)
 	}
 }
 
@@ -1304,22 +874,9 @@ func TestArticles_staging_editScreenUpToDate(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Clean Edit"},
-		"body":       {"<p>Clean</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Clean Edit", "<p>Clean</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Clean Edit'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Clean Edit"},
-		"body":       {"<p>Clean</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	rr := adminGetPage(t, app, "/admin/articles/"+itoa(id)+"/edit", cookies)
 	if rr.Code != http.StatusOK {
@@ -1329,8 +886,11 @@ func TestArticles_staging_editScreenUpToDate(t *testing.T) {
 	if strings.Contains(body, "Unpublished changes") {
 		t.Errorf("edit page should NOT show 'Unpublished changes' badge for clean published article\ngot: %s", body)
 	}
-	if !strings.Contains(body, "Up to date") {
-		t.Errorf("publish button should read 'Up to date' for clean published article\ngot: %s", body)
+	if label := articleEditPublishButtonLabel(t, body); label != "Up to date" {
+		t.Errorf("publish button label = %q, want 'Up to date' for clean published article", label)
+	}
+	if !strings.Contains(body, `class="btn-primary" disabled`) {
+		t.Errorf("publish button should be disabled for an up-to-date published article\ngot: %s", body)
 	}
 }
 
@@ -1339,15 +899,7 @@ func TestArticles_staging_editScreenDraftShowsPublishLabel(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Draft Publish"},
-		"body":       {"<p>Draft body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Draft Publish'`).Scan(&id) //nolint:errcheck
+	id := fixtureCreateArticle(t, app, cookies, "Draft Publish", "<p>Draft body</p>")
 
 	rr := adminGetPage(t, app, "/admin/articles/"+itoa(id)+"/edit", cookies)
 	if rr.Code != http.StatusOK {
@@ -1357,8 +909,11 @@ func TestArticles_staging_editScreenDraftShowsPublishLabel(t *testing.T) {
 	if strings.Contains(body, "Unpublished changes") {
 		t.Errorf("edit page should NOT show 'Unpublished changes' badge for draft\ngot: %s", body)
 	}
-	if strings.Contains(body, "Publish changes") || strings.Contains(body, "Up to date") {
-		t.Errorf("publish button should read 'Publish' for draft, got: %s", body)
+	if label := articleEditPublishButtonLabel(t, body); label != "Publish" {
+		t.Errorf("publish button label = %q, want 'Publish' for draft", label)
+	}
+	if strings.Contains(body, `class="btn-primary" disabled`) {
+		t.Errorf("publish button should not be disabled for a draft (a draft always publishes)\ngot: %s", body)
 	}
 }
 
@@ -1367,40 +922,25 @@ func TestArticles_staging_discardResetsWorkingCopy(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Discard Test"},
-		"body":       {"<p>Original body</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Discard Test", "<p>Original body</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Discard Test'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Discard Test"},
-		"body":       {"<p>Original body</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	// Edit working copy
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Edited Title"},
-		"body":       {"<p>Edited body</p>"},
-	}, allCookies)
+	rev := fixtureArticleRev(t, app, cookies, id)
+	fixtureEditArticle(t, app, cookies, id, rev, "Edited Title", "<p>Edited body</p>")
 
-	// Verify working copy changed
-	var sqlTitle string
-	app.DB.QueryRow(`SELECT title FROM articles WHERE id = ?`, id).Scan(&sqlTitle) //nolint:errcheck
-	if sqlTitle != "Edited Title" {
-		t.Fatalf("working title = %q, want 'Edited Title' before discard", sqlTitle)
+	// Verify working copy changed. The denormalized articles.title column is
+	// only written by autosave create and the form path (see CONTEXT.md),
+	// never by an autosave edit, so this reads the Working Copy document
+	// itself rather than that column.
+	workingTitleBeforeDiscard := getArticleDocTitle(app.DB, id, "working")
+	if workingTitleBeforeDiscard != "Edited Title" {
+		t.Fatalf("working title = %q, want 'Edited Title' before discard", workingTitleBeforeDiscard)
 	}
 
 	// Discard changes
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{
 		"csrf_token": {csrfToken},
 	}, allCookies)
@@ -1439,27 +979,28 @@ func TestArticles_staging_multiBlockDocumentRenders(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Multi-Block Article"},
-		"body":       {"<p>Initial</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Multi-Block Article", "<p>Initial</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Multi-Block Article'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	// Publish with a multi-block JSON document containing rich_text, heading, and quote blocks
+	// Publish is one act (ADR-0043): it publishes the stored Working Copy,
+	// so the multi-block document is autosaved first.
+	rev := fixtureArticleRev(t, app, cookies, id)
 	multiBlockJSON := `{"schema":1,"title":"Multi-Block Article","blocks":[{"id":"rb1","type":"rich_text","html":"<p>First paragraph text.</p>"},{"id":"hb1","type":"heading","text":"Section Heading","level":2},{"id":"qb1","type":"quote","text":"A memorable quote.","attribution":"Author Name"}]}`
-
 	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken2, allCookies2, multiBlockJSON, rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave multi-block: status = %d, want 200\nbody: %s", status, body)
+	}
+	var autosaveResp struct {
+		Rev int `json:"rev"`
+	}
+	if err := json.Unmarshal([]byte(body), &autosaveResp); err != nil {
+		t.Fatalf("decode autosave response: %v", err)
+	}
+	rev = autosaveResp.Rev
+
+	csrfToken2, allCookies2 = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken2},
-		"title":      {"Multi-Block Article"},
-		"body":       {multiBlockJSON},
+		"csrf_token": {csrfToken2}, "rev": {strconv.Itoa(rev)},
 	}, allCookies2)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish multi-block: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
@@ -1486,7 +1027,7 @@ func TestArticles_staging_multiBlockDocumentRenders(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("GET /news/%s: status = %d, want 200", slug, rr.Code)
 	}
-	body := rr.Body.String()
+	body = rr.Body.String()
 	if !strings.Contains(body, "First paragraph text.") {
 		t.Errorf("public page missing rich_text content\ngot: %s", body)
 	}
@@ -1501,61 +1042,94 @@ func TestArticles_staging_multiBlockDocumentRenders(t *testing.T) {
 	}
 }
 
+// FLIPPED BY: T5 Article Publish
 func TestArticles_publishRejectsImageBlockWithoutAltOrDecorative(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
+	id := fixtureCreateArticle(t, app, cookies, "Image Alt Gate", "<p>test</p>")
+
+	// Publish is one act (ADR-0043): the image-alt check runs on the stored
+	// Working Copy, never a posted body, so the document under test is
+	// autosaved first. A rich_text block carries the Visible Text so the
+	// no_visible_text rule (checked first) never masks the image_alt rule.
+	rev := fixtureArticleRev(t, app, cookies, id)
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Image Alt Gate"},
-		"body":       {"<p>test</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Image Alt Gate'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
+	badJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"ia000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>test</p>"},{"id":"ia000000-0000-4000-8000-000000000002","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":false,"title":"","caption":""}]}`
+	status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, badJSON, rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave bad image: status = %d, want 200\nbody: %s", status, body)
 	}
+	var autosaveResp struct {
+		Rev int `json:"rev"`
+	}
+	if err := json.Unmarshal([]byte(body), &autosaveResp); err != nil {
+		t.Fatalf("decode autosave response: %v", err)
+	}
+	rev = autosaveResp.Rev
 
-	// Publish with an image block that has no alt and is not decorative — should fail
-	badJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img1","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":false,"title":"","caption":""}]}`
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken2},
-		"title":      {"Image Alt Gate"},
-		"body":       {badJSON},
-	}, allCookies2)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("publish with bad image: status = %d, want 422\nbody: %s", rr.Code, rr.Body.String())
+		"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
+	}, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish with bad image: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
 	}
-	if !strings.Contains(rr.Body.String(), "img1") {
-		t.Errorf("response should name the offending block (img1), got: %s", rr.Body.String())
+	wantLocation := "/admin/articles/" + itoa(id) + "/edit?publish=image_alt"
+	if got := rr.Header().Get("Location"); got != wantLocation {
+		t.Errorf("Location = %q, want %q", got, wantLocation)
+	}
+	var status2 string
+	app.DB.QueryRow(`SELECT status FROM articles WHERE id = ?`, id).Scan(&status2) //nolint:errcheck
+	if status2 != "draft" {
+		t.Errorf("publish refused but status = %q, want 'draft'", status2)
 	}
 
-	// Publish with decorative=true should work
-	decorativeJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img2","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":true,"title":"","caption":""}]}`
-	csrfToken3, allCookies3 := getCSRFTokenWithCookies(t, app, cookies)
+	// Autosave decorative=true -- should publish fine.
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	decorativeJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"ia000000-0000-4000-8000-000000000003","type":"rich_text","html":"<p>test</p>"},{"id":"ia000000-0000-4000-8000-000000000004","type":"image","src":"/uploads/abc.jpg","alt":"","decorative":true,"title":"","caption":""}]}`
+	status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, decorativeJSON, rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave decorative image: status = %d, want 200\nbody: %s", status, body)
+	}
+	if err := json.Unmarshal([]byte(body), &autosaveResp); err != nil {
+		t.Fatalf("decode autosave response: %v", err)
+	}
+	rev = autosaveResp.Rev
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr2 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken3},
-		"title":      {"Image Alt Gate"},
-		"body":       {decorativeJSON},
-	}, allCookies3)
+		"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
+	}, allCookies)
 	if rr2.Code != http.StatusSeeOther {
 		t.Fatalf("publish with decorative image: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 	}
+	if got := rr2.Header().Get("Location"); got != "/admin/articles/"+itoa(id)+"/edit" {
+		t.Errorf("Location = %q, want no refusal code", got)
+	}
 
-	// Publish with alt text should work
-	altJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"img3","type":"image","src":"/uploads/abc.jpg","alt":"Description","decorative":false,"title":"","caption":""}]}`
-	csrfToken4, allCookies4 := getCSRFTokenWithCookies(t, app, cookies)
+	// Autosave alt text present -- a re-publish should work too.
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
+	altJSON := `{"schema":1,"title":"Image Alt Gate","blocks":[{"id":"ia000000-0000-4000-8000-000000000005","type":"rich_text","html":"<p>test</p>"},{"id":"ia000000-0000-4000-8000-000000000006","type":"image","src":"/uploads/abc.jpg","alt":"Description","decorative":false,"title":"","caption":""}]}`
+	status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies, altJSON, rev)
+	if status != http.StatusOK {
+		t.Fatalf("autosave alt-text image: status = %d, want 200\nbody: %s", status, body)
+	}
+	if err := json.Unmarshal([]byte(body), &autosaveResp); err != nil {
+		t.Fatalf("decode autosave response: %v", err)
+	}
+	rev = autosaveResp.Rev
+
+	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr3 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken4},
-		"title":      {"Image Alt Gate"},
-		"body":       {altJSON},
-	}, allCookies4)
+		"csrf_token": {csrfToken}, "rev": {strconv.Itoa(rev)},
+	}, allCookies)
 	if rr3.Code != http.StatusSeeOther {
 		t.Fatalf("publish with alt text: status = %d, want 303\nbody: %s", rr3.Code, rr3.Body.String())
+	}
+	if got := rr3.Header().Get("Location"); got != "/admin/articles/"+itoa(id)+"/edit" {
+		t.Errorf("Location = %q, want no refusal code", got)
 	}
 }
 
@@ -1564,17 +1138,9 @@ func TestArticles_staging_discardOnDraftFails(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
+	id := fixtureCreateArticle(t, app, cookies, "Draft No Discard", "<p>Body</p>")
+
 	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Draft No Discard"},
-		"body":       {"<p>Body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Draft No Discard'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 	rr := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{
 		"csrf_token": {csrfToken},
 	}, allCookies)
@@ -1590,15 +1156,7 @@ func TestArticles_imageUpload_contentAddressed(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Content-Addressed Hero"},
-		"body":       {"<p>Body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Content-Addressed Hero'`).Scan(&id)
+	id := fixtureCreateArticle(t, app, cookies, "Content-Addressed Hero", "<p>Body</p>")
 
 	imgContent := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
 	wantPath := "/uploads/" + sha256Hex(imgContent) + ".png"
@@ -1659,15 +1217,7 @@ func TestArticles_imageUpload_rejectsDisallowedType(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Reject SVG Hero"},
-		"body":       {"<p>Body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Reject SVG Hero'`).Scan(&id)
+	id := fixtureCreateArticle(t, app, cookies, "Reject SVG Hero", "<p>Body</p>")
 
 	svgContent := []byte(`<?xml version="1.0"?><svg></svg>`)
 
@@ -1705,15 +1255,7 @@ func TestArticles_imageUpload_rejectsOver10MB(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Oversized Hero"},
-		"body":       {"<p>Body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Oversized Hero'`).Scan(&id)
+	id := fixtureCreateArticle(t, app, cookies, "Oversized Hero", "<p>Body</p>")
 
 	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
 
@@ -1752,15 +1294,7 @@ func TestArticles_imageUpload_doesNotChangePublishedPath(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Published Image Path"},
-		"body":       {"<p>Body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Published Image Path'`).Scan(&id)
+	id := fixtureCreateArticle(t, app, cookies, "Published Image Path", "<p>Body</p>")
 
 	// Upload first hero image
 	firstImg := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
@@ -1784,12 +1318,7 @@ func TestArticles_imageUpload_doesNotChangePublishedPath(t *testing.T) {
 	}
 
 	// Publish to freeze published_image_path
-	csrfToken3, allCookies3 := getCSRFTokenWithCookies(t, app, cookies)
-	rr2 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken3},
-		"title":      {"Published Image Path"},
-		"body":       {`{"schema":1,"title":"Published Image Path","blocks":[{"id":"b1","type":"rich_text","html":"<p>Body</p>"}]}`},
-	}, allCookies3)
+	rr2 := fixturePublishArticle(t, app, cookies, id)
 	if rr2.Code != http.StatusSeeOther {
 		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 	}
@@ -1843,15 +1372,7 @@ func TestArticles_imageUpload_rejectsEmptyFile(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Empty Hero"},
-		"body":       {"<p>Body</p>"},
-	}, allCookies)
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Empty Hero'`).Scan(&id)
+	id := fixtureCreateArticle(t, app, cookies, "Empty Hero", "<p>Body</p>")
 
 	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
 	body, contentType, _ := multipartFileUpload("image", "empty.jpg", []byte{}, url.Values{

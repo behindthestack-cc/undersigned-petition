@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -21,26 +20,11 @@ func setupMultilingualArticle(t *testing.T, app *testhelper.App, chain string, d
 	// Create admin session
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 
 	// Create a draft article
 	title := docs["en"].Title
 	body := docs["en"].Body
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {title},
-		"body":       {body},
-	}
-	rr := postForm(app, "/admin/articles", form, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("create article: status = %d, want 303", rr.Code)
-	}
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = ?`, title).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
+	id := fixtureCreateArticle(t, app, cookies, title, body)
 
 	// Insert additional locale documents directly for locales other than 'en' (which was created by the post)
 	for loc, doc := range docs {
@@ -55,12 +39,7 @@ func setupMultilingualArticle(t *testing.T, app *testhelper.App, chain string, d
 	}
 
 	// Publish (this copies working to published for 'en' only)
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr = postForm(app, fmt.Sprintf("/admin/articles/%d/publish", id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {title},
-		"body":       {body},
-	}, allCookies)
+	rr := fixturePublishArticle(t, app, cookies, id)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish article: status = %d, want 303", rr.Code)
 	}
@@ -133,23 +112,8 @@ func setupStaleArticle(t *testing.T, app *testhelper.App, chain string, sourceDo
 
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 
-	form := url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {enTitle},
-		"body":       {enBody},
-	}
-	rr := postForm(app, "/admin/articles", form, allCookies)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("create stale article: status = %d, want 303", rr.Code)
-	}
-
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = ?`, enTitle).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("stale article not created")
-	}
+	id := fixtureCreateArticle(t, app, cookies, enTitle, enBody)
 
 	// Insert the target locale document with the sidecar
 	targetJSON, _ := json.Marshal(targetDoc)
@@ -157,12 +121,7 @@ func setupStaleArticle(t *testing.T, app *testhelper.App, chain string, sourceDo
 		"article", id, targetLocale, string(targetJSON), app.Clock.Now()) //nolint:errcheck
 
 	// Publish (this copies working to published for 'en' only)
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	rr = postForm(app, fmt.Sprintf("/admin/articles/%d/publish", id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {enTitle},
-		"body":       {enBody},
-	}, allCookies)
+	rr := fixturePublishArticle(t, app, cookies, id)
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("publish stale article: status = %d, want 303", rr.Code)
 	}
@@ -418,22 +377,9 @@ func TestArticleLocale_xDefaultFallsBack(t *testing.T) {
 	// Create article with English first, then replace published docs with de+fr
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Test Article"},
-		"body":       {"<p>Content</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Test Article", "<p>Content</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Test Article'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, fmt.Sprintf("/admin/articles/%d/publish", id), url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Test Article"},
-		"body":       {"<p>Content</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	// Replace published docs: delete English, insert German and French
 	app.DB.Exec(`DELETE FROM content_documents WHERE entity_type='article' AND entity_id=? AND stage='published' AND locale='en'`, id) //nolint:errcheck

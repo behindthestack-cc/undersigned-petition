@@ -3,7 +3,6 @@ package web_test
 import (
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -39,25 +38,9 @@ func TestSEO_articlePageHasOGTags(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"OG Test Article"},
-		"body":       {"<p>Article about OG tags</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "OG Test Article", "<p>Article about OG tags</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'OG Test Article'`).Scan(&id) //nolint:errcheck
-	if id == 0 {
-		t.Fatal("article not created")
-	}
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"OG Test Article"},
-		"body":       {"<p>Article about OG tags</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck
@@ -119,22 +102,9 @@ func TestSEO_sitemapContainsPetitionAndNews(t *testing.T) {
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
 
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Sitemap Test Article"},
-		"body":       {"<p>For sitemap</p>"},
-	}, allCookies)
+	id := fixtureCreateArticle(t, app, cookies, "Sitemap Test Article", "<p>For sitemap</p>")
 
-	var id int64
-	app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Sitemap Test Article'`).Scan(&id) //nolint:errcheck
-
-	csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-	postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-		"csrf_token": {csrfToken},
-		"title":      {"Sitemap Test Article"},
-		"body":       {"<p>For sitemap</p>"},
-	}, allCookies)
+	fixturePublishArticle(t, app, cookies, id)
 
 	var slug string
 	app.DB.QueryRow(`SELECT slug FROM articles WHERE id = ?`, id).Scan(&slug) //nolint:errcheck

@@ -3,15 +3,18 @@ package web_test
 import (
 	"bytes"
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"petition/internal/blocks"
 	"petition/internal/testhelper"
+	"petition/internal/web/i18n"
 )
 
 func TestPetitionAdmin_requiresAuth(t *testing.T) {
@@ -38,6 +41,14 @@ func TestPetitionAdmin_pageRendered(t *testing.T) {
 	}
 	if !strings.Contains(body, "flow-editor") {
 		t.Errorf("petition edit page should have flow editor\ngot: %s", body)
+	}
+	// FLIPPED BY: T9 contract (#240) -- the mount point keeps id="title" but
+	// loses its name, so no form posts a title field on the Petition page.
+	if strings.Contains(body, `name="title"`) {
+		t.Error("petition page should post no title field\ngot: " + body)
+	}
+	if strings.Contains(body, `name="body"`) {
+		t.Error("petition page should post no hidden body field\ngot: " + body)
 	}
 }
 
@@ -109,14 +120,9 @@ func TestPetitionAdmin_publicPageShowsPublishedBody(t *testing.T) {
 
 	// Publish (mints a version)
 	app.Clock.Advance(time.Second)
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-	rr2 := postForm(app, "/admin/petition/publish", publishForm, allCookies2)
-	if rr2.Code != http.StatusOK {
-		t.Fatalf("publish: status = %d\nbody: %s", rr2.Code, rr2.Body.String())
+	rr2 := fixturePublishPetition(t, app, cookies)
+	if rr2.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 	}
 
 	// Public page should now show the new body
@@ -168,12 +174,7 @@ func TestPetitionAdmin_existingSigRetainsOldVersion(t *testing.T) {
 		t.Fatalf("autosave: status = %d", rr.Code)
 	}
 
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-	postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+	fixturePublishPetition(t, app, cookies)
 
 	// Alice's sig still points to the original version
 	var sigVersionIDAfterEdit int64
@@ -215,12 +216,7 @@ func TestPetitionAdmin_publishWritesAuditLog(t *testing.T) {
 	}
 
 	// Publish
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-	postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+	fixturePublishPetition(t, app, cookies)
 
 	var count int
 	app.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'petition_published'`).Scan(&count) //nolint:errcheck
@@ -440,12 +436,7 @@ func TestPetitionAdmin_priorVersionsImmutable(t *testing.T) {
 		json.NewDecoder(rr.Body).Decode(&autosaveResp)
 		currentRev = autosaveResp.Rev
 
-		csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-		publishForm := url.Values{
-			"csrf_token": {csrfToken2},
-			"body":       {string(docJSON)},
-		}
-		postForm(app, "/admin/petition/publish", publishForm, allCookies2)
+		fixturePublishPetition(t, app, cookies)
 		// After publish, the new version's working copy starts at rev 1
 		currentRev = 1
 	}
@@ -541,19 +532,148 @@ func TestPetitionAdmin_autosaveStaleRevReturnsConflict(t *testing.T) {
 	}
 }
 
-func TestPetitionAdmin_publishRejectsEmptyBody(t *testing.T) {
+// TestPetitionAdmin_publishIgnoresPostedBody verifies that the Publish
+// handler reads only the CSRF token and rev: a posted body is ignored, and
+// what gets published is the stored Working Copy, not the posted text.
+func TestPetitionAdmin_publishIgnoresPostedBody(t *testing.T) {
 	app := testhelper.NewApp(t)
 	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 	cookies := adminLogin(t, app)
-	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 
+	newBody := "Real working copy body, not the posted one"
+	rev := fixtureEditPetitionForTest(t, app, cookies, newBody)
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
 	form := url.Values{
 		"csrf_token": {csrfToken},
 		"body":       {""},
+		"rev":        {strconv.Itoa(rev)},
 	}
 	rr := postForm(app, "/admin/petition/publish", form, allCookies)
-	if rr.Code != http.StatusUnprocessableEntity {
-		t.Errorf("publish with empty body: status = %d, want 422", rr.Code)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+	if loc := rr.Header().Get("Location"); loc != "/admin/petition" {
+		t.Errorf("Location = %q, want /admin/petition", loc)
+	}
+
+	rrPublic := adminGetPage(t, app, "/en/", nil)
+	if !strings.Contains(rrPublic.Body.String(), newBody) {
+		t.Errorf("published body should be the Working Copy, not the empty posted body\ngot: %s", rrPublic.Body.String())
+	}
+}
+
+// TestPetitionAdmin_publishMissingRevIsConflict verifies that a missing or
+// unparsable rev is treated as a conflict, writing nothing.
+func TestPetitionAdmin_publishMissingRevIsConflict(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	var versionsBefore int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM petition_versions`).Scan(&versionsBefore) //nolint:errcheck
+
+	csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+	form := url.Values{"csrf_token": {csrfToken}}
+	rr := postForm(app, "/admin/petition/publish", form, allCookies)
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("publish without rev: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+	}
+	if loc := rr.Header().Get("Location"); loc != "/admin/petition?publish=conflict" {
+		t.Errorf("Location = %q, want /admin/petition?publish=conflict", loc)
+	}
+
+	var versionsAfter int
+	app.DB.QueryRow(`SELECT COUNT(*) FROM petition_versions`).Scan(&versionsAfter) //nolint:errcheck
+	if versionsAfter != versionsBefore {
+		t.Errorf("petition_versions count changed: before=%d after=%d, want no change", versionsBefore, versionsAfter)
+	}
+}
+
+// TestPetitionAdmin_publishBannerPerCodeAndLocale verifies that every
+// refusal and conflict code renders its localized banner on
+// /admin/petition, in each registered locale.
+func TestPetitionAdmin_publishBannerPerCodeAndLocale(t *testing.T) {
+	catalog := i18n.NewCatalog()
+	codes := map[string]string{
+		"conflict":        "admin.publish.conflict",
+		"no_visible_text": "admin.publish.refused.no_visible_text",
+		"image_alt":       "admin.publish.refused.image_alt",
+		"schema":          "admin.publish.refused.schema",
+	}
+	langs := []string{"en", "de", "fr"}
+
+	for code, key := range codes {
+		for _, lang := range langs {
+			t.Run(code+"/"+lang, func(t *testing.T) {
+				app := testhelper.NewApp(t)
+				testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+				cookies := adminLogin(t, app)
+
+				rr := adminGetPageWithHeader(t, app, "/admin/petition?publish="+code, cookies, "Accept-Language", lang)
+				if rr.Code != http.StatusOK {
+					t.Fatalf("GET /admin/petition?publish=%s: status = %d, want 200", code, rr.Code)
+				}
+				want := html.EscapeString(catalog.NewLoc(lang).T(key))
+				if !strings.Contains(rr.Body.String(), want) {
+					t.Errorf("admin petition page missing banner text\nwant substring: %s\ngot: %s", want, rr.Body.String())
+				}
+				if !strings.Contains(rr.Body.String(), `role="alert"`) {
+					t.Errorf("admin petition page missing role=alert banner\ngot: %s", rr.Body.String())
+				}
+			})
+		}
+	}
+}
+
+// TestPetitionAdmin_publishUnknownCodeShowsNoBanner verifies that an
+// unrecognized "?publish=" code renders no banner.
+func TestPetitionAdmin_publishUnknownCodeShowsNoBanner(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	rr := adminGetPage(t, app, "/admin/petition?publish=not-a-real-code", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/petition: status = %d, want 200", rr.Code)
+	}
+	if strings.Contains(rr.Body.String(), `role="alert"`) {
+		t.Errorf("admin petition page should show no banner for an unknown code\ngot: %s", rr.Body.String())
+	}
+}
+
+// TestPetitionAdmin_publishButtonDisabledWhenUpToDate verifies that the
+// Publish button starts disabled, carrying data-label-dirty, when the
+// Petition has no Unpublished changes.
+func TestPetitionAdmin_publishButtonDisabledWhenUpToDate(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	rr := adminGetPage(t, app, "/admin/petition", cookies)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /admin/petition: status = %d, want 200", rr.Code)
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, `class="btn-primary" disabled data-label-dirty="`) {
+		t.Errorf("publish button should start disabled, carrying data-label-dirty\ngot: %s", body)
+	}
+}
+
+// TestPetitionAdmin_publishButtonEnabledWithUnpublishedChanges verifies
+// that the Publish button is not disabled once the Petition has
+// Unpublished changes.
+func TestPetitionAdmin_publishButtonEnabledWithUnpublishedChanges(t *testing.T) {
+	app := testhelper.NewApp(t)
+	testhelper.SeedTestAdmin(t, app.DB, app.Clock)
+	cookies := adminLogin(t, app)
+
+	fixtureEditPetitionForTest(t, app, cookies, "Changed body")
+
+	rr := adminGetPage(t, app, "/admin/petition", cookies)
+	body := rr.Body.String()
+	if strings.Contains(body, `class="btn-primary" disabled data-label-dirty="`) {
+		t.Errorf("publish button should not be disabled with Unpublished changes\ngot: %s", body)
 	}
 }
 
@@ -584,16 +704,10 @@ func TestPetitionAdmin_publishShowsNewVersion(t *testing.T) {
 		t.Fatalf("autosave: status = %d", rr.Code)
 	}
 
-	csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
 	app.Clock.Advance(time.Second)
-	publishForm := url.Values{
-		"csrf_token": {csrfToken2},
-		"body":       {string(docJSON)},
-	}
-
-	rr2 := postForm(app, "/admin/petition/publish", publishForm, allCookies2)
-	if rr2.Code != http.StatusOK {
-		t.Fatalf("publish: status = %d\nbody: %s", rr2.Code, rr2.Body.String())
+	rr2 := fixturePublishPetition(t, app, cookies)
+	if rr2.Code != http.StatusSeeOther {
+		t.Fatalf("publish: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 	}
 
 	var versionsAfter int

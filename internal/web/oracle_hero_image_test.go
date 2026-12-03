@@ -74,27 +74,19 @@ func TestOracleHeroImage(t *testing.T) {
 
 	newArticleWithThreeBlocks := func(t *testing.T, title string) (id int64, blockIDs map[string]bool) {
 		t.Helper()
-		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-		postForm(app, "/admin/articles", url.Values{
-			"csrf_token": {csrfToken},
-			"title":      {title},
-			"body":       {"<p>seed</p>"},
-		}, allCookies)
-		if err := app.DB.QueryRow(`SELECT id FROM articles WHERE title = ?`, title).Scan(&id); err != nil {
-			t.Fatalf("seed article: %v", err)
-		}
-
 		docJSON, ids := heroWorkingCopyDoc(title)
-		csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
-		rr := postForm(app, fmt.Sprintf("/admin/articles/%d", id), url.Values{
-			"csrf_token": {csrfToken2},
-			"title":      {title},
-			"body":       {docJSON},
-		}, allCookies2)
-		if rr.Code != http.StatusOK {
-			t.Fatalf("seed three-block working copy: status = %d, want 200\nbody: %s", rr.Code, rr.Body.String())
+		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
+		status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/autosave", csrfToken, allCookies, docJSON, 0)
+		if status != http.StatusOK {
+			t.Fatalf("seed three-block working copy: status = %d, want 200\nbody: %s", status, body)
 		}
-		return id, ids
+		var resp struct {
+			ID int64 `json:"id"`
+		}
+		if err := json.Unmarshal([]byte(body), &resp); err != nil {
+			t.Fatalf("decode autosave create response: %v", err)
+		}
+		return resp.ID, ids
 	}
 
 	currentBodyField := func(t *testing.T, id int64) string {
@@ -150,18 +142,17 @@ func TestOracleHeroImage(t *testing.T) {
 			t.Error("file on disk does not match uploaded bytes")
 		}
 
-		// working_copy_rewritten:
-		// SUPERSEDED-BY-C3: the later "Publish is one act" spec (ADR-0038)
-		// removes this re-save. Not flipped by any Uploads ticket.
+		// FLIPPED: T6 -- SUPERSEDES-C3: spec #230's Discard + hero ticket
+		// makes a hero image upload change only the hero image, so the
+		// Working Copy's three Blocks and their ids survive untouched.
 		gotBlocks := workingCopyBlocks(t, app, id)
-		if len(gotBlocks) != 1 {
-			t.Fatalf("working copy blocks = %d, want 1: %+v", len(gotBlocks), gotBlocks)
+		if len(gotBlocks) != 3 {
+			t.Fatalf("working copy blocks = %d, want the original 3: %+v", len(gotBlocks), gotBlocks)
 		}
-		if gotBlocks[0].Type != blocks.BlockTypeRichText {
-			t.Errorf("working copy block type = %q, want %q", gotBlocks[0].Type, blocks.BlockTypeRichText)
-		}
-		if originalIDs[gotBlocks[0].ID] {
-			t.Errorf("working copy block id = %q, want a new id (not one of the original three)", gotBlocks[0].ID)
+		for _, b := range gotBlocks {
+			if !originalIDs[b.ID] {
+				t.Errorf("working copy block id = %q, want one of the original three", b.ID)
+			}
 		}
 	})
 
@@ -230,18 +221,17 @@ func TestOracleHeroImage(t *testing.T) {
 			t.Errorf("body = %q, want %q", got, "unsupported file type\n")
 		}
 
-		// working_copy_rewritten_on_refusal:
-		// SUPERSEDED-BY-C3: the later "Publish is one act" spec (ADR-0038)
-		// removes this re-save. Not flipped by any Uploads ticket.
+		// FLIPPED: T6 -- SUPERSEDES-C3: a refused upload now changes nothing
+		// at all, so the Working Copy's three Blocks and their ids survive
+		// untouched, same as a successful upload.
 		gotBlocks := workingCopyBlocks(t, app, id)
-		if len(gotBlocks) != 1 {
-			t.Fatalf("working copy blocks = %d, want 1: %+v", len(gotBlocks), gotBlocks)
+		if len(gotBlocks) != 3 {
+			t.Fatalf("working copy blocks = %d, want the original 3: %+v", len(gotBlocks), gotBlocks)
 		}
-		if gotBlocks[0].Type != blocks.BlockTypeRichText {
-			t.Errorf("working copy block type = %q, want %q", gotBlocks[0].Type, blocks.BlockTypeRichText)
-		}
-		if originalIDs[gotBlocks[0].ID] {
-			t.Errorf("working copy block id = %q, want a new id (not one of the original three)", gotBlocks[0].ID)
+		for _, b := range gotBlocks {
+			if !originalIDs[b.ID] {
+				t.Errorf("working copy block id = %q, want one of the original three", b.ID)
+			}
 		}
 	})
 

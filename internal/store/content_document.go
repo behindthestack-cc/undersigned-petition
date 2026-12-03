@@ -85,6 +85,27 @@ type ResolvedDocument struct {
 // Copy at all. Each entity maps this sentinel onto its own error text.
 var errNoWorkingCopy = errors.New("content document: no working copy")
 
+// ErrPublishConflict reports that a Publish operation's in-transaction rev
+// re-check found the Working Copy's rev no longer matches the rev the
+// operation validated against: something saved over it since. Shared
+// across entities (ADR-0043): the service layer maps it to its own
+// conflict error.
+var ErrPublishConflict = errors.New("content document: working copy changed since it was last read")
+
+// checkRev re-checks a Content Document's Working Copy rev against want,
+// using q (the Publish operation's transaction). A mismatch, or no Working
+// Copy at all, is ErrPublishConflict.
+func checkRev(q querier, ref entityRef, locale string, want int) error {
+	info, err := revInfo(q, ref, locale)
+	if err != nil {
+		return err
+	}
+	if info == nil || info.Rev != want {
+		return ErrPublishConflict
+	}
+	return nil
+}
+
 // load returns the stored Content Document for ref at stage and locale, or
 // nil if absent.
 func load(q querier, ref entityRef, stage, locale string) (*storedDocument, error) {
@@ -189,50 +210,6 @@ func insert(q querier, ref entityRef, stage, locale, raw string, stamp *saveStam
 	return nil
 }
 
-// upsertWorking inserts the Working Copy at rev 1, or else sets its document,
-// rev + 1 and updated_at. A non-nil stamp also sets the three stamp columns
-// on both branches; a nil stamp leaves them untouched on update (NULL on
-// insert). Returns the resulting rev.
-func upsertWorking(q querier, ref entityRef, locale, raw string, stamp *saveStamp, now time.Time) (int, error) {
-	var err error
-	if stamp != nil {
-		_, err = q.Exec(`
-			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, last_saved_hash, last_saved_by, last_saved_at, updated_at)
-			VALUES (?, ?, 'working', ?, ?, 1, ?, ?, ?, ?)
-			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
-				document = excluded.document,
-				rev = rev + 1,
-				last_saved_hash = excluded.last_saved_hash,
-				last_saved_by = excluded.last_saved_by,
-				last_saved_at = excluded.last_saved_at,
-				updated_at = excluded.updated_at`,
-			ref.kind, ref.id, locale, raw, stamp.Hash, stamp.SavedBy, stamp.SavedAt, now,
-		)
-	} else {
-		_, err = q.Exec(`
-			INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-			VALUES (?, ?, 'working', ?, ?, 1, ?)
-			ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
-				document = excluded.document,
-				rev = rev + 1,
-				updated_at = excluded.updated_at`,
-			ref.kind, ref.id, locale, raw, now,
-		)
-	}
-	if err != nil {
-		return 0, fmt.Errorf("upsert working content document: %w", err)
-	}
-
-	var rev int
-	if err := q.QueryRow(
-		`SELECT rev FROM content_documents WHERE entity_type = ? AND entity_id = ? AND stage = 'working' AND locale = ?`,
-		ref.kind, ref.id, locale,
-	).Scan(&rev); err != nil {
-		return 0, fmt.Errorf("read back rev: %w", err)
-	}
-	return rev, nil
-}
-
 // saveWorking updates the Working Copy only where rev matches, setting
 // rev + 1 and the stamp. On no match, if a Working Copy exists, its current
 // rev info is returned as the conflict. If none exists, errNoWorkingCopy is
@@ -286,21 +263,35 @@ func promote(q querier, ref entityRef, locale string, now time.Time) error {
 	return nil
 }
 
-// reset is the mirror of promote, Published → Working. Rev is the Published
-// Copy's rev on insert, or the Published Copy's rev + 1 on update. Stamps are
-// untouched. This is today's non-monotonic behaviour, tracked in #219; it is
-// not fixed here.
-func reset(q querier, ref entityRef, locale string, now time.Time) error {
-	_, err := q.Exec(`
+// reset is the mirror of promote, Published → Working. On insert (no
+// existing Working Copy) it is unchanged: rev is the Published Copy's rev,
+// stamps stay NULL. On update (#219) it sets rev to one more than the larger
+// of the existing Working Copy's rev and the Published Copy's rev, so the
+// new Working Copy's rev is never lower than either, and stamps
+// last_saved_by/at/hash with actor, now, and the digest of the reset bytes
+// (#221), using the same digest function autosave uses. No-op if no
+// Published Copy exists.
+func reset(q querier, ref entityRef, locale, actor string, now time.Time) error {
+	pub, err := load(q, ref, stagePublished, locale)
+	if err != nil {
+		return fmt.Errorf("reset content document: %w", err)
+	}
+	if pub == nil {
+		return nil
+	}
+	hash := blocks.DocumentDigest([]byte(pub.Raw))
+	_, err = q.Exec(`
 		INSERT INTO content_documents (entity_type, entity_id, stage, locale, document, rev, updated_at)
-		SELECT entity_type, entity_id, 'working', locale, document, rev, ?
-		FROM content_documents
-		WHERE entity_type = ? AND entity_id = ? AND stage = 'published' AND locale = ?
+		VALUES (?, ?, 'working', ?, ?, ?, ?)
 		ON CONFLICT(entity_type, entity_id, stage, locale) DO UPDATE SET
 			document = excluded.document,
-			rev = excluded.rev + 1,
+			rev = max(excluded.rev, content_documents.rev) + 1,
+			last_saved_hash = ?,
+			last_saved_by = ?,
+			last_saved_at = ?,
 			updated_at = excluded.updated_at`,
-		now, ref.kind, ref.id, locale,
+		ref.kind, ref.id, locale, pub.Raw, pub.Rev, now,
+		hash, actor, now,
 	)
 	if err != nil {
 		return fmt.Errorf("reset content document: %w", err)

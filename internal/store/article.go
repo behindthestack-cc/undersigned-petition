@@ -88,73 +88,88 @@ func decodeArticleDocument(docJSON string) (title, body, summary string) {
 	return blocks.DocumentTitle(&doc), string(blocks.RenderHTML(&doc)), blocks.Summary(&doc)
 }
 
-// CreateArticle inserts a new draft Article and writes an audit entry.
-func (s *PetitionStore) CreateArticle(doc *blocks.Document, actor string, now time.Time) (id int64, err error) {
-	title := blocks.DocumentTitle(doc)
-	err = s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		res, err := tx.Exec(
-			`INSERT INTO articles (title, status, created_at) VALUES (?, 'draft', ?)`,
-			title, now,
-		)
-		if err != nil {
-			return AuditEntry{}, fmt.Errorf("create article: %w", err)
-		}
-		id, err = res.LastInsertId()
-		if err != nil {
-			return AuditEntry{}, err
-		}
-
-		raw, err := encode(doc)
-		if err != nil {
-			return AuditEntry{}, err
-		}
-		if err := insert(tx, entityRef{kind: entityKindArticle, id: id}, stageWorking, editorLocale, raw, nil, now); err != nil {
-			return AuditEntry{}, err
-		}
-
-		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_saved", TargetID: &id}, nil
-	})
-	return id, err
+// ArticleWorkingCopy is an Article's Working Copy raw bytes and rev, read
+// together in one query (ADR-0043): the Article Publish operation validates
+// the rev and the document from the same read, which is only sound if
+// neither can change between them.
+type ArticleWorkingCopy struct {
+	Raw string
+	Rev int
 }
 
-// EditArticle edits an existing Article's title and body regardless of status.
-func (s *PetitionStore) EditArticle(id int64, doc *blocks.Document, actor string, now time.Time) error {
-	title := blocks.DocumentTitle(doc)
-	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		res, err := tx.Exec(
-			`UPDATE articles SET title = ? WHERE id = ?`,
-			title, id,
-		)
-		if err != nil {
-			return AuditEntry{}, fmt.Errorf("edit article: %w", err)
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return AuditEntry{}, ErrArticleNotFound
-		}
-
-		raw, err := encode(doc)
-		if err != nil {
-			return AuditEntry{}, err
-		}
-		if _, err := upsertWorking(tx, entityRef{kind: entityKindArticle, id: id}, editorLocale, raw, nil, now); err != nil {
-			return AuditEntry{}, err
-		}
-
-		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_saved", TargetID: &id}, nil
-	})
+// GetArticleWorkingCopy returns the Article's Working Copy raw document and
+// rev in one read, or nil if it has no Working Copy.
+func (s *PetitionStore) GetArticleWorkingCopy(id int64) (*ArticleWorkingCopy, error) {
+	sd, err := load(s.db, entityRef{kind: entityKindArticle, id: id}, stageWorking, editorLocale)
+	if err != nil {
+		return nil, fmt.Errorf("get article working copy: %w", err)
+	}
+	if sd == nil {
+		return nil, nil
+	}
+	return &ArticleWorkingCopy{Raw: sd.Raw, Rev: sd.Rev}, nil
 }
 
-// PublishArticle promotes the Working Copy to the Published Copy atomically.
-// On first publish (slug empty) it also sets status='published', freezes slug,
-// and sets published_at (first-published-at). On re-publish it updates only the
-// Published Copy fields and last_published_at; the slug and first-published-at
-// remain frozen.
-func (s *PetitionStore) PublishArticle(id int64, slug, actor string, now time.Time) error {
+// PublishArticle promotes the Working Copy to the Published Copy atomically,
+// the one Article Publish operation (ADR-0043). rev is the Working Copy rev
+// the caller validated against; it is re-checked here, inside the
+// transaction, against a concurrent save. On first publish (slug empty) it
+// also sets status='published', freezes slug, and sets published_at
+// (first-published-at). On re-publish it updates only the Published Copy
+// fields and last_published_at; the slug and first-published-at remain
+// frozen. A published Article with no Unpublished changes (ADR-0042) writes
+// nothing: no promotion, no row update, no audit entry. A Draft always
+// publishes.
+func (s *PetitionStore) PublishArticle(id int64, slug string, rev int, actor string, now time.Time) error {
 	if slug == "" {
 		return fmt.Errorf("publish article: slug is required")
 	}
-	return s.audited(func(tx *sql.Tx) (AuditEntry, error) {
-		_, err := tx.Exec(`
+	err := s.audited(func(tx *sql.Tx) (AuditEntry, error) {
+		ref := entityRef{kind: entityKindArticle, id: id}
+		if err := checkRev(tx, ref, editorLocale, rev); err != nil {
+			return AuditEntry{}, err
+		}
+
+		var status, imagePath, pubImagePath string
+		err := tx.QueryRow(
+			`SELECT COALESCE(status,''), COALESCE(image_path,''), COALESCE(published_image_path,'')
+			 FROM articles WHERE id = ?`, id,
+		).Scan(&status, &imagePath, &pubImagePath)
+		if err == sql.ErrNoRows {
+			return AuditEntry{}, ErrArticleNotFound
+		}
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("publish article: %w", err)
+		}
+
+		wd, err := load(tx, ref, stageWorking, editorLocale)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("publish article: %w", err)
+		}
+		pd, err := load(tx, ref, stagePublished, editorLocale)
+		if err != nil {
+			return AuditEntry{}, fmt.Errorf("publish article: %w", err)
+		}
+
+		var title, body, pubTitle, pubBody string
+		if wd != nil {
+			title, body, _ = decodeArticleDocument(wd.Raw)
+		}
+		if pd != nil {
+			pubTitle, pubBody, _ = decodeArticleDocument(pd.Raw)
+		}
+
+		// The Article's own Unpublished changes rule (ADR-0042), the same
+		// function the dirty badge uses.
+		a := Article{
+			Status: status, Title: title, Body: body, ImagePath: imagePath,
+			PublishedTitle: pubTitle, PublishedBody: pubBody, PublishedImagePath: pubImagePath,
+		}
+		if status == "published" && !a.HasUnpublishedChanges() {
+			return AuditEntry{}, errNoOp
+		}
+
+		_, err = tx.Exec(`
 			UPDATE articles SET
 				status = CASE WHEN slug IS NULL OR slug = '' THEN 'published' ELSE status END,
 				slug  = CASE WHEN slug IS NULL OR slug = '' THEN ? ELSE slug END,
@@ -168,12 +183,16 @@ func (s *PetitionStore) PublishArticle(id int64, slug, actor string, now time.Ti
 			return AuditEntry{}, fmt.Errorf("publish article: %w", err)
 		}
 
-		if err := promote(tx, entityRef{kind: entityKindArticle, id: id}, editorLocale, now); err != nil {
+		if err := promote(tx, ref, editorLocale, now); err != nil {
 			return AuditEntry{}, err
 		}
 
 		return AuditEntry{Timestamp: now, Actor: actor, Action: "article_published", TargetID: &id}, nil
 	})
+	if errors.Is(err, errNoOp) {
+		return nil
+	}
+	return err
 }
 
 // readArticle reads an Article row and its document for the given stage.
@@ -462,7 +481,7 @@ func (s *PetitionStore) DiscardArticleChanges(id int64, actor string, now time.T
 			return AuditEntry{}, fmt.Errorf("discard article changes: article %d has no unpublished changes", id)
 		}
 
-		if err := reset(tx, ref, editorLocale, now); err != nil {
+		if err := reset(tx, ref, editorLocale, actor, now); err != nil {
 			return AuditEntry{}, fmt.Errorf("discard article changes: %w", err)
 		}
 

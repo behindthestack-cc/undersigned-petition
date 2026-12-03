@@ -12,25 +12,20 @@
   </div>
   {{end}}
 
-  {{if .Saved}}
-  <p class="text-[#166534] text-sm mb-3 save-confirmation">{{$.T "admin.article_edit.saved"}}</p>
-  {{end}}
-
-  {{if .Article}}
   <details class="mb-5 bg-white border border-black shadow-card p-5 max-w-[680px] max-sm:border-x-0 max-sm:shadow-none max-sm:max-w-none max-sm:-mx-6 max-sm:px-4">
     <summary class="cursor-pointer font-semibold text-sm uppercase tracking-wider text-gray-600">{{$.T "admin.article_edit.article_settings"}}</summary>
     <div class="mt-3">
+      {{if .Article}}
       <p class="text-sm mb-3">
         Status: <span class="badge badge-{{.Article.Status}}">{{.Article.Status}}</span>
         {{if .UnpublishedChanges}}<span class="badge badge-dirty ml-1">{{$.T "admin.articles.unpublished_changes"}}</span>{{end}}
         {{if .Article.Slug}} — <a href="/{{.DefaultLocale}}/news/{{.Article.Slug}}">View: /{{.DefaultLocale}}/news/{{.Article.Slug}}</a>{{end}}
       </p>
+      {{end}}
 
       <!-- Image upload form -->
-      <form method="POST" action="/admin/articles/{{.Article.ID}}/image" enctype="multipart/form-data">
+      <form method="POST"{{if .Article}} action="/admin/articles/{{.Article.ID}}/image"{{end}} enctype="multipart/form-data" data-action-suffix="image">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <input type="hidden" name="title" value="{{.Article.Title}}">
-        <textarea name="body" class="hidden">{{.Article.Body}}</textarea>
         <div class="form-field" x-data="{ fileName: '{{$.T "admin.article_edit.image_keep"}}' }">
           <label class="form-label">{{$.T "admin.article_edit.image_label"}}</label>
           <p class="text-xs text-gray-500 mb-2">{{$.T "admin.article_edit.image_description"}}</p>
@@ -40,63 +35,43 @@
             <span class="text-sm text-gray-600" x-text="fileName"></span>
           </div>
         </div>
-        {{if .Article.ImagePath}}
+        {{if .Article}}{{if .Article.ImagePath}}
         <p class="m-0 mb-2"><img src="{{.Article.ImagePath}}" alt="" class="max-w-[200px] block border border-black"></p>
-        {{end}}
-        <button type="submit" class="btn">{{$.T "admin.article_edit.upload_image"}}</button>
+        {{end}}{{end}}
+        <button type="submit" class="btn"{{if not .Article}} disabled{{end}}>{{$.T "admin.article_edit.upload_image"}}</button>
       </form>
     </div>
   </details>
-  {{end}}
 
   <div class="bg-white border border-black shadow-card p-5 max-w-[680px] mb-5 max-sm:border-x-0 max-sm:shadow-none max-sm:max-w-none max-sm:-mx-6 max-sm:px-4">
-    <!-- Save form -->
-    <form method="POST" action="{{if .Article}}/admin/articles/{{.Article.ID}}{{else}}/admin/articles{{end}}" enctype="multipart/form-data">
-      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <div class="form-field">
-        <label class="form-label" for="title">{{$.T "admin.article_edit.title_label"}}</label>
-        <input type="text" id="title" name="title" required value="{{if .Article}}{{.Article.Title}}{{end}}" class="w-full"{{if .ReadOnly}} readonly{{end}}>
+    <div class="form-field">
+      <label class="form-label" for="title">{{$.T "admin.article_edit.title_label"}}</label>
+      <input type="text" id="title" name="title" required value="{{if .Article}}{{.Article.Title}}{{end}}" class="w-full"{{if .ReadOnly}} readonly{{end}}>
+    </div>
+
+    <noscript>
+      <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+        <p>{{$.T "admin.article_edit.js_required"}}</p>
       </div>
+    </noscript>
 
-      <noscript>
-        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-          <p>{{$.T "admin.article_edit.js_required"}}</p>
-        </div>
-      </noscript>
-
-      <div id="flow-editor"
-           class="mb-5"
-           data-document="{{if .Article}}{{.Article.DocumentJSON}}{{end}}"></div>
-
-      <textarea id="body" name="body" class="hidden">{{if .Article}}{{.Article.Body}}{{end}}</textarea>
-      {{if not .Article}}
-      <div class="form-field" x-data="{ fileName: '{{$.T "admin.article_edit.image_no_selection"}}' }">
-        <label class="form-label">{{$.T "admin.article_edit.image_label_new"}}</label>
-        <div class="flex items-center gap-2">
-          <input type="file" id="image" name="image" accept="image/*" class="sr-only" x-on:change="fileName = $event.target.files[0] ? $event.target.files[0].name : '{{$.T "admin.article_edit.image_no_selection"}}'">
-          <label for="image" class="btn">{{$.T "admin.article_edit.image_choose"}}</label>
-          <span class="text-sm text-gray-600" x-text="fileName"></span>
-        </div>
-      </div>
-      {{end}}
-      {{if not .ReadOnly}}
-      <button type="submit" class="btn">{{$.T "admin.article_edit.save_draft"}}</button>
-      {{end}}
-    </form>
+    <div id="flow-editor"
+         class="mb-5"
+         data-document="{{if .Article}}{{.Article.DocumentJSON}}{{end}}"></div>
   </div>
 
-  {{if and .Article (not .ReadOnly)}}
+  {{if not .ReadOnly}}
+  {{template "publish_banner" .PublishBanner}}
   <div class="flex gap-2 items-center flex-wrap mb-4">
     <!-- Publish form -->
-    <form method="POST" action="/admin/articles/{{.Article.ID}}/publish">
+    <form method="POST"{{if .Article}} action="/admin/articles/{{.Article.ID}}/publish"{{end}} data-action-suffix="publish">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <input type="hidden" name="title" value="{{.Article.Title}}">
-      <textarea name="body" class="hidden">{{.Article.Body}}</textarea>
-      <button type="submit" class="btn-primary">
-        {{if eq .Article.Status "published"}}{{if .UnpublishedChanges}}{{$.T "admin.article_edit.publish_changes"}}{{else}}{{$.T "admin.article_edit.up_to_date"}}{{end}}{{else}}{{$.T "admin.article_edit.publish"}}{{end}}
+      <input type="hidden" name="rev" value="{{.Rev}}">
+      <button type="submit" class="btn-primary"{{if or (not .Article) (and (eq .Article.Status "published") (not .UnpublishedChanges))}} disabled{{end}} data-label-dirty="{{$.T "admin.article_edit.publish_changes"}}">
+        {{if and .Article (eq .Article.Status "published")}}{{if .UnpublishedChanges}}{{$.T "admin.article_edit.publish_changes"}}{{else}}{{$.T "admin.article_edit.up_to_date"}}{{end}}{{else}}{{$.T "admin.article_edit.publish"}}{{end}}
       </button>
     </form>
-    {{if and (eq .Article.Status "published") .UnpublishedChanges}}
+    {{if and .Article (eq .Article.Status "published") .UnpublishedChanges}}
     <!-- Discard changes form -->
     <form method="POST" action="/admin/articles/{{.Article.ID}}/discard" onsubmit="return confirm('{{$.T "admin.article_edit.discard_confirm"}}');">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
@@ -104,7 +79,6 @@
     </form>
     {{end}}
   </div>
-
   {{end}}
 </div>
 
@@ -116,5 +90,6 @@
 
 <script type="text/javascript" src="/static/js/block-utils.js" defer></script>
 <script type="text/javascript" src="/static/js/paste-splitter.js" defer></script>
+<script type="text/javascript" src="/static/js/editor-session.js" defer></script>
 <script type="text/javascript" src="/static/js/flow-editor.js" defer></script>
 {{end}}

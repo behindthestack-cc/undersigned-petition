@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"testing"
 	"time"
 
@@ -129,32 +130,37 @@ func TestOracleContentDocumentRows(t *testing.T) {
 		testhelper.SeedTestAdmin(t, app.DB, app.Clock)
 		cookies := adminLogin(t, app)
 
-		// 1. Form create.
+		// 1. Autosave create -- FLIPPED: T8 replaces the form create route
+		// (deleted along with "Save draft"; ADR-0038) with the first autosave,
+		// which creates the Article and is deliberately not audited.
 		csrfToken, allCookies := getCSRFTokenWithCookies(t, app, cookies)
-		rr := postForm(app, "/admin/articles", url.Values{
-			"csrf_token": {csrfToken}, "title": {"Sequence Article"}, "body": {"<p>Form created</p>"},
-		}, allCookies)
-		if rr.Code != http.StatusSeeOther {
-			t.Fatalf("form create: status = %d, want 303\nbody: %s", rr.Code, rr.Body.String())
+		status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/autosave", csrfToken, allCookies,
+			`{"schema":1,"title":"Sequence Article","blocks":[{"id":"00000000-0000-4000-8000-0000000000a1","type":"rich_text","html":"<p>Autosave created</p>"}]}`, 0)
+		if status != http.StatusOK {
+			t.Fatalf("autosave create: status = %d, want 200\nbody: %s", status, body)
 		}
-		var id int64
-		if err := app.DB.QueryRow(`SELECT id FROM articles WHERE title = 'Sequence Article'`).Scan(&id); err != nil || id == 0 {
-			t.Fatalf("article not created: %v", err)
+		var createResp struct {
+			ID int64 `json:"id"`
 		}
-		oracleCDAssertRows(t, "1_form_create", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=working locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eForm created\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n")
+		if err := json.Unmarshal([]byte(body), &createResp); err != nil {
+			t.Fatal(err)
+		}
+		id := createResp.ID
+		oracleCDAssertRows(t, "1_autosave_create", oracleCDDumpRows(t, app, "article", id), ""+ // FLIPPED: T8
+			`CD entity=article/1 stage=working locale=en rev=1 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="3303dbf484ad442188d487c0dd776ac84fa4f192142ccb31094971fd462f6196" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eAutosave created\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article"}`+"\n")
 
 		app.Clock.Advance(time.Second)
-		// 2. Form save.
+		// 2. Autosave edit -- FLIPPED: T8 replaces the form save route
+		// (deleted along with "Save draft"; ADR-0038) with an ordinary
+		// autosave, also not audited.
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-		postForm(app, "/admin/articles/"+itoa(id), url.Values{
-			"csrf_token": {csrfToken}, "title": {"Sequence Article Edited"}, "body": {"<p>Form saved</p>"},
-		}, allCookies)
-		oracleCDAssertRows(t, "2_form_save", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eForm saved\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Edited"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n")
+		status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies,
+			`{"schema":1,"title":"Sequence Article Edited","blocks":[{"id":"00000000-0000-4000-8000-0000000000a2","type":"rich_text","html":"<p>Autosave edited</p>"}]}`, 1)
+		if status != http.StatusOK {
+			t.Fatalf("autosave edit: status = %d, want 200\nbody: %s", status, body)
+		}
+		oracleCDAssertRows(t, "2_autosave_edit", oracleCDDumpRows(t, app, "article", id), ""+ // FLIPPED: T8
+			`CD entity=article/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:01Z last_saved_hash="e5d420b80fdcdf4f5f4d457f75ec763cb28d7ead4437a253ae555e2bac133954" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eAutosave edited\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Edited"}`+"\n")
 
 		app.Clock.Advance(time.Second)
 		// 3. Autosave with the current rev.
@@ -163,7 +169,7 @@ func TestOracleContentDocumentRows(t *testing.T) {
 			t.Fatal(err)
 		}
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
-		status, body := oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies,
+		status, body = oracleCDAutosaveJSON(t, app, "/admin/articles/"+itoa(id)+"/autosave", csrfToken, allCookies,
 			`{"schema":1,"title":"Autosaved Title","blocks":[{"id":"00000000-0000-4000-8000-000000000001","type":"rich_text","html":"<p>Autosaved body</p>"}]}`, curRev)
 		if status != http.StatusOK {
 			t.Fatalf("autosave 1: status = %d, want 200\nbody: %s", status, body)
@@ -172,34 +178,32 @@ func TestOracleContentDocumentRows(t *testing.T) {
 			t.Errorf("autosave 1 response = %q", body)
 		}
 		oracleCDAssertRows(t, "3_autosave", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="31842da1036791303143c081318b733e18c1af076b07169b9c69313a6015df31" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n")
+			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="31842da1036791303143c081318b733e18c1af076b07169b9c69313a6015df31" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title"}`+"\n")
 		// Autosave is deliberately not audited (ADR-0038): no new audit_log
 		// row appears, even though the Working Copy changed.
 
 		app.Clock.Advance(time.Second)
-		// 4. First Publish — promote's insert branch. The publish form's
-		// title/body are re-saved as the Working Copy (an ordinary
-		// upsertWorking call) before promote runs, so the Published Copy
-		// that is created is the publish form's content, not step 3's.
+		// 4. First Publish — promote's insert branch, publishing the
+		// Working Copy as autosaved in step 3. Publish is one act (ADR-0043):
+		// it no longer accepts a posted title/body, only the CSRF token and
+		// the rev it read-and-validated.
+		if err := app.DB.QueryRow(`SELECT rev FROM content_documents WHERE entity_type='article' AND entity_id=? AND stage='working' AND locale='en'`, id).Scan(&curRev); err != nil {
+			t.Fatal(err)
+		}
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr4 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken}, "title": {"Sequence Article Published"}, "body": {"<p>Published body</p>"},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(curRev)},
 		}, allCookies)
 		if rr4.Code != http.StatusSeeOther {
 			t.Fatalf("first publish: status = %d, want 303\nbody: %s", rr4.Code, rr4.Body.String())
 		}
 		oracleCDAssertRows(t, "4_first_publish", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=published locale=en rev=4 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Published"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=4 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="31842da1036791303143c081318b733e18c1af076b07169b9c69313a6015df31" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Published"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// Observed: the Working Copy's own last_saved_* stamp from step 3 is
-		// untouched by publish's upsertWorking call, which never stamps —
-		// the #221 defect this spec tracks separately.
+			`CD entity=article/1 stage=published locale=en rev=3 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:02Z last_saved_hash="31842da1036791303143c081318b733e18c1af076b07169b9c69313a6015df31" updated_at=2025-01-01T00:00:02Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+		// Observed: publish no longer touches the Working Copy at all (no
+		// upsertWorking call); only the Published Copy is written, by
+		// promote's insert branch, at the Working Copy's own rev.
 
 		app.Clock.Advance(time.Second)
 		// 5. Autosave.
@@ -212,40 +216,37 @@ func TestOracleContentDocumentRows(t *testing.T) {
 		if status != http.StatusOK {
 			t.Fatalf("autosave 2: status = %d, want 200\nbody: %s", status, body)
 		}
-		if body != `{"rev":5,"hash":"10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164"}`+"\n" {
+		if body != `{"rev":4,"hash":"10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164"}`+"\n" {
 			t.Errorf("autosave 2 response = %q", body)
 		}
 		oracleCDAssertRows(t, "5_autosave", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=published locale=en rev=4 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003ePublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Published"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=5 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+			`CD entity=article/1 stage=published locale=en rev=3 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:03Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=4 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
 
 		app.Clock.Advance(time.Second)
 		// 6. Re-publish — promote's update branch: published rev = working
-		// rev (at publish time, after its own pre-promote upsertWorking) + 1.
+		// rev (at publish time) + 1. Publishes the Working Copy as autosaved
+		// in step 5; no posted title/body.
+		if err := app.DB.QueryRow(`SELECT rev FROM content_documents WHERE entity_type='article' AND entity_id=? AND stage='working' AND locale='en'`, id).Scan(&curRev); err != nil {
+			t.Fatal(err)
+		}
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr6 := postForm(app, "/admin/articles/"+itoa(id)+"/publish", url.Values{
-			"csrf_token": {csrfToken}, "title": {"Sequence Article Republished"}, "body": {"<p>Republished body</p>"},
+			"csrf_token": {csrfToken}, "rev": {strconv.Itoa(curRev)},
 		}, allCookies)
 		if rr6.Code != http.StatusSeeOther {
 			t.Fatalf("re-publish: status = %d, want 303\nbody: %s", rr6.Code, rr6.Body.String())
 		}
 		oracleCDAssertRows(t, "6_republish", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=published locale=en rev=7 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=6 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=6 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=7 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
-		// Observed: published.rev (7) is now ahead of working.rev (6) —
+			`CD entity=article/1 stage=published locale=en rev=5 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=4 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:04Z last_saved_hash="10c149b8fc43c67212f72e61f7449cbf33ea67259f3008d0711a4fc92db57164" updated_at=2025-01-01T00:00:04Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=3 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+		// Observed: published.rev (5) is now ahead of working.rev (4) —
 		// promote's update branch is always +1 over the Working Copy's rev
 		// at that instant, with no attempt to track the Published Copy's
-		// own prior rev.
+		// own prior rev. Publish itself never bumps the Working Copy.
 
 		app.Clock.Advance(time.Second)
 		// 7. Autosave.
@@ -258,38 +259,32 @@ func TestOracleContentDocumentRows(t *testing.T) {
 		if status != http.StatusOK {
 			t.Fatalf("autosave 3: status = %d, want 200\nbody: %s", status, body)
 		}
-		if body != `{"rev":7,"hash":"f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc"}`+"\n" {
+		if body != `{"rev":5,"hash":"f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc"}`+"\n" {
 			t.Errorf("autosave 3 response = %q", body)
 		}
 		oracleCDAssertRows(t, "7_autosave", oracleCDDumpRows(t, app, "article", id), ""+
-			`CD entity=article/1 stage=published locale=en rev=7 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=7 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:06Z last_saved_hash="f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc" updated_at=2025-01-01T00:00:06Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 3\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 3"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=6 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=7 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
+			`CD entity=article/1 stage=published locale=en rev=5 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=5 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:06Z last_saved_hash="f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc" updated_at=2025-01-01T00:00:06Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 3\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 3"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=3 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n")
 
 		app.Clock.Advance(time.Second)
-		// 8. Discard changes — reset: working rev = published rev + 1,
-		// regardless of the Working Copy's own prior rev (7, here coinciding
-		// with published's prior rev). PRESERVED: see #219.
+		// 8. Discard changes — reset: working rev = max(working rev,
+		// published rev) + 1 = max(5, 5) + 1 = 6, here coinciding with
+		// #219's old (buggy) published-rev-+1 number; FLIPPED: T6 is the
+		// stamp, now set to Discard's own actor/time/digest (#221) instead
+		// of being left over from the autosave before it.
 		csrfToken, allCookies = getCSRFTokenWithCookies(t, app, cookies)
 		rr8 := postForm(app, "/admin/articles/"+itoa(id)+"/discard", url.Values{"csrf_token": {csrfToken}}, allCookies)
 		if rr8.Code != http.StatusSeeOther {
 			t.Fatalf("discard: status = %d, want 303\nbody: %s", rr8.Code, rr8.Body.String())
 		}
-		oracleCDAssertRows(t, "8_discard", oracleCDDumpRows(t, app, "article", id), ""+ // PRESERVED: see #219
-			`CD entity=article/1 stage=published locale=en rev=7 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
-			`CD entity=article/1 stage=working locale=en rev=8 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:06Z last_saved_hash="f8ef39b15222181536a6aa09af8fc514776f20df21178e5cab0bfec9b93d07bc" updated_at=2025-01-01T00:00:07Z document={"blocks":[{"html":"\u003cp\u003eRepublished body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Sequence Article Republished"}`+"\n"+
-			`AUDIT id=2 timestamp=2025-01-01T00:00:00Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=3 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=4 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=5 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=6 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_saved target_id=1 detail=""`+"\n"+
-			`AUDIT id=7 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
-			`AUDIT id=8 timestamp=2025-01-01T00:00:07Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
+		oracleCDAssertRows(t, "8_discard", oracleCDDumpRows(t, app, "article", id), ""+ // FLIPPED: T6
+			`CD entity=article/1 stage=published locale=en rev=5 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:05Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`CD entity=article/1 stage=working locale=en rev=6 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:07Z last_saved_hash="0f98800b55f51022c6f0ed1daea496fad74d7cdf639ab682b1ddcd747d6f48c6" updated_at=2025-01-01T00:00:07Z document={"blocks":[{"html":"\u003cp\u003eAutosaved body 2\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Autosaved Title 2"}`+"\n"+
+			`AUDIT id=2 timestamp=2025-01-01T00:00:03Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=3 timestamp=2025-01-01T00:00:05Z actor=admin@example.com action=article_published target_id=1 detail=""`+"\n"+
+			`AUDIT id=4 timestamp=2025-01-01T00:00:07Z actor=admin@example.com action=article_changes_discarded target_id=1 detail=""`+"\n")
 	})
 
 	t.Run("article_second_sequence", func(t *testing.T) {
@@ -366,15 +361,17 @@ func TestOracleContentDocumentRows(t *testing.T) {
 			`CD entity=petition_version/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="527501f0d680f06753c6257ef64e9868a1c19d3bb7a6e549b193ae32d685eb8a" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n")
 
 		app.Clock.Advance(time.Second)
-		// 2. Publish with the editor's body — the pre-save upsert (bumping
-		// the old Version's Working Copy once more, non-optimistically) plus
-		// Version minting.
+		// 2. Publish: spec #230's Petition Publish ticket (T7) removed the
+		// pre-save — Publish reads the Working Copy at the rev the editor
+		// posts and mints the Version from those bytes, with no save of
+		// its own.
+		rev := fixturePetitionRev(t, app, cookies)
 		csrfToken2, allCookies2 := getCSRFTokenWithCookies(t, app, cookies)
 		rr2 := postForm(app, "/admin/petition/publish", url.Values{
-			"csrf_token": {csrfToken2}, "body": {autosaveDoc},
+			"csrf_token": {csrfToken2}, "rev": {strconv.Itoa(rev)},
 		}, allCookies2)
-		if rr2.Code != http.StatusOK {
-			t.Fatalf("petition publish: status = %d, want 200\nbody: %s", rr2.Code, rr2.Body.String())
+		if rr2.Code != http.StatusSeeOther {
+			t.Fatalf("petition publish: status = %d, want 303\nbody: %s", rr2.Code, rr2.Body.String())
 		}
 
 		var newVersionID int64
@@ -387,16 +384,18 @@ func TestOracleContentDocumentRows(t *testing.T) {
 
 		oracleCDAssertRows(t, "petition_2_publish_old_version", oracleCDDumpRows(t, app, "petition_version", origVersionID), ""+
 			`CD entity=petition_version/1 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eWe the undersigned call upon our leaders to act.\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1}`+"\n"+
-			`CD entity=petition_version/1 stage=working locale=en rev=3 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:01Z last_saved_hash="436a1fc49986f708017bccb92f33a7c9b339d8a1308bcaef303c286230c6c659" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n")
-		// The old Version's Published Copy is untouched (still the seeded
-		// InitialPetitionBody at rev 1); its Working Copy is bumped once
-		// more by publish's pre-save upsert before minting reads it.
+			`CD entity=petition_version/1 stage=working locale=en rev=2 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:00Z last_saved_hash="527501f0d680f06753c6257ef64e9868a1c19d3bb7a6e549b193ae32d685eb8a" updated_at=2025-01-01T00:00:00Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n")
+		// Publish no longer pre-saves: the old Version's Working Copy
+		// stays exactly where the autosave left it — unchanged from
+		// petition_1_autosave's dump above.
 
-		oracleCDAssertRows(t, "petition_2_publish_new_version", oracleCDDumpRows(t, app, "petition_version", newVersionID), ""+ // PRESERVED: see #221
+		oracleCDAssertRows(t, "petition_2_publish_new_version", oracleCDDumpRows(t, app, "petition_version", newVersionID), ""+
 			`CD entity=petition_version/2 stage=published locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n"+
-			`CD entity=petition_version/2 stage=working locale=en rev=1 last_saved_by="" last_saved_at=NULL last_saved_hash="" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n"+
+			`CD entity=petition_version/2 stage=working locale=en rev=1 last_saved_by="admin@example.com" last_saved_at=2025-01-01T00:00:01Z last_saved_hash="436a1fc49986f708017bccb92f33a7c9b339d8a1308bcaef303c286230c6c659" updated_at=2025-01-01T00:00:01Z document={"blocks":[{"html":"\u003cp\u003eSeq petition autosaved body\u003c/p\u003e","id":"BLOCK-ID","type":"rich_text"}],"schema":1,"title":"Seq Petition Autosaved"}`+"\n"+
 			`AUDIT id=2 timestamp=2025-01-01T00:00:01Z actor=admin@example.com action=petition_published target_id=2 detail=""`+"\n")
-		// Both the new Version's Working and Published Copy are inserted at
-		// rev 1 with NULL last_saved_* stamps — PRESERVED: see #221.
+		// Both the new Version's Working and Published Copy are inserted
+		// at rev 1; the minted Working Copy is stamped with the actor,
+		// the time and the digest of the stored bytes (#221); the minted
+		// Published Copy stays unstamped.
 	})
 }
