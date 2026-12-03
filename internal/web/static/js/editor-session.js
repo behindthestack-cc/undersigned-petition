@@ -59,8 +59,9 @@
       var docInfo = opts.getDocument();
       var bodyObj = { document: docInfo.doc, rev: state.rev };
       var csrf = opts.getCSRFToken ? opts.getCSRFToken() : '';
+      var doFetch = opts.fetch;
 
-      return opts.fetch(state.autosaveUrl, {
+      return doFetch(state.autosaveUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify(bodyObj)
@@ -218,7 +219,8 @@
       var docInfo = opts.getDocument();
       var bodyObj = { document: docInfo.doc, rev: state.rev };
       var csrf = opts.getCSRFToken ? opts.getCSRFToken() : '';
-      opts.fetch(state.autosaveUrl, {
+      var doFetch = opts.fetch;
+      doFetch(state.autosaveUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify(bodyObj),

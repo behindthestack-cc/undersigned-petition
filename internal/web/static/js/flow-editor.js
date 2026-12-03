@@ -67,7 +67,7 @@
     frozen: initialFrozen,
     idleDelay: IDLE_DELAY,
     ceilingDelay: CEILING,
-    fetch: fetch,
+    fetch: window.fetch.bind(window),
     sha256: sha256,
     getDocument: function() {
       var docObj = buildDocument();

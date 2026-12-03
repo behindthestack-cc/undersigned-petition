@@ -397,6 +397,35 @@ test('create response adopts the id: address bar switches, marked forms get thei
   assert.equal(imageBtn.disabled, false);
 });
 
+test('autosave calls the injected fetch without opts as the receiver', async function() {
+  // Browsers throw TypeError: Illegal invocation when window.fetch is called
+  // as a method on some other object (e.g. opts.fetch(...)); this stub
+  // mimics that receiver check so a regression here fails the same way a
+  // real browser would.
+  function fetchStub(url, init) {
+    if (this !== undefined && this !== globalThis) {
+      throw new TypeError('Illegal invocation');
+    }
+    return Promise.resolve(okResponse(6, 'h1'));
+  }
+
+  var session = EditorSession.create({
+    rev: 5,
+    hash: 'h0',
+    autosaveUrl: '/autosave',
+    fetch: fetchStub,
+    sha256: function() { return Promise.resolve(''); },
+    getDocument: function() { return { doc: { a: 1 }, raw: '{"a":1}' }; },
+    getCSRFToken: function() { return 'csrf'; }
+  });
+
+  session.noteChange();
+  var result = await session.settle('/admin/articles/1/publish');
+
+  assert.equal(result.allowed, true);
+  assert.equal(result.rev, 6);
+});
+
 test('classifyAction: an action ending in /discard is abandon, everything else is flush', function() {
   assert.equal(EditorSession.classifyAction('/admin/articles/9/discard'), 'abandon');
   assert.equal(EditorSession.classifyAction('/admin/petition/discard'), 'abandon');
