@@ -116,6 +116,7 @@ func NewHandler(db *sql.DB, svc *service.PetitionService, signing *service.Signi
 		},
 		"ogLocale":            i18n.OGLocale,
 		"languageSwitchLinks": allLanguageSwitchLinks,
+		"defaultLocaleCode":   func() string { return i18n.DefaultLocale().Code },
 	}
 	for _, page := range allPageNames {
 		tmpls[page] = template.Must(template.New("").Funcs(funcMap).ParseFS(templateFS, "templates/base.html", "templates/"+page))

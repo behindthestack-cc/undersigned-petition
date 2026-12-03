@@ -11,7 +11,7 @@
   {{if and (not .AdminEmail) (not .AdminPage)}}
   {{$hreflangLocales := or .HrefLangLocales (allLocales)}}
   {{$canonicalLocale := or .CanonicalLocale $.Lang}}
-  {{$xDefaultLocale := or .XDefaultLocale "en"}}
+  {{$xDefaultLocale := or .XDefaultLocale (defaultLocaleCode)}}
   <link rel="canonical" href="{{$.SiteURL}}/{{$canonicalLocale}}{{$.CanonicalPath}}">
   {{range $loc := $hreflangLocales}}<link rel="alternate" hreflang="{{$loc.Code}}" href="{{$.SiteURL}}/{{$loc.Code}}{{$.CanonicalPath}}">{{end}}
   <link rel="alternate" hreflang="x-default" href="{{$.SiteURL}}/{{$xDefaultLocale}}{{$.CanonicalPath}}">
