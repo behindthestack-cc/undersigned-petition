@@ -52,10 +52,10 @@ const SPEC = process.env.SPEC ?? "";
 // The two Runners differ only in which agent and model each phase calls.
 const RUNNERS = {
   claude: {
-    plan: () => sandcastle.claudeCode("claude-sonnet-5"),
-    implement: () => sandcastle.claudeCode("claude-sonnet-5"),
-    review: () => sandcastle.claudeCode("claude-sonnet-5"),
-    merge: () => sandcastle.claudeCode("claude-sonnet-5"),
+    plan: () => sandcastle.claudeCode("claude-sonnet-5-5"),
+    implement: () => sandcastle.claudeCode("claude-sonnet-5-5"),
+    review: () => sandcastle.claudeCode("claude-sonnet-5-5"),
+    merge: () => sandcastle.claudeCode("claude-sonnet-5-5"),
   },
   opencode: {
     plan: () => sandcastle.opencode("openrouter/deepseek/deepseek-v4-pro", { variant: "high" }),
