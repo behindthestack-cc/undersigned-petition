@@ -1,6 +1,7 @@
 # Context
 
-A public site for **one** petition. Supporters **sign** it; an **admin** reviews, moderates,
+Open-source software for running a public site for **one** petition. Each **Deployment** runs
+exactly one; any group can run its own. Supporters **sign** it; an **admin** reviews, moderates,
 publishes, and exports signatures. Server-rendered Go + Alpine.js, SQLite, single VPS.
 
 This file is the domain glossary. Use these exact terms in code, issues, and docs — don't drift
@@ -411,6 +412,19 @@ above; this half is about **Translatable Entities**.
   a separate vocabulary from **Email Kind** and still a bare string, though at the notice site the
   key is derived from the typed Email Kind so the two can't drift. See ADR-0014.
 
+### Deployment & theming
+
+- **Deployment** — one running installation of this software, serving exactly one **Petition**
+  for the group that operates it. Everything specific to that group — its look, its secrets, its
+  hosting — belongs to the Deployment, never to this codebase.
+- **Base Theme** — the neutral look this codebase ships: stone greys, one accent colour, thin
+  borders, small radius, no offset shadows. It is complete on its own; a Deployment needs nothing
+  more to look finished.
+- **Child Theme** — a Deployment's optional overrides of the Base Theme: its design tokens
+  (colours, borders, shadows), site name and logo, and replacements for individual templates.
+  Anything it does not provide falls back to the Base Theme. It never lives in this codebase.
+  _Avoid_: skin, brand pack, fork.
+
 ## Architecture (load-bearing)
 
 - **Go + `html/template` + Alpine.js**, single static binary, server-rendered for SEO/OG.
@@ -474,7 +488,10 @@ honest fix needs a real scaler, a new dependency family) · **per-locale Article
 **per-locale link targets** · **translation budget control** (nothing caps a bulk backfill or a
 runaway retry loop) · **multiple admins** (a stated future direction; the single shared **Working
 Copy** is a concurrent-edit hazard — the `rev`, `last_saved_by` and conflict-response seams are
-built, the three-way merge is not, see ADR-0019/ADR-0038; the Audit Log already records `actor`).
+built, the three-way merge is not, see ADR-0019/ADR-0038; the Audit Log already records `actor`). · **configurable
+Signature fields** (the fields above are the common core every petition shares; a Deployment
+switching optional ones off or adding its own is a later, data-driven change — a field is a row,
+not a column)
 
 *Superseded rather than deferred*: **multiple images per Article** — inline **Image** Blocks are
 exactly that. **Entity translation** is no longer deferred; it is specified above.
