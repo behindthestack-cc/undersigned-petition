@@ -418,7 +418,7 @@ above; this half is about **Translatable Entities**.
   for the group that operates it. Everything specific to that group — its look, its secrets, its
   hosting — belongs to the Deployment, never to this codebase.
 - **Base Theme** — the neutral look this codebase ships: stone greys, one accent colour, thin
-  borders, small radius, no offset shadows. It is complete on its own; a Deployment needs nothing
+  borders, small radius, soft shadows. It is complete on its own; a Deployment needs nothing
   more to look finished.
 - **Child Theme** — a Deployment's optional overrides of the Base Theme: its design tokens
   (colours, borders, shadows), site name and logo, and replacements for individual templates.
