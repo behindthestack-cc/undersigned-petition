@@ -2,6 +2,7 @@
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
 
 # Built binaries
 /petition
@@ -12,8 +13,10 @@
 /internal/web/uploads/
 node_modules
 
-# Environment file with secrets
+# Environment files with secrets (the committed examples stay tracked)
 .env
+.env.*
+!.env.example
 
 # Local tool settings
 /.claude/
@@ -27,3 +30,6 @@ node_modules
 
 # Sandcastle: symlink to the active Runner dir, written by npm run sandcastle_<runner>
 /.sandcastle
+
+# Personal Claude Code instructions
+CLAUDE.local.md
