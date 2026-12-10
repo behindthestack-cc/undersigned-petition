@@ -1,8 +1,8 @@
 # Spike #169 — token fidelity, glossary adherence and register on the OpenRouter candidates
 
-Closes the empirical test [#145](https://github.com/behindthestack-cc/petition/issues/145) §9 named as
+Closes the empirical test [#145](https://github.com/behindthestack-cc/undersigned-petition/issues/145) §9 named as
 the highest-value open item, deferred across three tickets. Measures what
-[#167](https://github.com/behindthestack-cc/petition/issues/167) chose to measure.
+[#167](https://github.com/behindthestack-cc/undersigned-petition/issues/167) chose to measure.
 
 **1,112 pinned calls · $0.3609 · 50 Text Slots × de/fr × 4 candidates × 2 tokenization shapes.**
 

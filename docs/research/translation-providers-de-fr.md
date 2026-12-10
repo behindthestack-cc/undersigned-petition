@@ -1,11 +1,11 @@
 # Translation providers for de/fr campaign prose
 
-Research for [#145](https://github.com/behindthestack-cc/petition/issues/145). Reports; does not decide.
+Research for [#145](https://github.com/behindthestack-cc/undersigned-petition/issues/145). Reports; does not decide.
 All figures verified against vendor primary sources on **2026-08-21** unless a claim is explicitly
 marked unverified. Prices move — re-check before anyone signs anything.
 
 The architecture this is measured against is the one settled while charting
-[#139](https://github.com/behindthestack-cc/petition/issues/139): **one API call per `machine` slot**,
+[#139](https://github.com/behindthestack-cc/undersigned-petition/issues/139): **one API call per `machine` slot**,
 carrying that block's sibling slots as *context the model reads but does not translate*, with inline
 markup tokenized to `{{1}}`-style placeholders and verified token-set-identical on return.
 

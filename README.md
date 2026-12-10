@@ -1,6 +1,17 @@
-# Petition
+# Undersigned
 
-Go + SQLite petition site, server-rendered. Run `make` for every target.
+**Undersigned** is a self-hosted platform for running one public petition, built for European
+data-protection standards. A signature reveals a political opinion, which the GDPR treats as
+special-category data, so privacy is designed in, not added on: every signature is confirmed by
+email, the sign form never reveals whether an address has already signed, names appear publicly
+only with the supporter's consent *and* the organiser's approval, supporters can withdraw and be
+erased, and every administrative action is written to an audit log. Organisers write the petition
+and news articles in a block editor and publish them in several languages; translations can
+optionally be machine-made and are reviewed by a person before they go live. It ships as a single
+Go binary with SQLite and runs on one small, inexpensive server, which makes it practical for
+grassroots organisations and small initiatives. Each deployment runs one petition with its own look.
+
+Server-rendered Go + SQLite + Alpine.js. Run `make` for every target.
 
 ```
 make dev          # build CSS, run the server on :8080
@@ -48,7 +59,7 @@ stay empty: the host's `gh auth token` is injected.
 Work in `../petition-spec-<n>`. Steps 1–3 and 9 always; the rest when they apply.
 
 1. **Finished?** The run ends with "All done." Every sub-issue is closed:
-   `gh api repos/behindthestack-cc/petition/issues/<n>/sub_issues --jq '.[]|"\(.number) \(.state)"'`.
+   `gh api repos/behindthestack-cc/undersigned-petition/issues/<n>/sub_issues --jq '.[]|"\(.number) \(.state)"'`.
    An open one failed or was blocked: read `.sandcastle/logs/`.
 2. **Really landed?** The merger closes a ticket once its branch is merged, without checking the
    content. `git log --oneline main..HEAD` shows one commit per ticket; check each against its

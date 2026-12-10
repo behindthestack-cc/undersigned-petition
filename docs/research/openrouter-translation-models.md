@@ -1,20 +1,20 @@
 # Which OpenRouter model translates campaign prose into de/fr
 
-Research for [#167](https://github.com/behindthestack-cc/petition/issues/167). Reports; does not decide.
+Research for [#167](https://github.com/behindthestack-cc/undersigned-petition/issues/167). Reports; does not decide.
 
 All figures verified against primary sources on **2026-08-23** unless a claim is explicitly marked
 unverified. Model prices and endpoint capabilities on OpenRouter move weekly — re-check before
 anyone pins a slug in code.
 
-**This supersedes [#145](https://github.com/behindthestack-cc/petition/issues/145)'s Bedrock / EU-residency
+**This supersedes [#145](https://github.com/behindthestack-cc/undersigned-petition/issues/145)'s Bedrock / EU-residency
 conclusion.** The provider is OpenRouter, and residency does not bind this flow because the
 translator only ever sees the already-public **Published Copy** — never Supporter PII. What survives
 from #145 is its *method* (primary sources, vendor claims separated from independent evaluation) and
 its WMT25 evidence, cited here as inherited.
 
 The architecture this is measured against is the one settled in
-[#139](https://github.com/behindthestack-cc/petition/issues/139) and
-[#146](https://github.com/behindthestack-cc/petition/issues/146): **one structured whole-document call**
+[#139](https://github.com/behindthestack-cc/undersigned-petition/issues/139) and
+[#146](https://github.com/behindthestack-cc/undersigned-petition/issues/146): **one structured whole-document call**
 per (entity, Locale) — an array of `{id, text}` out, the same array back, validated by set-identity
 on the returned ids — with inline markup tokenized to `{{1}}…{{/1}}` placeholders, a supplied
 glossary, a fixed formal register (*Sie* / *vous*), and no reasoning. Requests are **pinned**
