@@ -16,7 +16,5 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agent
 
 npm is the package manager (never pnpm). Run `make check` (the Guardrail) before every commit.
 Run `make e2e` (the Smoke Suite) when a change touches editor JS or admin templates.
+Implement a spec with Sandcastle: `make sandcastle SPEC=<n>` (never by hand in the main checkout); the full workflow and review steps are in `docs/agents/sandcastle.md`.
 See `docs/agents/delivery.md`.
-
-
-When reporting information to me be extremely concise and sacrifice grammar for the sake of concision.
