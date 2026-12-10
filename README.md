@@ -96,8 +96,7 @@ them on the command line (`make dev ADDR=:9090 DB_PATH=/tmp/dev.db`).
 The five SMTP group variables are all-or-nothing
 ([ADR-0024](docs/adr/0024-ses-smtp-mailer-env-configured.md)): none set means emails are only
 logged; all five set enables sending; anything in between, a non-numeric or `465` port, or SMTP
-without `SITE_URL` stops the server at startup. Note that `.env.example` presets `SMTP_PORT=587`:
-clear it if you copy the file and leave the other SMTP fields empty.
+without `SITE_URL` stops the server at startup.
 
 ## Development workflow
 
